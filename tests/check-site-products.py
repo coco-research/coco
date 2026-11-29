@@ -1260,12 +1260,22 @@ if 'function chromeAfter()' in main_js_txt and 'e.shiftKey && act && act === chr
 else:
     fail_('AC-13: assets/js/main.js missing chromeAfter() Shift+Tab handler')
 
-# ---- removed claims guard: Voice "Private" phrases and SI /whats-new/ entry text ----
+# ---- removed claims guard: Voice "Private" / offline phrases and SI /whats-new/ entry text ----
+PH_ON_COMPUTER = 'Private, ' + 'on your computer'
+PH_DESKTOP_SPEECH = 'Private ' + 'desktop speech'
+PH_ON_DEVICE = 'Private ' + 'on-device'
+PH_PRIVATE_STT = 'private ' + 'speech-to-text'
+PH_PRIVATE_BY_DESIGN = 'Private ' + 'by design'
 VOICE_REMOVED_PHRASES = (
-    'Private, ' + 'on your computer',
-    'Private ' + 'desktop speech',
-    'Private ' + 'on-device',
-    'private ' + 'speech-to-text',
+    PH_ON_COMPUTER,
+    PH_DESKTOP_SPEECH,
+    PH_ON_DEVICE,
+    PH_PRIVATE_STT,
+    PH_PRIVATE_BY_DESIGN,
+)
+OFFLINE_OPEN_MODELS_RE = re.compile(
+    r'(?<!speech recognition )works ' + r'offline with open models',
+    re.I,
 )
 CLAIM_TARGET_FILES = (
     'data/products.json',
@@ -1276,27 +1286,39 @@ CLAIM_TARGET_FILES = (
     'llms.txt',
 )
 SI_COUNT_PLACEHOLDERS = ('{personas}', '{departments}', '{skills}', '{commands}')
+SI_COUNT_NOUN_RE = re.compile(r'\b\d+\s+(?:personas|departments|skills|commands)\b', re.I)
 
 
 def check_removed_claims(root):
     errs = []
     targets = []
+    seen = set()
     for rel in CLAIM_TARGET_FILES:
         p = root / rel
         if p.is_file():
             targets.append(p)
+            seen.add(p)
         else:
             errs.append('%s is missing for removed-claims check' % rel)
+    for data_p in sorted(root.glob('data/*.json')):
+        if data_p not in seen:
+            targets.append(data_p)
+            seen.add(data_p)
     for page_p in sorted(root.glob('*/index.html')):
         if '<meta http-equiv="refresh"' in page_p.read_text():
             continue
-        targets.append(page_p)
+        if page_p not in seen:
+            targets.append(page_p)
+            seen.add(page_p)
 
     for p in targets:
-        low = p.read_text().lower()
+        txt = p.read_text()
+        low = txt.lower()
         for phrase in VOICE_REMOVED_PHRASES:
             if phrase.lower() in low:
                 errs.append('%s contains removed Voice phrase %r' % (p, phrase))
+        if OFFLINE_OPEN_MODELS_RE.search(txt):
+            errs.append('%s contains unqualified offline-with-open-models claim' % p)
 
     prod_p = root / 'data' / 'products.json'
     if prod_p.is_file():
@@ -1332,6 +1354,9 @@ def check_removed_claims(root):
                 for num in ('493', '231', '389'):
                     if re.search(r'\b%s\b' % num, tl_txt):
                         errs.append('whats-new/index.html SI entry text contains count %s: %r' % (num, tl_txt))
+                m_cn = SI_COUNT_NOUN_RE.search(tl_txt)
+                if m_cn:
+                    errs.append('whats-new/index.html SI entry text contains count noun %r: %r' % (m_cn.group(0), tl_txt))
     return errs, len(targets)
 
 
@@ -1340,7 +1365,7 @@ if claim_errs:
     for err in claim_errs:
         fail_(err)
 else:
-    pass_('removed-claims guard: 0 removed Voice phrases across %d files; SI whats_new has no Open-core or count placeholders' % claim_checked)
+    pass_('removed-claims guard: 0 removed Voice phrases or unqualified offline claims across %d files; SI whats_new has no Open-core or counts' % claim_checked)
 
 with tempfile.TemporaryDirectory(prefix='voice-claims-') as tmp:
     troot = Path(tmp)
@@ -1351,53 +1376,87 @@ with tempfile.TemporaryDirectory(prefix='voice-claims-') as tmp:
         dst = troot / rel
         dst.parent.mkdir(parents=True, exist_ok=True)
         dst.write_text(src.read_text())
+    for data_p in sorted(Path('data').glob('*.json')):
+        dst = troot / data_p
+        if not dst.exists():
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            dst.write_text(data_p.read_text())
     for page_p in sorted(Path('.').glob('*/index.html')):
         if '<meta http-equiv="refresh"' in page_p.read_text():
             continue
         dst = troot / page_p
         dst.parent.mkdir(parents=True, exist_ok=True)
         dst.write_text(page_p.read_text())
+
+    def _run_mutation(rel_path, mutator):
+        target = troot / rel_path
+        orig = target.read_text()
+        mutated = mutator(orig)
+        if mutated == orig:
+            return ['self-test mutation was a no-op on %s' % rel_path]
+        target.write_text(mutated)
+        try:
+            errs, _ = check_removed_claims(troot)
+            return errs
+        finally:
+            target.write_text(orig)
+
+    unqualified_offline = 'Works ' + 'offline with open models'
+    qualified_offline = 'Speech recognition works ' + 'offline with open models'
+
     ok_claims, _ = check_removed_claims(troot)
+    bad_v1 = _run_mutation('products/index.html', lambda s: s.replace('On your computer.', PH_ON_COMPUTER + '.', 1))
+    bad_v2 = _run_mutation('whats-new/index.html', lambda s: s.replace('Desktop speech-to-text', PH_DESKTOP_SPEECH + '-to-text', 1))
+    bad_v3 = _run_mutation('voice/index.html', lambda s: s.replace('content="On-device speech-to-text', 'content="' + PH_ON_DEVICE + ' speech-to-text', 1))
+    bad_v4 = _run_mutation('data/product-pages-public.json', lambda s: s.replace('desktop speech-to-text', PH_PRIVATE_STT, 1))
+    bad_v5 = _run_mutation('site-refs/facts/voice.json', lambda s: s.replace('By design:', PH_PRIVATE_BY_DESIGN + ':', 1))
+    bad_off_html = _run_mutation(
+        'voice/index.html',
+        lambda s: re.sub(
+            r'(<meta property="og:description" content="[^"]*?)' + re.escape(qualified_offline),
+            lambda m: m.group(1) + unqualified_offline,
+            s,
+            count=1,
+        ),
+    )
+    bad_off_json = _run_mutation(
+        'data/product-pages-public.json',
+        lambda s: s.replace(qualified_offline, unqualified_offline, 1),
+    )
+    bad_si_wn = _run_mutation(
+        'whats-new/index.html',
+        lambda s: s.replace('<p class="tl-line">Advisory skills', '<p class="tl-line">Open-core advisory skills 493', 1),
+    )
+    bad_si_dept = _run_mutation(
+        'whats-new/index.html',
+        lambda s: s.replace('<p class="tl-line">Advisory skills', '<p class="tl-line">Advisory skills across 13 departments', 1),
+    )
+    bad_si_json = _run_mutation(
+        'data/products.json',
+        lambda s: s.replace('Advisory skills, commands and rules', 'Open-core advisory skills {personas}', 1),
+    )
 
-    orig_prod_html = (troot / 'products' / 'index.html').read_text()
-    (troot / 'products' / 'index.html').write_text(orig_prod_html.replace('On your computer.', VOICE_REMOVED_PHRASES[0] + '.', 1))
-    bad_v1, _ = check_removed_claims(troot)
-    (troot / 'products' / 'index.html').write_text(orig_prod_html)
+    self_test_cases = [
+        ('clean', ok_claims == []),
+        ('PH_ON_COMPUTER', any(('products/index.html contains removed Voice phrase %r' % PH_ON_COMPUTER) in e for e in bad_v1)),
+        ('PH_DESKTOP_SPEECH', any(('whats-new/index.html contains removed Voice phrase %r' % PH_DESKTOP_SPEECH) in e for e in bad_v2)),
+        ('PH_ON_DEVICE', any(('voice/index.html contains removed Voice phrase %r' % PH_ON_DEVICE) in e for e in bad_v3)),
+        ('PH_PRIVATE_STT', any(('data/product-pages-public.json contains removed Voice phrase %r' % PH_PRIVATE_STT) in e for e in bad_v4)),
+        ('PH_PRIVATE_BY_DESIGN', any(('site-refs/facts/voice.json contains removed Voice phrase %r' % PH_PRIVATE_BY_DESIGN) in e for e in bad_v5)),
+        ('offline-og-html', any('voice/index.html contains unqualified offline-with-open-models claim' in e for e in bad_off_html)),
+        ('offline-public-json', any('data/product-pages-public.json contains unqualified offline-with-open-models claim' in e for e in bad_off_json)),
+        ('si-wn-opencore-493', any('SI entry text contains Open-core' in e for e in bad_si_wn) and any('SI entry text contains count 493' in e for e in bad_si_wn)),
+        ('si-wn-13-departments', any("SI entry text contains count noun '13 departments'" in e for e in bad_si_dept)),
+        ('si-json-opencore-placeholder', any('coco-si whats_new contains Open-core' in e for e in bad_si_json) and any('count placeholder' in e for e in bad_si_json)),
+    ]
+    failed_cases = [name for name, passed in self_test_cases if not passed]
 
-    orig_wn_html = (troot / 'whats-new' / 'index.html').read_text()
-    (troot / 'whats-new' / 'index.html').write_text(orig_wn_html.replace('Desktop speech-to-text', VOICE_REMOVED_PHRASES[1] + '-to-text', 1))
-    bad_v2, _ = check_removed_claims(troot)
-    (troot / 'whats-new' / 'index.html').write_text(orig_wn_html.replace('<p class="tl-line">Advisory skills', '<p class="tl-line">Open-core advisory skills 493', 1))
-    bad_si_wn, _ = check_removed_claims(troot)
-    (troot / 'whats-new' / 'index.html').write_text(orig_wn_html)
-
-    orig_voice_html = (troot / 'voice' / 'index.html').read_text()
-    (troot / 'voice' / 'index.html').write_text(orig_voice_html.replace('content="On-device speech-to-text', 'content="' + VOICE_REMOVED_PHRASES[2] + ' speech-to-text', 1))
-    bad_v3, _ = check_removed_claims(troot)
-    (troot / 'voice' / 'index.html').write_text(orig_voice_html)
-
-    orig_pub_json = (troot / 'data' / 'product-pages-public.json').read_text()
-    (troot / 'data' / 'product-pages-public.json').write_text(orig_pub_json.replace('desktop speech-to-text', VOICE_REMOVED_PHRASES[3], 1))
-    bad_v4, _ = check_removed_claims(troot)
-    (troot / 'data' / 'product-pages-public.json').write_text(orig_pub_json)
-
-    orig_pj = (troot / 'data' / 'products.json').read_text()
-    (troot / 'data' / 'products.json').write_text(orig_pj.replace('Advisory skills, commands and rules', 'Open-core advisory skills {personas}', 1))
-    bad_si_json, _ = check_removed_claims(troot)
-if (
-    ok_claims == []
-    and any('removed Voice phrase' in e for e in bad_v1)
-    and any('removed Voice phrase' in e for e in bad_v2)
-    and any('voice/index.html contains removed Voice phrase' in e for e in bad_v3)
-    and any('data/product-pages-public.json contains removed Voice phrase' in e for e in bad_v4)
-    and any('SI entry text contains Open-core' in e for e in bad_si_wn)
-    and any('SI entry text contains count 493' in e for e in bad_si_wn)
-    and any('coco-si whats_new contains Open-core' in e for e in bad_si_json)
-    and any('count placeholder' in e for e in bad_si_json)
-):
-    pass_('removed-claims self-test: restored Voice phrases (all 4), SI Open-core, and count placeholders/numbers all fail')
+if not failed_cases:
+    pass_('removed-claims self-test: all %d cases passed (1 clean + 5 named Voice phrases + 2 offline-open-models + 3 SI whats_new)' % len(self_test_cases))
 else:
-    fail_('removed-claims self-test failed: ok=%r v1=%r v2=%r v3=%r v4=%r si_wn=%r si_json=%r' % (ok_claims, bad_v1, bad_v2, bad_v3, bad_v4, bad_si_wn, bad_si_json))
+    fail_('removed-claims self-test failed (%s): ok=%r v1=%r v2=%r v3=%r v4=%r v5=%r off_html=%r off_json=%r si_wn=%r si_dept=%r si_json=%r' % (
+        ', '.join(failed_cases), ok_claims, bad_v1, bad_v2, bad_v3, bad_v4, bad_v5, bad_off_html, bad_off_json, bad_si_wn, bad_si_dept, bad_si_json,
+    ))
 
 print()
 if fail == 0:

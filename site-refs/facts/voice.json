@@ -25,7 +25,7 @@
     "source": "voice:pr:288"
   },
   {
-    "claim": "Private by design: dictated text never goes into log files, app data stays private to your user account, the paste is skipped while macOS secure input is on, and if a paste fails the text stays on your clipboard.",
+    "claim": "By design: dictated text never goes into log files, app data stays private to your user account, the paste is skipped while macOS secure input is on, and if a paste fails the text stays on your clipboard.",
     "section": "capabilities",
     "source": "voice:CHANGELOG.md:78"
   },

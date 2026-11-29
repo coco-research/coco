@@ -193,7 +193,7 @@
   },
   "voice": {
     "slug": "voice",
-    "meta_description": "On-device speech-to-text for macOS, Windows and Linux, with cited meeting notes on macOS 14.4 and later. Works offline with open models. MIT licensed.",
+    "meta_description": "On-device speech-to-text for macOS, Windows and Linux, with cited meeting notes on macOS 14.4 and later. Speech recognition works offline with open models. MIT licensed.",
     "og_image": "https://cocoresearch.org/assets/img/og-coco-voice.png",
     "og_image_alt": "Coco Voice — Coco Research",
     "version": "0.20.9",

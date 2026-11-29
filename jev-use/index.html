@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>jev-use — Coco Research</title>
 <meta name="description" content="jev-use explores local voice-driven desktop control for macOS on your own machine, published openly as pre-alpha Apache-2.0 source code on GitHub.">
-<meta name="theme-color" content="#03050b">
+<meta name="theme-color" content="#f3f2ee" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#03050b" media="(prefers-color-scheme: dark)">
 <meta name="color-scheme" content="light dark">
 <meta property="og:type" content="website">
 <meta property="og:title" content="jev-use — Coco Research">
@@ -20,7 +21,7 @@
 <meta name="twitter:description" content="jev-use explores local voice-driven desktop control for macOS on your own machine, published openly as pre-alpha Apache-2.0 source code on GitHub.">
 <meta name="twitter:image" content="https://cocoresearch.org/assets/img/og-coco-research.png">
 <link rel="canonical" href="https://cocoresearch.org/jev-use/">
-<link rel="icon" href="../assets/img/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/assets/site/favicon.svg" type="image/svg+xml">
 <link rel="icon" type="image/png" sizes="32x32" href="/assets/site/favicon-32.png">
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
 <link rel="manifest" href="/assets/site/site.webmanifest">
@@ -67,12 +68,17 @@
   var d = document.documentElement, rm = false, off = false, th = '';
   try { rm = matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
   try { off = sessionStorage.getItem('coco-3d-pause:' + location.pathname) === '1'; } catch (e) {}
-  if (/[?&]motion=off/.test(location.search)) off = true;
+  if (/[?&]motion=off(?:&|$)/.test(location.search)) off = true;
   try { th = localStorage.getItem('coco-theme') || ''; } catch (e) {}
-  var m = /[?&]theme=(light|dark)/.exec(location.search);
+  var m = /[?&]theme=(light|dark)(?:&|$)/.exec(location.search);
   if (m) th = m[1];
   if (th === 'light' || th === 'dark') d.setAttribute('data-theme', th);
   d.className += ' js' + (rm || off ? ' still' : ' cine') + (rm ? ' os-reduced' : '');
+  document.addEventListener('DOMContentLoaded', function () {
+    var a = document.querySelector('a.skip[href="?motion=off"]');
+    if (!a) return;
+    try { var p = new URLSearchParams(location.search); p.set('motion', 'off'); a.setAttribute('href', '?' + p.toString() + location.hash); } catch (e) {}
+  });
 })();
 </script>
 <link rel="preload" as="font" type="font/woff2" crossorigin href="../assets/vendor/fonts/archivo-latin-wdth-normal.woff2">
@@ -109,7 +115,7 @@
         <h3 class="sn-m-h g-products"><span class="sh sh-dot" aria-hidden="true"></span>Products<span class="sn-m-n">2</span></h3>
         <ul aria-label="Products">
           <li><a class="sn-m-item" href="../coco/"><span class="sn-m-name">Coco Super Intelligence</span><span class="sn-m-line">Argues a hard call out with expert personas, then hands it to skills.</span></a></li>
-          <li><a class="sn-m-item" href="../voice/"><span class="sn-m-name">Coco Voice</span><span class="sn-m-line">Hold a key to dictate into any app. Private, on your computer.</span></a></li>
+          <li><a class="sn-m-item" href="../voice/"><span class="sn-m-name">Coco Voice</span><span class="sn-m-line">Hold a key to dictate into any app. On your computer.</span></a></li>
         </ul>
       </div>
       <div class="sn-m-group" data-group="lab">
@@ -118,11 +124,11 @@
           <li><a class="sn-m-item" href="../heliopause/"><span class="sn-m-name">Heliopause</span><span class="sn-m-line">Gives your AI tools a Lead and roles, like a small company.</span></a></li>
           <li><a class="sn-m-item" href="../signal/"><span class="sn-m-name">Signal</span><span class="sn-m-line">A ready-made look for your product: three editions, CSS and docs.</span></a></li>
           <li><a class="sn-m-item" href="../mira/"><span class="sn-m-name">Mira<span class="sn-m-badge">Archived</span></span><span class="sn-m-line">Makes Reels and Shorts in English and Hindi.</span></a></li>
-          <li><a class="sn-m-item" href="../jev-use/"><span class="sn-m-name">jev-use</span><span class="sn-m-line">Control your Mac with your voice.</span></a></li>
+          <li><a class="sn-m-item" href="../jev-use/" aria-current="page"><span class="sn-m-name">jev-use</span><span class="sn-m-line">Control your Mac with your voice.</span></a></li>
           <li><a class="sn-m-item" href="../m0/"><span class="sn-m-name">Coco M0</span><span class="sn-m-line">Remembers across your AI tools, so you stop re-explaining.</span></a></li>
           <li><a class="sn-m-item" href="../hermes/"><span class="sn-m-name">Coco Hermes</span><span class="sn-m-line">Answers over your own files with an exact quote, or says it can’t.</span></a></li>
           <li><a class="sn-m-item" href="../teams-ng/"><span class="sn-m-name">Coco Teams NG</span><span class="sn-m-line">A team of AI members you hire, brief and work with in one console.</span></a></li>
-          <li><a class="sn-m-item" href="../aloomannu/"><span class="sn-m-name">Aloo Mannu</span><span class="sn-m-line">The local message and wake layer for coding agents on your machine.</span><span class="sn-m-priv"><span class="sh sh-sq" aria-hidden="true"></span>Private, in the lab</span></a></li>
+          <li><a class="sn-m-item" href="../aloomannu/"><span class="sn-m-name">Aloo Mannu</span><span class="sn-m-line">The local message and wake layer for coding agents on your machine.</span><span class="sn-m-priv"><span class="sh sh-dia" aria-hidden="true"></span>Private, in the lab</span></a></li>
         </ul>
       </div>
     </div>
@@ -142,7 +148,7 @@
       <h3 class="sn-m-h g-products"><span class="sh sh-dot" aria-hidden="true"></span>Products<span class="sn-m-n">2</span></h3>
       <ul aria-label="Products">
         <li><a class="sn-m-item" href="../coco/"><span class="sn-m-name">Coco Super Intelligence</span><span class="sn-m-line">Argues a hard call out with expert personas, then hands it to skills.</span></a></li>
-        <li><a class="sn-m-item" href="../voice/"><span class="sn-m-name">Coco Voice</span><span class="sn-m-line">Hold a key to dictate into any app. Private, on your computer.</span></a></li>
+        <li><a class="sn-m-item" href="../voice/"><span class="sn-m-name">Coco Voice</span><span class="sn-m-line">Hold a key to dictate into any app. On your computer.</span></a></li>
       </ul>
     </div>
     <div class="sn-m-group" data-group="lab">
@@ -151,11 +157,11 @@
         <li><a class="sn-m-item" href="../heliopause/"><span class="sn-m-name">Heliopause</span><span class="sn-m-line">Gives your AI tools a Lead and roles, like a small company.</span></a></li>
         <li><a class="sn-m-item" href="../signal/"><span class="sn-m-name">Signal</span><span class="sn-m-line">A ready-made look for your product: three editions, CSS and docs.</span></a></li>
         <li><a class="sn-m-item" href="../mira/"><span class="sn-m-name">Mira<span class="sn-m-badge">Archived</span></span><span class="sn-m-line">Makes Reels and Shorts in English and Hindi.</span></a></li>
-        <li><a class="sn-m-item" href="../jev-use/"><span class="sn-m-name">jev-use</span><span class="sn-m-line">Control your Mac with your voice.</span></a></li>
+        <li><a class="sn-m-item" href="../jev-use/" aria-current="page"><span class="sn-m-name">jev-use</span><span class="sn-m-line">Control your Mac with your voice.</span></a></li>
         <li><a class="sn-m-item" href="../m0/"><span class="sn-m-name">Coco M0</span><span class="sn-m-line">Remembers across your AI tools, so you stop re-explaining.</span></a></li>
         <li><a class="sn-m-item" href="../hermes/"><span class="sn-m-name">Coco Hermes</span><span class="sn-m-line">Answers over your own files with an exact quote, or says it can’t.</span></a></li>
         <li><a class="sn-m-item" href="../teams-ng/"><span class="sn-m-name">Coco Teams NG</span><span class="sn-m-line">A team of AI members you hire, brief and work with in one console.</span></a></li>
-        <li><a class="sn-m-item" href="../aloomannu/"><span class="sn-m-name">Aloo Mannu</span><span class="sn-m-line">The local message and wake layer for coding agents on your machine.</span><span class="sn-m-priv"><span class="sh sh-sq" aria-hidden="true"></span>Private, in the lab</span></a></li>
+        <li><a class="sn-m-item" href="../aloomannu/"><span class="sn-m-name">Aloo Mannu</span><span class="sn-m-line">The local message and wake layer for coding agents on your machine.</span><span class="sn-m-priv"><span class="sh sh-dia" aria-hidden="true"></span>Private, in the lab</span></a></li>
       </ul>
     </div>
     </div>
@@ -175,12 +181,12 @@
         <h1 id="h-hero" class="display">jev-use</h1>
         <p class="p-for-you">Control your Mac with your voice.</p>
         <div class="p-who"><span class="p-who-k">Who it’s for</span><p>Mac tinkerers who want to try voice-driven desktop control and do not mind pre-alpha code.</p></div>
-        <div class="p-try-above" aria-label="How to try it">
+        <div class="p-try-above" role="group" aria-label="How to try it">
           <div class="cta-row">
           <a class="btn btn-primary" href="https://github.com/coco-research/jev-use">View source on GitHub</a>
           </div>
         <p class="p-try-note">Pre-alpha source. No packaged release.</p>
-          <div class="p-badges" aria-label="Stage and licence"><span class="p-badge" data-kind="stage" data-stage="source">Source available</span><span class="p-badge" data-kind="licence" data-open="true">Apache-2.0 · Open source</span></div>
+          <div class="p-badges" role="group" aria-label="Stage and licence"><span class="p-badge" data-kind="stage" data-stage="source">Source available</span><span class="p-badge" data-kind="licence" data-open="true">Apache-2.0 · Open source</span></div>
         </div>
       </div>
     </div>
@@ -246,7 +252,7 @@
       </div>
       <div class="try-panel">
           <p class="try-lead">There is no packaged release. Clone the source to try it on a Mac.</p>
-          <div class="install-box try-box" aria-label="Clone jev-use">
+          <div class="install-box try-box" role="group" aria-label="Clone jev-use">
             <code class="install-cmd">git clone https://github.com/coco-research/jev-use.git</code>
             <button class="copy-btn" type="button" data-copy="git clone https://github.com/coco-research/jev-use.git">Copy</button>
             <span class="copy-status" data-copy-status aria-live="polite"></span>
@@ -271,7 +277,7 @@
           <div class="fact"><dt>Platforms</dt><dd>macOS</dd></div>
           <div class="fact"><dt>Privacy</dt><dd>Designed to run locally on your own machine</dd></div>
         </dl>
-        <div class="kns" aria-label="Key facts">
+        <div class="kns" role="group" aria-label="Key facts">
           <div class="kn"><span class="kn-num">macOS</span><span class="kn-lbl">Voice-driven desktop control</span></div>
           <div class="kn"><span class="kn-num">Pre-alpha</span><span class="kn-lbl">Early source, stage stated plainly</span></div>
           <div class="kn"><span class="kn-num">Apache-2.0</span><span class="kn-lbl">Open-source repository</span></div>
@@ -300,7 +306,7 @@
         <a class="link-pill" href="https://github.com/coco-research/jev-use" rel="noopener">GitHub repository</a>
         <a class="link-pill" href="https://www.apache.org/licenses/LICENSE-2.0" rel="noopener">Licence (Apache-2.0)</a>
         <a class="link-pill" href="../products/">Browse all 10 products</a>
-        <a class="link-pill" href="../whats-new/">What’s new</a>
+        <a class="link-pill" href="../whats-new/">What's new</a>
       </div>
     </div>
   </section>
@@ -338,7 +344,7 @@
       <div><h2>Code</h2><ul>
           <li><a href="https://github.com/coco-research">GitHub</a></li>
           <li><a href="https://www.npmjs.com/package/cocosuperintelligence">npm</a></li>
-          <li><a href="https://github.com/coco-research/jev-use">Licence</a></li>
+          <li><a href="https://github.com/coco-research/jev-use/blob/main/LICENSE">Licence</a></li>
       </ul></div>
     </nav>
   </div>

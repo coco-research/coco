@@ -24,10 +24,10 @@
 <meta name="twitter:description" content="I lead AI products by day. I build the AI myself by night. Principal Product Manager, AI and Risk, in Boston, and founder of Coco Research.">
 <meta name="twitter:image" content="https://cocoresearch.org/assets/img/og-coco-research.png">
 <link rel="canonical" href="https://cocoresearch.org/rijul-kalra/">
-<link rel="icon" href="../assets/site/favicon.svg" type="image/svg+xml">
-<link rel="icon" type="image/png" sizes="32x32" href="../assets/site/favicon-32.png">
-<link rel="apple-touch-icon" sizes="180x180" href="../assets/site/apple-touch-icon.png">
-<link rel="manifest" href="../assets/site/site.webmanifest">
+<link rel="icon" href="/assets/site/favicon.svg" type="image/svg+xml">
+<link rel="icon" type="image/png" sizes="32x32" href="/assets/site/favicon-32.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+<link rel="manifest" href="/assets/site/site.webmanifest">
 <link rel="preload" as="font" type="font/woff2" crossorigin href="../assets/vendor/fonts/archivo-latin-wdth-normal.woff2">
 <link rel="preload" as="font" type="font/woff2" crossorigin href="../assets/vendor/fonts/martian-mono-latin-wdth-normal.woff2">
 <link rel="modulepreload" href="../assets/vendor/three/three.module.min.js">
@@ -37,12 +37,17 @@
   var d = document.documentElement, rm = false, off = false, th = '';
   try { rm = matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
   try { off = sessionStorage.getItem('coco-3d-pause:' + location.pathname) === '1'; } catch (e) {}
-  if (/[?&]motion=off/.test(location.search)) off = true;
+  if (/[?&]motion=off(?:&|$)/.test(location.search)) off = true;
   try { th = localStorage.getItem('coco-theme') || ''; } catch (e) {}
-  var m = /[?&]theme=(light|dark)/.exec(location.search);
+  var m = /[?&]theme=(light|dark)(?:&|$)/.exec(location.search);
   if (m) th = m[1];
   if (th === 'light' || th === 'dark') d.setAttribute('data-theme', th);
   d.className += ' js' + (rm || off ? ' still' : ' cine') + (rm ? ' os-reduced' : '');
+  document.addEventListener('DOMContentLoaded', function () {
+    var a = document.querySelector('a.skip[href="?motion=off"]');
+    if (!a) return;
+    try { var p = new URLSearchParams(location.search); p.set('motion', 'off'); a.setAttribute('href', '?' + p.toString() + location.hash); } catch (e) {}
+  });
 })();
 </script>
 
@@ -421,7 +426,7 @@ a.prow:hover .prow-name { color: var(--blue-text); text-decoration: underline; t
         <h3 class="sn-m-h g-products"><span class="sh sh-dot" aria-hidden="true"></span>Products<span class="sn-m-n">2</span></h3>
         <ul aria-label="Products">
           <li><a class="sn-m-item" href="../coco/"><span class="sn-m-name">Coco Super Intelligence</span><span class="sn-m-line">Argues a hard call out with expert personas, then hands it to skills.</span></a></li>
-          <li><a class="sn-m-item" href="../voice/"><span class="sn-m-name">Coco Voice</span><span class="sn-m-line">Hold a key to dictate into any app. Private, on your computer.</span></a></li>
+          <li><a class="sn-m-item" href="../voice/"><span class="sn-m-name">Coco Voice</span><span class="sn-m-line">Hold a key to dictate into any app. On your computer.</span></a></li>
         </ul>
       </div>
       <div class="sn-m-group" data-group="lab">
@@ -434,7 +439,7 @@ a.prow:hover .prow-name { color: var(--blue-text); text-decoration: underline; t
           <li><a class="sn-m-item" href="../m0/"><span class="sn-m-name">Coco M0</span><span class="sn-m-line">Remembers across your AI tools, so you stop re-explaining.</span></a></li>
           <li><a class="sn-m-item" href="../hermes/"><span class="sn-m-name">Coco Hermes</span><span class="sn-m-line">Answers over your own files with an exact quote, or says it can’t.</span></a></li>
           <li><a class="sn-m-item" href="../teams-ng/"><span class="sn-m-name">Coco Teams NG</span><span class="sn-m-line">A team of AI members you hire, brief and work with in one console.</span></a></li>
-          <li><a class="sn-m-item" href="../aloomannu/"><span class="sn-m-name">Aloo Mannu</span><span class="sn-m-line">The local message and wake layer for coding agents on your machine.</span><span class="sn-m-priv"><span class="sh sh-sq" aria-hidden="true"></span>Private, in the lab</span></a></li>
+          <li><a class="sn-m-item" href="../aloomannu/"><span class="sn-m-name">Aloo Mannu</span><span class="sn-m-line">The local message and wake layer for coding agents on your machine.</span><span class="sn-m-priv"><span class="sh sh-dia" aria-hidden="true"></span>Private, in the lab</span></a></li>
         </ul>
       </div>
     </div>
@@ -454,7 +459,7 @@ a.prow:hover .prow-name { color: var(--blue-text); text-decoration: underline; t
       <h3 class="sn-m-h g-products"><span class="sh sh-dot" aria-hidden="true"></span>Products<span class="sn-m-n">2</span></h3>
       <ul aria-label="Products">
         <li><a class="sn-m-item" href="../coco/"><span class="sn-m-name">Coco Super Intelligence</span><span class="sn-m-line">Argues a hard call out with expert personas, then hands it to skills.</span></a></li>
-        <li><a class="sn-m-item" href="../voice/"><span class="sn-m-name">Coco Voice</span><span class="sn-m-line">Hold a key to dictate into any app. Private, on your computer.</span></a></li>
+        <li><a class="sn-m-item" href="../voice/"><span class="sn-m-name">Coco Voice</span><span class="sn-m-line">Hold a key to dictate into any app. On your computer.</span></a></li>
       </ul>
     </div>
     <div class="sn-m-group" data-group="lab">
@@ -467,7 +472,7 @@ a.prow:hover .prow-name { color: var(--blue-text); text-decoration: underline; t
         <li><a class="sn-m-item" href="../m0/"><span class="sn-m-name">Coco M0</span><span class="sn-m-line">Remembers across your AI tools, so you stop re-explaining.</span></a></li>
         <li><a class="sn-m-item" href="../hermes/"><span class="sn-m-name">Coco Hermes</span><span class="sn-m-line">Answers over your own files with an exact quote, or says it can’t.</span></a></li>
         <li><a class="sn-m-item" href="../teams-ng/"><span class="sn-m-name">Coco Teams NG</span><span class="sn-m-line">A team of AI members you hire, brief and work with in one console.</span></a></li>
-        <li><a class="sn-m-item" href="../aloomannu/"><span class="sn-m-name">Aloo Mannu</span><span class="sn-m-line">The local message and wake layer for coding agents on your machine.</span><span class="sn-m-priv"><span class="sh sh-sq" aria-hidden="true"></span>Private, in the lab</span></a></li>
+        <li><a class="sn-m-item" href="../aloomannu/"><span class="sn-m-name">Aloo Mannu</span><span class="sn-m-line">The local message and wake layer for coding agents on your machine.</span><span class="sn-m-priv"><span class="sh sh-dia" aria-hidden="true"></span>Private, in the lab</span></a></li>
       </ul>
     </div>
     </div>
@@ -552,7 +557,7 @@ a.prow:hover .prow-name { color: var(--blue-text); text-decoration: underline; t
         <article class="card">
           <div class="chips"><span class="chip chip-now"><span class="sh sh-dot" aria-hidden="true"></span>Available now</span><span class="chip">v0.20.9</span><span class="chip">MIT License</span></div>
           <h4>Coco Voice</h4>
-          <p>Hold a key to dictate into any app. Private, on your computer.</p>
+          <p>Hold a key to dictate into any app. On your computer.</p>
           <div class="actions"><a class="btn btn-primary btn-sm" href="../voice/">About Coco Voice</a><a class="btn btn-ghost btn-sm" href="https://github.com/coco-research/Coco-Voice" rel="noopener">GitHub</a></div>
         </article>
         <article class="card">
@@ -588,7 +593,7 @@ a.prow:hover .prow-name { color: var(--blue-text); text-decoration: underline; t
           <p class="group-k"><span class="sh sh-dot" aria-hidden="true"></span>Products <span class="n">2</span></p>
           <ul class="plist" aria-label="Products">
             <li><a class="prow" href="../coco/"><span class="prow-name">Coco Super Intelligence</span><span class="prow-line">Argues a hard call out with expert personas, then hands it to skills.</span><span class="prow-st">v2.4.0 · Open-core</span></a></li>
-            <li><a class="prow" href="../voice/"><span class="prow-name">Coco Voice</span><span class="prow-line">Hold a key to dictate into any app. Private, on your computer.</span><span class="prow-st">v0.20.9 · MIT License</span></a></li>
+            <li><a class="prow" href="../voice/"><span class="prow-name">Coco Voice</span><span class="prow-line">Hold a key to dictate into any app. On your computer.</span><span class="prow-st">v0.20.9 · MIT License</span></a></li>
           </ul>
         </div>
 

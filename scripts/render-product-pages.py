@@ -11,6 +11,7 @@ with a unified diff when any generated file is missing or stale.
 import argparse
 import difflib
 import importlib.util
+import re
 import sys
 from pathlib import Path
 
@@ -34,7 +35,7 @@ world_fallback_svg, build_jsonld = _shared.world_fallback_svg, _shared.build_jso
 ld_script, breadcrumb, collection_ld = _shared.ld_script, _shared.breadcrumb, _shared.collection_ld
 human_date, load_catalog, counts_ctx = _shared.human_date, _shared.load_catalog, _shared.counts_ctx
 stage_chip_text, stage_label, stage_shape = _shared.stage_chip_text, _shared.stage_label, _shared.stage_shape
-stage_key, short_status = _shared.stage_key, _shared.short_status
+stage_key, short_status, STAGES = _shared.stage_key, _shared.short_status, _shared.STAGES
 nav_html, footer_html, head_html = _shared.nav_html, _shared.footer_html, _shared.head_html
 li_dl, copy_box, part_head = _shared.li_dl, _shared.copy_box, _shared.part_head
 stage_page, dir_hero, sec_open = _shared.stage_page, _shared.dir_hero, _shared.sec_open
@@ -58,7 +59,7 @@ def _safe_href(href, where):
 
 
 # ---------------------------------------------------------------- product page
-def render_page(it, data, counts):
+def render_page(it, data):
     pid, row, spec, bucket = it['pid'], it['row'], it['spec'], it['bucket']
     catalog = it['catalog']
     slug = spec['slug']
@@ -71,7 +72,7 @@ def render_page(it, data, counts):
     # ---- hero (above the fold) ----
     ta = spec['try_above']
     if ta['kind'] == 'static':
-        act = '<span class="p-static-pill"><span class="sh sh-sq" aria-hidden="true"></span>%s</span>' % esc(ta['label'])
+        act = '<span class="p-static-pill"><span class="sh %s" aria-hidden="true"></span>%s</span>' % (stage_shape(it), esc(ta['label']))
     elif ta['kind'] == 'command':
         ib = spec['try']['install']
         act = copy_box(ib['label'], ib['cmd']).replace('try-box', 'try-box p-try-cmd')
@@ -169,7 +170,7 @@ def render_page(it, data, counts):
         extra = '' if safe.startswith('../') else ' rel="noopener"'
         link_html.append('        <a class="link-pill" href="%s"%s>%s</a>' % (attr(safe), extra, esc(label)))
     link_html.append('        <a class="link-pill" href="../products/">Browse all %d products</a>' % len(catalog))
-    link_html.append('        <a class="link-pill" href="../whats-new/">What\u2019s new</a>')
+    link_html.append('        <a class="link-pill" href="../whats-new/">What\'s new</a>')
     links_markup = '\n'.join(link_html)
 
     credits_sec = ''
@@ -185,7 +186,7 @@ def render_page(it, data, counts):
         _safe_href(spec['licence_href'], '%s.licence_href' % pid)) if spec.get('licence_href') else ''
 
     stage_badge = '<span class="p-badge" data-kind="stage" data-stage="%s">%s</span>' % (
-        attr(bucket if bucket != 'shipped' else 'released'), esc(stage_chip_text(it)))
+        attr(stage_key(it)), esc(stage_chip_text(it)))
     lic_badge = '<span class="p-badge" data-kind="licence" data-open="%s">%s</span>' % (
         'true' if row['open_source'] else 'false', esc(row['licence_short']))
     head = head_html(title=page_title, desc=spec['meta_description'], slug=slug,
@@ -202,7 +203,7 @@ def render_page(it, data, counts):
 <a class="skip" href="#main">Skip to content</a>
 <a class="skip" href="?motion=off">View plain page (no motion)</a>
 <div class="world" aria-hidden="true"><canvas id="world"></canvas><div class="hero-point"></div>{world_fallback_svg(pid, spec)}</div>
-{nav_html(catalog, None, True)}
+{nav_html(catalog, pid, True)}
 <main id="main" class="stage-main p-main">
   <section id="hero" class="hero p-hero" aria-labelledby="h-hero">
     <div class="wrap">{cats_banner}
@@ -210,11 +211,11 @@ def render_page(it, data, counts):
         <h1 id="h-hero" class="display">{name}</h1>
         <p class="p-for-you">{esc(row['for_you'])}</p>
         <div class="p-who"><span class="p-who-k">{who_label}</span><p>{esc(row['who_for'])}</p></div>
-        <div class="p-try-above" aria-label="How to try it">
+        <div class="p-try-above" role="group" aria-label="How to try it">
           <div class="cta-row">
           {act}{alt_html}
           </div>{note_html}
-          <div class="p-badges" aria-label="Stage and licence">{stage_badge}{lic_badge}</div>
+          <div class="p-badges" role="group" aria-label="Stage and licence">{stage_badge}{lic_badge}</div>
         </div>
       </div>
     </div>
@@ -256,7 +257,7 @@ def render_page(it, data, counts):
         <dl class="facts-grid">
 {facts}
         </dl>
-        <div class="kns" aria-label="Key facts">
+        <div class="kns" role="group" aria-label="Key facts">
 {kns}
         </div>{specs_markup}
       </div>
@@ -292,16 +293,13 @@ def card_html(it):
     slug = attr(spec['slug'])
     if it['bucket'] == 'shipped':
         act = '<a class="btn btn-primary" href="../%s/">Try it<span class="sr-only"> %s</span> <span aria-hidden="true">\u2192</span></a>' % (slug, nm)
-    elif it['bucket'] == 'source':
-        act = '<a class="btn btn-ghost" href="../%s/">Read more<span class="sr-only"> about %s</span> <span aria-hidden="true">\u2192</span></a>' % (slug, nm)
     else:
-        act = ('<a class="btn btn-lab" href="../%s/"><span class="sh sh-sq" aria-hidden="true"></span>Private, in the lab'
-               '<span class="sr-only"> %s</span></a>' % (slug, nm))
+        act = '<a class="btn btn-ghost" href="../%s/">Read more<span class="sr-only"> about %s</span> <span aria-hidden="true">\u2192</span></a>' % (slug, nm)
     return (
         '        <article class="dir-card" data-product-card id="p-%s" data-group="%s" data-stage="%s">\n'
         '          <div class="dir-tags"><span class="stage-chip dir-stage" data-stage="%s"><span class="sh %s" aria-hidden="true"></span>%s</span>'
         '<span class="lic-chip" data-open="%s">%s</span></div>\n'
-        '          <h2 class="dir-name">%s</h2>\n'
+        '          <h3 class="dir-name">%s</h3>\n'
         '          <p class="dir-line">%s</p>\n'
         '          <p class="dir-meta">%s</p>\n'
         '          <div class="dir-act">%s</div>\n'
@@ -347,13 +345,7 @@ def render_products(catalog, data):
 
 
 # ---------------------------------------------------------------- /lab/
-LAB_STAGE_KEY = (
-    ('Early preview', 'Public code you can run today. Not a stable release, and the version number says so.'),
-    ('Source available', 'A public repository with a licence. Read it, copy it, adapt it; there is no packaged release.'),
-    ('Archived', 'Public source kept as read-only reference. No active development and no packaged release.'),
-    ('Private beta', 'Used inside Coco Research. No public build and no repository link.'),
-    ('Private, in the lab', 'Built here, not released. A page exists so you can see what it is; there is nothing to download yet.'),
-)
+LAB_STAGE_KEY = STAGES
 
 
 def render_lab(catalog, data):
@@ -373,15 +365,19 @@ def render_lab(catalog, data):
         who='The lab is where work lives before it is a product. Some of it has public code. Some of it is private and used daily by us.',
         actions=['<a class="btn btn-primary" href="../heliopause/">See Heliopause by Coco Research</a>',
                  '<a class="btn btn-ghost" href="../products/">All products</a>',
-                 '<a class="btn btn-ghost" href="../whats-new/">What\u2019s new</a>'],
+                 '<a class="btn btn-ghost" href="../whats-new/">What\'s new</a>'],
         badges=[('source', 'Public code \u00b7 %d' % len(pub)), ('lab', 'Private \u00b7 %d' % len(priv))])
-    key = '\n'.join('          <div class="fact"><dt>%s</dt><dd>%s</dd></div>' % (esc(k), esc(v)) for k, v in LAB_STAGE_KEY)
+    key = '\n'.join(
+        '          <div class="fact"><dt data-stage="%s"><span class="sh %s" aria-hidden="true"></span>%s</dt><dd>%s</dd></div>'
+        % (attr(skey), attr(shape), esc(label), esc(desc_text))
+        for label, skey, shape, desc_text in LAB_STAGE_KEY
+    )
     body = '\n'.join([
         sec_open('public-code', '01', 'Public code', 'Source you can read', 'Early previews and source tools. Each has a repository you can open today.'),
-        '      <div class="dir-grid" role="list" aria-label="Lab projects with public code">',
+        '      <div class="dir-grid" role="group" aria-label="Lab projects with public code">',
         cards(pub), '      </div>', SEC_CLOSE,
         sec_open('private-work', '02', 'Private', 'Work that is not released', 'Built and used inside Coco Research. No public download, and no repository link here.'),
-        '      <div class="dir-grid" role="list" aria-label="Private lab projects">',
+        '      <div class="dir-grid" role="group" aria-label="Private lab projects">',
         cards(priv), '      </div>', SEC_CLOSE,
         sec_open('stages', '03', 'Stages', 'How to read a stage', '%s labels, used the same way on every page.' % _count_word(len(LAB_STAGE_KEY), cap=True)),
         '      <dl class="facts-grid" aria-label="Stage key">', key, '      </dl>', SEC_CLOSE])
@@ -412,7 +408,7 @@ def render_whats_new(catalog, data, counts):
         line = r['whats_new'].format(**counts)
         ver = r['release_version']
         shape = stage_shape(it)
-        cls_key = 'released' if it['bucket'] == 'shipped' else 'source'
+        cls_key = stage_key(it)
         rel_url = _safe_href(r['release_url'], '%s.release_url' % it['pid'])
         entries.append(
             '        <article class="tl-entry">\n'
@@ -437,20 +433,21 @@ def render_whats_new(catalog, data, counts):
         '          <div class="active-row">\n'
         '            <h3 class="active-name"><a class="inline" href="../%s/">%s</a></h3>\n'
         '            <p>%s</p>\n'
-        '            <span class="stage-chip" data-stage="source"><span class="sh sh-ring" aria-hidden="true"></span>%s</span>\n'
-        '          </div>' % (attr(it['spec']['slug']), esc(it['row']['name']), esc(it['row']['for_you']), esc(stage_label(it)))
+        '            <span class="stage-chip" data-stage="%s"><span class="sh %s" aria-hidden="true"></span>%s</span>\n'
+        '          </div>' % (attr(it['spec']['slug']), esc(it['row']['name']), esc(it['row']['for_you']),
+                              attr(stage_key(it)), attr(stage_shape(it)), esc(stage_label(it)))
         for it in active)
     priv = [it for it in catalog if it['bucket'] == 'lab']
     priv_li = '\n'.join('              <li><a href="../%s/">%s</a></li>' % (attr(it['spec']['slug']), esc(it['row']['name'])) for it in priv)
     latest = releases[0]['row']
     ld = {'@context': 'https://schema.org', '@graph': [
-        {'@type': 'WebPage', 'name': 'What\u2019s new \u2014 Coco Research', 'url': SITE + '/whats-new/',
+        {'@type': 'WebPage', 'name': "What's new \u2014 Coco Research", 'url': SITE + '/whats-new/',
          'description': 'Latest tagged releases across Coco Research products: version, date, licence and one plain line on what shipped.',
          'isPartOf': {'@type': 'WebSite', 'name': 'Coco Research', 'url': SITE + '/'}},
-        breadcrumb('What\u2019s new', SITE + '/whats-new/')]}
+        breadcrumb("What's new", SITE + '/whats-new/')]}
     desc = 'Latest tagged releases across Coco Research products: version, date, licence and one plain line on what shipped.'
     hero = dir_hero(
-        eyebrow='Release log', h1='What\u2019s new',
+        eyebrow='Release log', h1="What's new",
         for_you='Every tagged release across Coco Research, newest first: version, date, licence and one plain line on what shipped.',
         who_k='Latest',
         who='%s %s, released %s.' % (latest['name'], latest['release_version'], human_date(latest['release_date'])),
@@ -460,7 +457,7 @@ def render_whats_new(catalog, data, counts):
     body = f"""  <section id="releases" class="sec p-part wn-releases" data-part="01" aria-labelledby="h-rel">
     <div class="wrap">
       <div class="sec-head"><div><p class="eyebrow"><span class="p-part-num">01</span> Tagged public releases</p><h2 id="h-rel" class="sec-title">Newest first</h2></div><p class="sec-sub">Each entry links to the product page and its GitHub release.</p></div>
-      <div class="timeline" aria-label="Latest tagged releases">
+      <div class="timeline" role="group" aria-label="Latest tagged releases">
 {chr(10).join(entries)}
       </div>
     </div>
@@ -469,11 +466,11 @@ def render_whats_new(catalog, data, counts):
     <div class="wrap">
       <div class="sec-head"><div><p class="eyebrow"><span class="p-part-num">02</span> Also active</p><h2 id="h-also" class="sec-title">In the lab</h2></div><p class="sec-sub">Public source projects without a packaged release, and private lab work.</p></div>
       <div class="also-grid">
-        <div class="active-table" aria-label="Source projects without a packaged release">
+        <div class="active-table" role="group" aria-label="Source projects without a packaged release">
 {active_rows}
         </div>
         <aside class="private-summary" aria-label="Private lab status">
-          <span class="stage-chip" data-stage="lab"><span class="sh sh-sq" aria-hidden="true"></span>Private, in the lab</span>
+          <span class="stage-chip" data-stage="lab"><span class="sh sh-dia" aria-hidden="true"></span>Private, in the lab</span>
           <h3>Not publicly released today</h3>
           <p>These projects are in private development inside Coco Research, with no public download and no announced release date.</p>
           <ul class="private-names">
@@ -483,15 +480,30 @@ def render_whats_new(catalog, data, counts):
       </div>
     </div>
   </section>"""
-    return stage_page('whats-new', title='What\u2019s new \u2014 Coco Research', desc=desc, jsonld=ld_script(ld), hero=hero, body=body, catalog=catalog, data=data)
+    return stage_page('whats-new', title="What's new \u2014 Coco Research", desc=desc, jsonld=ld_script(ld), hero=hero, body=body, catalog=catalog, data=data)
 
 
 # ---------------------------------------------------------------- SEO files
+_ISO_DATE_RE = re.compile(r'^\d{4}-\d{2}-\d{2}$')
+
+
+def _valid_date(row):
+    d = row.get('release_date')
+    return d if isinstance(d, str) and _ISO_DATE_RE.match(d) else None
+
+
 def render_sitemap(catalog):
-    locs = [SITE + '/', SITE + '/products/', SITE + '/lab/', SITE + '/whats-new/']
-    locs += ['%s/%s/' % (SITE, it['spec']['slug']) for it in catalog if not it['spec'].get('noindex')]
-    locs += [SITE + '/rijul-kalra/', SITE + '/coco/guardrails/', SITE + '/guides/manage-multiple-ai-coding-agents/']
-    body = '\n'.join('  <url>\n    <loc>%s</loc>\n  </url>' % esc(l) for l in locs)
+    dated = [d for it in catalog for d in (_valid_date(it['row']),) if d]
+    latest = max(dated) if dated else None
+    entries = [(SITE + '/', None), (SITE + '/products/', None), (SITE + '/lab/', None), (SITE + '/whats-new/', latest)]
+    for it in catalog:
+        if not it['spec'].get('noindex'):
+            entries.append(('%s/%s/' % (SITE, it['spec']['slug']), _valid_date(it['row'])))
+    entries += [(SITE + '/rijul-kalra/', None), (SITE + '/coco/guardrails/', None),
+                (SITE + '/guides/manage-multiple-ai-coding-agents/', None)]
+    body = '\n'.join(
+        '  <url>\n    <loc>%s</loc>%s\n  </url>' % (esc(loc), '\n    <lastmod>%s</lastmod>' % esc(lm) if lm else '')
+        for loc, lm in entries)
     return '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n%s\n</urlset>\n' % body
 
 
@@ -564,7 +576,7 @@ def main():
             continue
         if it['pid'] in CUSTOM_PAGES and not args.include_custom:
             continue
-        outputs.append(('%s/index.html' % it['spec']['slug'], render_page(it, data, counts)))
+        outputs.append(('%s/index.html' % it['spec']['slug'], render_page(it, data)))
     if not only:
         outputs.append(('products/index.html', render_products(catalog, data)))
         outputs.append(('lab/index.html', render_lab(catalog, data)))

@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>In the lab — Coco Research</title>
 <meta name="description" content="The 8 projects Coco Research is working on, from public early previews and source tools to private betas. Each page says plainly what you can use today.">
-<meta name="theme-color" content="#03050b">
+<meta name="theme-color" content="#f3f2ee" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#03050b" media="(prefers-color-scheme: dark)">
 <meta name="color-scheme" content="light dark">
 <meta property="og:type" content="website">
 <meta property="og:title" content="In the lab — Coco Research">
@@ -20,7 +21,7 @@
 <meta name="twitter:description" content="The 8 projects Coco Research is working on, from public early previews and source tools to private betas. Each page says plainly what you can use today.">
 <meta name="twitter:image" content="https://cocoresearch.org/assets/img/og-coco-research.png">
 <link rel="canonical" href="https://cocoresearch.org/lab/">
-<link rel="icon" href="../assets/img/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/assets/site/favicon.svg" type="image/svg+xml">
 <link rel="icon" type="image/png" sizes="32x32" href="/assets/site/favicon-32.png">
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
 <link rel="manifest" href="/assets/site/site.webmanifest">
@@ -118,12 +119,17 @@
   var d = document.documentElement, rm = false, off = false, th = '';
   try { rm = matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
   try { off = sessionStorage.getItem('coco-3d-pause:' + location.pathname) === '1'; } catch (e) {}
-  if (/[?&]motion=off/.test(location.search)) off = true;
+  if (/[?&]motion=off(?:&|$)/.test(location.search)) off = true;
   try { th = localStorage.getItem('coco-theme') || ''; } catch (e) {}
-  var m = /[?&]theme=(light|dark)/.exec(location.search);
+  var m = /[?&]theme=(light|dark)(?:&|$)/.exec(location.search);
   if (m) th = m[1];
   if (th === 'light' || th === 'dark') d.setAttribute('data-theme', th);
   d.className += ' js' + (rm || off ? ' still' : ' cine') + (rm ? ' os-reduced' : '');
+  document.addEventListener('DOMContentLoaded', function () {
+    var a = document.querySelector('a.skip[href="?motion=off"]');
+    if (!a) return;
+    try { var p = new URLSearchParams(location.search); p.set('motion', 'off'); a.setAttribute('href', '?' + p.toString() + location.hash); } catch (e) {}
+  });
 })();
 </script>
 <link rel="preload" as="font" type="font/woff2" crossorigin href="../assets/vendor/fonts/archivo-latin-wdth-normal.woff2">
@@ -160,7 +166,7 @@
         <h3 class="sn-m-h g-products"><span class="sh sh-dot" aria-hidden="true"></span>Products<span class="sn-m-n">2</span></h3>
         <ul aria-label="Products">
           <li><a class="sn-m-item" href="../coco/"><span class="sn-m-name">Coco Super Intelligence</span><span class="sn-m-line">Argues a hard call out with expert personas, then hands it to skills.</span></a></li>
-          <li><a class="sn-m-item" href="../voice/"><span class="sn-m-name">Coco Voice</span><span class="sn-m-line">Hold a key to dictate into any app. Private, on your computer.</span></a></li>
+          <li><a class="sn-m-item" href="../voice/"><span class="sn-m-name">Coco Voice</span><span class="sn-m-line">Hold a key to dictate into any app. On your computer.</span></a></li>
         </ul>
       </div>
       <div class="sn-m-group" data-group="lab">
@@ -173,7 +179,7 @@
           <li><a class="sn-m-item" href="../m0/"><span class="sn-m-name">Coco M0</span><span class="sn-m-line">Remembers across your AI tools, so you stop re-explaining.</span></a></li>
           <li><a class="sn-m-item" href="../hermes/"><span class="sn-m-name">Coco Hermes</span><span class="sn-m-line">Answers over your own files with an exact quote, or says it can’t.</span></a></li>
           <li><a class="sn-m-item" href="../teams-ng/"><span class="sn-m-name">Coco Teams NG</span><span class="sn-m-line">A team of AI members you hire, brief and work with in one console.</span></a></li>
-          <li><a class="sn-m-item" href="../aloomannu/"><span class="sn-m-name">Aloo Mannu</span><span class="sn-m-line">The local message and wake layer for coding agents on your machine.</span><span class="sn-m-priv"><span class="sh sh-sq" aria-hidden="true"></span>Private, in the lab</span></a></li>
+          <li><a class="sn-m-item" href="../aloomannu/"><span class="sn-m-name">Aloo Mannu</span><span class="sn-m-line">The local message and wake layer for coding agents on your machine.</span><span class="sn-m-priv"><span class="sh sh-dia" aria-hidden="true"></span>Private, in the lab</span></a></li>
         </ul>
       </div>
     </div>
@@ -193,7 +199,7 @@
       <h3 class="sn-m-h g-products"><span class="sh sh-dot" aria-hidden="true"></span>Products<span class="sn-m-n">2</span></h3>
       <ul aria-label="Products">
         <li><a class="sn-m-item" href="../coco/"><span class="sn-m-name">Coco Super Intelligence</span><span class="sn-m-line">Argues a hard call out with expert personas, then hands it to skills.</span></a></li>
-        <li><a class="sn-m-item" href="../voice/"><span class="sn-m-name">Coco Voice</span><span class="sn-m-line">Hold a key to dictate into any app. Private, on your computer.</span></a></li>
+        <li><a class="sn-m-item" href="../voice/"><span class="sn-m-name">Coco Voice</span><span class="sn-m-line">Hold a key to dictate into any app. On your computer.</span></a></li>
       </ul>
     </div>
     <div class="sn-m-group" data-group="lab">
@@ -206,7 +212,7 @@
         <li><a class="sn-m-item" href="../m0/"><span class="sn-m-name">Coco M0</span><span class="sn-m-line">Remembers across your AI tools, so you stop re-explaining.</span></a></li>
         <li><a class="sn-m-item" href="../hermes/"><span class="sn-m-name">Coco Hermes</span><span class="sn-m-line">Answers over your own files with an exact quote, or says it can’t.</span></a></li>
         <li><a class="sn-m-item" href="../teams-ng/"><span class="sn-m-name">Coco Teams NG</span><span class="sn-m-line">A team of AI members you hire, brief and work with in one console.</span></a></li>
-        <li><a class="sn-m-item" href="../aloomannu/"><span class="sn-m-name">Aloo Mannu</span><span class="sn-m-line">The local message and wake layer for coding agents on your machine.</span><span class="sn-m-priv"><span class="sh sh-sq" aria-hidden="true"></span>Private, in the lab</span></a></li>
+        <li><a class="sn-m-item" href="../aloomannu/"><span class="sn-m-name">Aloo Mannu</span><span class="sn-m-line">The local message and wake layer for coding agents on your machine.</span><span class="sn-m-priv"><span class="sh sh-dia" aria-hidden="true"></span>Private, in the lab</span></a></li>
       </ul>
     </div>
     </div>
@@ -227,13 +233,13 @@
         <h1 id="h-hero" class="display">What we are building next</h1>
         <p class="p-for-you">Eight projects in progress, from public early previews to private betas. Each one says what you can use today, and what you cannot.</p>
         <div class="p-who"><span class="p-who-k">What this is</span><p>The lab is where work lives before it is a product. Some of it has public code. Some of it is private and used daily by us.</p></div>
-        <div class="p-try-above" aria-label="Where to start">
+        <div class="p-try-above" role="group" aria-label="Where to start">
           <div class="cta-row">
             <a class="btn btn-primary" href="../heliopause/">See Heliopause by Coco Research</a>
             <a class="btn btn-ghost" href="../products/">All products</a>
-            <a class="btn btn-ghost" href="../whats-new/">What’s new</a>
+            <a class="btn btn-ghost" href="../whats-new/">What's new</a>
           </div>
-          <div class="p-badges" aria-label="Groups"><span class="p-badge" data-kind="stage" data-stage="source">Public code · 4</span><span class="p-badge" data-kind="stage" data-stage="lab">Private · 4</span></div>
+          <div class="p-badges" role="group" aria-label="Groups"><span class="p-badge" data-kind="stage" data-stage="source">Public code · 4</span><span class="p-badge" data-kind="stage" data-stage="lab">Private · 4</span></div>
         </div>
       </div>
     </div>
@@ -244,31 +250,31 @@
         <div><p class="eyebrow"><span class="p-part-num">01</span> Public code</p><h2 id="h-public-code" class="sec-title">Source you can read</h2></div>
         <p class="sec-sub">Early previews and source tools. Each has a repository you can open today.</p>
       </div>
-      <div class="dir-grid" role="list" aria-label="Lab projects with public code">
+      <div class="dir-grid" role="group" aria-label="Lab projects with public code">
         <article class="dir-card" data-product-card id="p-heliopause" data-group="lab" data-stage="lab">
           <div class="dir-tags"><span class="stage-chip dir-stage" data-stage="source"><span class="sh sh-ring" aria-hidden="true"></span>Early preview</span><span class="lic-chip" data-open="true">Apache-2.0 · Open source</span></div>
-          <h2 class="dir-name">Heliopause by Coco Research</h2>
+          <h3 class="dir-name">Heliopause by Coco Research</h3>
           <p class="dir-line">Gives your AI tools a Lead and roles, like a small company.</p>
           <p class="dir-meta">Source available, Apache-2.0, v0.7.3 early preview</p>
           <div class="dir-act"><a class="btn btn-ghost" href="../heliopause/">Read more<span class="sr-only"> about Heliopause by Coco Research</span> <span aria-hidden="true">→</span></a></div>
         </article>
         <article class="dir-card" data-product-card id="p-signal" data-group="lab" data-stage="lab">
           <div class="dir-tags"><span class="stage-chip dir-stage" data-stage="source"><span class="sh sh-ring" aria-hidden="true"></span>Source available</span><span class="lic-chip" data-open="true">Apache-2.0 · Open source</span></div>
-          <h2 class="dir-name">Signal</h2>
+          <h3 class="dir-name">Signal</h3>
           <p class="dir-line">A ready-made look for your product: three editions, CSS and docs.</p>
           <p class="dir-meta">Source available, Apache-2.0, no release</p>
           <div class="dir-act"><a class="btn btn-ghost" href="../signal/">Read more<span class="sr-only"> about Signal</span> <span aria-hidden="true">→</span></a></div>
         </article>
         <article class="dir-card" data-product-card id="p-mira" data-group="lab" data-stage="lab">
-          <div class="dir-tags"><span class="stage-chip dir-stage" data-stage="source"><span class="sh sh-ring" aria-hidden="true"></span>Archived</span><span class="lic-chip" data-open="true">AGPL-3.0 · Open source</span></div>
-          <h2 class="dir-name">Mira</h2>
+          <div class="dir-tags"><span class="stage-chip dir-stage" data-stage="archived"><span class="sh sh-bar" aria-hidden="true"></span>Archived</span><span class="lic-chip" data-open="true">AGPL-3.0 · Open source</span></div>
+          <h3 class="dir-name">Mira</h3>
           <p class="dir-line">Makes Reels and Shorts in English and Hindi.</p>
           <p class="dir-meta">Source available, AGPL-3.0, archived</p>
           <div class="dir-act"><a class="btn btn-ghost" href="../mira/">Read more<span class="sr-only"> about Mira</span> <span aria-hidden="true">→</span></a></div>
         </article>
         <article class="dir-card" data-product-card id="p-jev-use" data-group="lab" data-stage="lab">
-          <div class="dir-tags"><span class="stage-chip dir-stage" data-stage="source"><span class="sh sh-ring" aria-hidden="true"></span>Pre-alpha</span><span class="lic-chip" data-open="true">Apache-2.0 · Open source</span></div>
-          <h2 class="dir-name">jev-use</h2>
+          <div class="dir-tags"><span class="stage-chip dir-stage" data-stage="source"><span class="sh sh-ring" aria-hidden="true"></span>Source available</span><span class="lic-chip" data-open="true">Apache-2.0 · Open source</span></div>
+          <h3 class="dir-name">jev-use</h3>
           <p class="dir-line">Control your Mac with your voice.</p>
           <p class="dir-meta">Source available, Apache-2.0, pre-alpha</p>
           <div class="dir-act"><a class="btn btn-ghost" href="../jev-use/">Read more<span class="sr-only"> about jev-use</span> <span aria-hidden="true">→</span></a></div>
@@ -282,34 +288,34 @@
         <div><p class="eyebrow"><span class="p-part-num">02</span> Private</p><h2 id="h-private-work" class="sec-title">Work that is not released</h2></div>
         <p class="sec-sub">Built and used inside Coco Research. No public download, and no repository link here.</p>
       </div>
-      <div class="dir-grid" role="list" aria-label="Private lab projects">
+      <div class="dir-grid" role="group" aria-label="Private lab projects">
         <article class="dir-card" data-product-card id="p-m0" data-group="lab" data-stage="lab">
           <div class="dir-tags"><span class="stage-chip dir-stage" data-stage="beta"><span class="sh sh-sq" aria-hidden="true"></span>Private beta</span><span class="lic-chip" data-open="false">Private</span></div>
-          <h2 class="dir-name">Coco M0</h2>
+          <h3 class="dir-name">Coco M0</h3>
           <p class="dir-line">Remembers across your AI tools, so you stop re-explaining.</p>
           <p class="dir-meta">Private beta, used daily</p>
-          <div class="dir-act"><a class="btn btn-lab" href="../m0/"><span class="sh sh-sq" aria-hidden="true"></span>Private, in the lab<span class="sr-only"> Coco M0</span></a></div>
+          <div class="dir-act"><a class="btn btn-ghost" href="../m0/">Read more<span class="sr-only"> about Coco M0</span> <span aria-hidden="true">→</span></a></div>
         </article>
         <article class="dir-card" data-product-card id="p-hermes" data-group="lab" data-stage="lab">
           <div class="dir-tags"><span class="stage-chip dir-stage" data-stage="beta"><span class="sh sh-sq" aria-hidden="true"></span>Private beta</span><span class="lic-chip" data-open="false">Private</span></div>
-          <h2 class="dir-name">Coco Hermes</h2>
+          <h3 class="dir-name">Coco Hermes</h3>
           <p class="dir-line">Answers over your own files with an exact quote, or says it can’t.</p>
           <p class="dir-meta">Private beta, no public build</p>
-          <div class="dir-act"><a class="btn btn-lab" href="../hermes/"><span class="sh sh-sq" aria-hidden="true"></span>Private, in the lab<span class="sr-only"> Coco Hermes</span></a></div>
+          <div class="dir-act"><a class="btn btn-ghost" href="../hermes/">Read more<span class="sr-only"> about Coco Hermes</span> <span aria-hidden="true">→</span></a></div>
         </article>
         <article class="dir-card" data-product-card id="p-teams-ng" data-group="lab" data-stage="lab">
           <div class="dir-tags"><span class="stage-chip dir-stage" data-stage="beta"><span class="sh sh-sq" aria-hidden="true"></span>Private beta</span><span class="lic-chip" data-open="false">Private</span></div>
-          <h2 class="dir-name">Coco Teams NG</h2>
+          <h3 class="dir-name">Coco Teams NG</h3>
           <p class="dir-line">A team of AI members you hire, brief and work with in one console.</p>
           <p class="dir-meta">Private beta, in development</p>
-          <div class="dir-act"><a class="btn btn-lab" href="../teams-ng/"><span class="sh sh-sq" aria-hidden="true"></span>Private, in the lab<span class="sr-only"> Coco Teams NG</span></a></div>
+          <div class="dir-act"><a class="btn btn-ghost" href="../teams-ng/">Read more<span class="sr-only"> about Coco Teams NG</span> <span aria-hidden="true">→</span></a></div>
         </article>
         <article class="dir-card" data-product-card id="p-aloomannu" data-group="lab" data-stage="lab">
-          <div class="dir-tags"><span class="stage-chip dir-stage" data-stage="beta"><span class="sh sh-sq" aria-hidden="true"></span>Private, in the lab</span><span class="lic-chip" data-open="false">Private</span></div>
-          <h2 class="dir-name">Aloo Mannu</h2>
+          <div class="dir-tags"><span class="stage-chip dir-stage" data-stage="lab"><span class="sh sh-dia" aria-hidden="true"></span>Private, in the lab</span><span class="lic-chip" data-open="false">Private</span></div>
+          <h3 class="dir-name">Aloo Mannu</h3>
           <p class="dir-line">The local message and wake layer for coding agents on your machine.</p>
           <p class="dir-meta">Private, in the lab</p>
-          <div class="dir-act"><a class="btn btn-lab" href="../aloomannu/"><span class="sh sh-sq" aria-hidden="true"></span>Private, in the lab<span class="sr-only"> Aloo Mannu</span></a></div>
+          <div class="dir-act"><a class="btn btn-ghost" href="../aloomannu/">Read more<span class="sr-only"> about Aloo Mannu</span> <span aria-hidden="true">→</span></a></div>
         </article>
       </div>
     </div>
@@ -321,11 +327,11 @@
         <p class="sec-sub">Five labels, used the same way on every page.</p>
       </div>
       <dl class="facts-grid" aria-label="Stage key">
-          <div class="fact"><dt>Early preview</dt><dd>Public code you can run today. Not a stable release, and the version number says so.</dd></div>
-          <div class="fact"><dt>Source available</dt><dd>A public repository with a licence. Read it, copy it, adapt it; there is no packaged release.</dd></div>
-          <div class="fact"><dt>Archived</dt><dd>Public source kept as read-only reference. No active development and no packaged release.</dd></div>
-          <div class="fact"><dt>Private beta</dt><dd>Used inside Coco Research. No public build and no repository link.</dd></div>
-          <div class="fact"><dt>Private, in the lab</dt><dd>Built here, not released. A page exists so you can see what it is; there is nothing to download yet.</dd></div>
+          <div class="fact"><dt data-stage="source"><span class="sh sh-ring" aria-hidden="true"></span>Early preview</dt><dd>Public code you can run today. Not a stable release, and the version number says so.</dd></div>
+          <div class="fact"><dt data-stage="source"><span class="sh sh-ring" aria-hidden="true"></span>Source available</dt><dd>A public repository with a licence. Read it, copy it, adapt it; there is no packaged release.</dd></div>
+          <div class="fact"><dt data-stage="archived"><span class="sh sh-bar" aria-hidden="true"></span>Archived</dt><dd>Public source kept as read-only reference. No active development and no packaged release.</dd></div>
+          <div class="fact"><dt data-stage="beta"><span class="sh sh-sq" aria-hidden="true"></span>Private beta</dt><dd>Used inside Coco Research. No public build and no repository link.</dd></div>
+          <div class="fact"><dt data-stage="lab"><span class="sh sh-dia" aria-hidden="true"></span>Private, in the lab</dt><dd>Built here, not released. A page exists so you can see what it is; there is nothing to download yet.</dd></div>
       </dl>
     </div>
   </section>

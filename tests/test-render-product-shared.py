@@ -2,6 +2,7 @@
 """Unit tests for scripts/render_product_shared.py."""
 import importlib.util
 import json
+import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -241,21 +242,34 @@ class CatalogDatesAndStagesTests(unittest.TestCase):
         self.assertEqual(M.stage_chip_text(by_id['demo-prod']), 'Available now \u00b7 v1.2.3')
         self.assertEqual(M.stage_chip_text(by_id['demo-plain']), 'Available now')
         self.assertEqual(M.stage_chip_text(by_id['demo-arch']), 'Archived')
-        self.assertEqual(M.stage_chip_text(by_id['heliopause']), 'Source available')
-        self.assertEqual(M.stage_chip_text(by_id['demo-priv']), 'In the lab')
+        self.assertEqual(M.stage_chip_text(by_id['heliopause']), 'Early preview')
+        self.assertEqual(M.stage_chip_text(by_id['demo-pre']), 'Source available')
+        self.assertEqual(M.stage_chip_text(by_id['demo-priv']), 'Private, in the lab')
+        self.assertEqual(M.stage_chip_text(by_id['demo-beta']), 'Private beta')
 
         self.assertEqual(M.stage_label(by_id['demo-prod']), 'Available now \u00b7 v1.2.3')
         self.assertEqual(M.stage_label(by_id['demo-priv']), 'Private, in the lab')
         self.assertEqual(M.stage_label(by_id['heliopause']), 'Early preview')
         self.assertEqual(M.stage_label(by_id['demo-arch']), 'Archived')
-        self.assertEqual(M.stage_label(by_id['demo-pre']), 'Pre-alpha')
+        self.assertEqual(M.stage_label(by_id['demo-pre']), 'Source available')
         self.assertEqual(M.stage_label(src_plain), 'Source available')
         self.assertEqual(M.stage_label(by_id['demo-beta']), 'Private beta')
 
-        self.assertEqual((M.stage_shape(by_id['demo-prod']), M.stage_shape(by_id['heliopause']), M.stage_shape(by_id['demo-priv'])),
-                         ('sh-dot', 'sh-ring', 'sh-sq'))
-        self.assertEqual((M.stage_key(by_id['demo-prod']), M.stage_key(by_id['heliopause']), M.stage_key(by_id['demo-beta']), M.stage_key(by_id['demo-priv'])),
-                         ('released', 'source', 'beta', 'lab'))
+        self.assertEqual(
+            (M.stage_shape(by_id['demo-prod']), M.stage_shape(by_id['heliopause']), M.stage_shape(by_id['demo-arch']), M.stage_shape(by_id['demo-beta']), M.stage_shape(by_id['demo-priv'])),
+            ('sh-dot', 'sh-ring', 'sh-bar', 'sh-sq', 'sh-dia'),
+        )
+        self.assertEqual(
+            (M.stage_key(by_id['demo-prod']), M.stage_key(by_id['heliopause']), M.stage_key(by_id['demo-arch']), M.stage_key(by_id['demo-beta']), M.stage_key(by_id['demo-priv'])),
+            ('released', 'source', 'archived', 'beta', 'lab'),
+        )
+        self.assertEqual(len(M.STAGES), 5)
+        bad_lab = {'pid': 'demo-unknown', 'bucket': 'lab', 'row': {'status': 'Stealth prototype, internal'}, 'spec': {'stage': {'cls': 'lab'}}}
+        for fn in (M.stage_shape, M.stage_key):
+            with self.assertRaises(SystemExit) as ctx:
+                fn(bad_lab)
+            self.assertIn('demo-unknown', str(ctx.exception))
+            self.assertIn('Stealth prototype', str(ctx.exception))
         self.assertEqual(M.short_status(by_id['demo-prod']), 'Available now, v1.2.3, on npm')
         self.assertEqual(M.short_status(by_id['demo-beta']), 'Private beta, used daily')
 
@@ -265,12 +279,14 @@ class ChromeAndBuildersTests(unittest.TestCase):
         data, pub_specs, lab_specs = _sample_fixtures()
         cat = M.build_catalog(data, pub_specs, lab_specs)
 
-        menu = M.menu_group_html(cat, 2, '../')
+        menu = M.menu_group_html(cat, 2, '../', current='demo-prod')
         for snippet in ('data-group="products"', '<span class="sn-m-n">2</span>', '<span class="sn-m-n">5</span>',
+                        'href="../demo-prod/" aria-current="page"',
                         'Demo &lt;Prod&gt; &amp; Co', 'Fast &amp; &lt;safe&gt; helper', '>Heliopause</span>',
                         '<span class="sn-m-badge">Archived</span>',
-                        '<span class="sn-m-priv"><span class="sh sh-sq" aria-hidden="true"></span>Private, in the lab</span>'):
+                        '<span class="sn-m-priv"><span class="sh sh-dia" aria-hidden="true"></span>Private, in the lab</span>'):
             self.assertIn(snippet, menu)
+        self.assertEqual(menu.count('aria-current="page"'), 1)
 
         nav = M.nav_html(cat, 'lab', three=True)
         for snippet in ('href="../lab/" aria-current="page"', 'data-theme-toggle', 'data-motion-toggle>Pause 3D</button>',
@@ -285,8 +301,12 @@ class ChromeAndBuildersTests(unittest.TestCase):
         nav_home = M.nav_html(cat, 'products', three=True, prefix='./', home=True)
         self.assertNotIn('data-theme-toggle', nav_home)
         self.assertEqual(nav_home.count('data-motion-toggle hidden'), 2)
-        self.assertIn('aria-controls="site-products-menu" aria-current="page"', nav_home)
+        self.assertNotIn('aria-controls="site-products-menu" aria-current="page"', nav_home)
+        self.assertEqual(nav_home.count('href="./products/" aria-current="page"'), 2)
         self.assertIn('<span class="sn-brand" id="sn-drawer-title">', nav_home)
+
+        nav_prod = M.nav_html(cat, 'demo-beta', three=True)
+        self.assertEqual(nav_prod.count('href="../demo-beta/" aria-current="page"'), 2)
 
         foot = M.footer_html(data, '\n          <li><a href="https://example.org/mit">MIT</a></li>')
         for snippet in ('href="../demo-arch/&quot;x"', 'Demo &lt;Prod&gt; &amp; Co', ' <span class="sn-badge">Archived</span>', 'https://example.org/mit'):
@@ -298,15 +318,40 @@ class ChromeAndBuildersTests(unittest.TestCase):
                          three=True, product_id='demo-prod', own_stage=True)
         for snippet in ('<html lang="en" data-product="demo-prod" data-own-stage>', '<title>A &amp; "B"</title>',
                         'content="A &amp; &quot;B&quot;"', 'content="D &lt;&quot;1&quot;&gt;"',
+                        '<meta name="theme-color" content="#f3f2ee" media="(prefers-color-scheme: light)">',
+                        '<meta name="theme-color" content="#03050b" media="(prefers-color-scheme: dark)">',
+                        '<link rel="icon" href="/assets/site/favicon.svg" type="image/svg+xml">',
+                        '<link rel="icon" type="image/png" sizes="32x32" href="/assets/site/favicon-32.png">',
+                        '<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">',
+                        '<link rel="manifest" href="/assets/site/site.webmanifest">',
                         'href="https://cocoresearch.org/demo-prod/"', 'prefers-reduced-motion: reduce',
-                        'coco-3d-pause:', '<script type="importmap">', M.THREE_URL, 'product-scene.js'):
+                        'coco-3d-pause:', 'URLSearchParams(location.search)',
+                        '<script type="importmap">', M.THREE_URL, 'product-scene.js'):
             self.assertIn(snippet, h3)
+
+        # AC-6: extract and run the shipped regexes against positive and negative query strings
+        m_pat = re.search(r'/([^/]+)/\.test\(location\.search\)', h3)
+        t_pat = re.search(r'/([^/]+)/\.exec\(location\.search\)', h3)
+        self.assertIsNotNone(m_pat)
+        self.assertIsNotNone(t_pat)
+        m_re, t_re = re.compile(m_pat.group(1)), re.compile(t_pat.group(1))
+        for ok_q in ('?motion=off', '?a=1&motion=off', '?motion=off&theme=dark'):
+            self.assertIsNotNone(m_re.search(ok_q), ok_q)
+        for bad_q in ('?motion=office', '?xmotion=off', '?motion=on'):
+            self.assertIsNone(m_re.search(bad_q), bad_q)
+        for ok_q, want in (('?theme=light', 'light'), ('?a=1&theme=dark', 'dark'), ('?motion=off&theme=dark&x=1', 'dark')):
+            mt = t_re.search(ok_q)
+            self.assertIsNotNone(mt, ok_q)
+            self.assertEqual(mt.group(1), want)
+        for bad_q in ('?theme=darkblue', '?theme=lightest', '?mytheme=dark'):
+            self.assertIsNone(t_re.search(bad_q), bad_q)
 
         h0 = M.head_html(title='Plain', desc='Desc', slug='plain', og_img=M.DEFAULT_OG, og_alt='Alt', robots='', jsonld='', three=False)
         self.assertIn('<html lang="en">', h0)
         for absent in ('data-product=', 'data-own-stage', 'importmap', 'product-scene.js', 'coco-3d-pause:'):
             self.assertNotIn(absent, h0)
         self.assertIn("d.className += ' js';", h0)
+        self.assertIn('URLSearchParams(location.search)', h0)
         self.assertIn('site-nav.js', h0)
 
     def test_li_dl_copy_box_part_head_dir_hero_sec_open_and_stage_page(self):
@@ -317,7 +362,7 @@ class ChromeAndBuildersTests(unittest.TestCase):
         self.assertEqual(M.li_dl(pub_specs['demo-plain']), '')
 
         box = M.copy_box('Install "Demo"', 'npx demo --flag="1" & echo <ok>')
-        self.assertIn('aria-label="Install &quot;Demo&quot;"', box)
+        self.assertIn('<div class="install-box try-box" role="group" aria-label="Install &quot;Demo&quot;">', box)
         self.assertIn('<code class="install-cmd">npx demo --flag="1" &amp; echo &lt;ok&gt;</code>', box)
         self.assertIn('data-copy="npx demo --flag=&quot;1&quot; &amp; echo &lt;ok&gt;"', box)
         self.assertIn('data-copy-status aria-live="polite"', box)
@@ -331,6 +376,8 @@ class ChromeAndBuildersTests(unittest.TestCase):
         hero = M.dir_hero(eyebrow='Dir & <1>', h1='<em>All</em>', for_you='For <you>', who_k='Who & why',
                           who='Builders <all>', actions=['<a href="#a">Go</a>'], badges=[('released"x', 'Live & <now>')])
         self.assertIn('<h1 id="h-hero" class="display"><em>All</em></h1>', hero)
+        self.assertIn('<div class="p-try-above" role="group" aria-label="Where to start">', hero)
+        self.assertIn('<div class="p-badges" role="group" aria-label="Groups">', hero)
         self.assertIn('data-kind="stage" data-stage="released&quot;x">Live &amp; &lt;now&gt;</span>', hero)
         self.assertIn('<p class="p-for-you">For &lt;you&gt;</p>', hero)
 
@@ -342,9 +389,12 @@ class ChromeAndBuildersTests(unittest.TestCase):
 
         page = M.stage_page('products', title='Products', desc='All products', jsonld='', hero=hero, body='<p>Body</p>', catalog=cat, data=data)
         for snippet in ('<html lang="en" data-product="products">', '<body data-page="products">', 'href="?motion=off"',
-                        'data-page-main="products"', 'aria-controls="site-products-menu" aria-current="page"',
+                        'data-page-main="products"', 'aria-controls="site-products-menu"',
+                        '<div class="sn-m-foot"><a href="../products/" aria-current="page">',
+                        '<a class="sn-m-item sn-d-all" href="../products/" aria-current="page">',
                         M.DIAGRAMS['editions'], '<p>Body</p>'):
             self.assertIn(snippet, page)
+        self.assertNotIn('aria-controls="site-products-menu" aria-current="page"', page)
 
 
 if __name__ == '__main__':

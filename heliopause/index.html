@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Heliopause — Coco Research</title>
 <meta name="description" content="Heliopause by Coco Research gives local AI tools a Lead and roles on your machine, serving a live status board over loopback. Apache-2.0, v0.7.3.">
-<meta name="theme-color" content="#03050b">
+<meta name="theme-color" content="#f3f2ee" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#03050b" media="(prefers-color-scheme: dark)">
 <meta name="color-scheme" content="light dark">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Heliopause — Coco Research">
@@ -20,7 +21,7 @@
 <meta name="twitter:description" content="Heliopause by Coco Research gives local AI tools a Lead and roles on your machine, serving a live status board over loopback. Apache-2.0, v0.7.3.">
 <meta name="twitter:image" content="https://cocoresearch.org/assets/img/og-coco-research.png">
 <link rel="canonical" href="https://cocoresearch.org/heliopause/">
-<link rel="icon" href="../assets/img/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/assets/site/favicon.svg" type="image/svg+xml">
 <link rel="icon" type="image/png" sizes="32x32" href="/assets/site/favicon-32.png">
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
 <link rel="manifest" href="/assets/site/site.webmanifest">
@@ -68,12 +69,17 @@
   var d = document.documentElement, rm = false, off = false, th = '';
   try { rm = matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
   try { off = sessionStorage.getItem('coco-3d-pause:' + location.pathname) === '1'; } catch (e) {}
-  if (/[?&]motion=off/.test(location.search)) off = true;
+  if (/[?&]motion=off(?:&|$)/.test(location.search)) off = true;
   try { th = localStorage.getItem('coco-theme') || ''; } catch (e) {}
-  var m = /[?&]theme=(light|dark)/.exec(location.search);
+  var m = /[?&]theme=(light|dark)(?:&|$)/.exec(location.search);
   if (m) th = m[1];
   if (th === 'light' || th === 'dark') d.setAttribute('data-theme', th);
   d.className += ' js' + (rm || off ? ' still' : ' cine') + (rm ? ' os-reduced' : '');
+  document.addEventListener('DOMContentLoaded', function () {
+    var a = document.querySelector('a.skip[href="?motion=off"]');
+    if (!a) return;
+    try { var p = new URLSearchParams(location.search); p.set('motion', 'off'); a.setAttribute('href', '?' + p.toString() + location.hash); } catch (e) {}
+  });
 })();
 </script>
 <link rel="preload" as="font" type="font/woff2" crossorigin href="../assets/vendor/fonts/archivo-latin-wdth-normal.woff2">
@@ -110,20 +116,20 @@
         <h3 class="sn-m-h g-products"><span class="sh sh-dot" aria-hidden="true"></span>Products<span class="sn-m-n">2</span></h3>
         <ul aria-label="Products">
           <li><a class="sn-m-item" href="../coco/"><span class="sn-m-name">Coco Super Intelligence</span><span class="sn-m-line">Argues a hard call out with expert personas, then hands it to skills.</span></a></li>
-          <li><a class="sn-m-item" href="../voice/"><span class="sn-m-name">Coco Voice</span><span class="sn-m-line">Hold a key to dictate into any app. Private, on your computer.</span></a></li>
+          <li><a class="sn-m-item" href="../voice/"><span class="sn-m-name">Coco Voice</span><span class="sn-m-line">Hold a key to dictate into any app. On your computer.</span></a></li>
         </ul>
       </div>
       <div class="sn-m-group" data-group="lab">
         <h3 class="sn-m-h g-lab"><span class="sh sh-sq" aria-hidden="true"></span>In the lab<span class="sn-m-n">8</span></h3>
         <ul aria-label="In the lab">
-          <li><a class="sn-m-item" href="../heliopause/"><span class="sn-m-name">Heliopause</span><span class="sn-m-line">Gives your AI tools a Lead and roles, like a small company.</span></a></li>
+          <li><a class="sn-m-item" href="../heliopause/" aria-current="page"><span class="sn-m-name">Heliopause</span><span class="sn-m-line">Gives your AI tools a Lead and roles, like a small company.</span></a></li>
           <li><a class="sn-m-item" href="../signal/"><span class="sn-m-name">Signal</span><span class="sn-m-line">A ready-made look for your product: three editions, CSS and docs.</span></a></li>
           <li><a class="sn-m-item" href="../mira/"><span class="sn-m-name">Mira<span class="sn-m-badge">Archived</span></span><span class="sn-m-line">Makes Reels and Shorts in English and Hindi.</span></a></li>
           <li><a class="sn-m-item" href="../jev-use/"><span class="sn-m-name">jev-use</span><span class="sn-m-line">Control your Mac with your voice.</span></a></li>
           <li><a class="sn-m-item" href="../m0/"><span class="sn-m-name">Coco M0</span><span class="sn-m-line">Remembers across your AI tools, so you stop re-explaining.</span></a></li>
           <li><a class="sn-m-item" href="../hermes/"><span class="sn-m-name">Coco Hermes</span><span class="sn-m-line">Answers over your own files with an exact quote, or says it can’t.</span></a></li>
           <li><a class="sn-m-item" href="../teams-ng/"><span class="sn-m-name">Coco Teams NG</span><span class="sn-m-line">A team of AI members you hire, brief and work with in one console.</span></a></li>
-          <li><a class="sn-m-item" href="../aloomannu/"><span class="sn-m-name">Aloo Mannu</span><span class="sn-m-line">The local message and wake layer for coding agents on your machine.</span><span class="sn-m-priv"><span class="sh sh-sq" aria-hidden="true"></span>Private, in the lab</span></a></li>
+          <li><a class="sn-m-item" href="../aloomannu/"><span class="sn-m-name">Aloo Mannu</span><span class="sn-m-line">The local message and wake layer for coding agents on your machine.</span><span class="sn-m-priv"><span class="sh sh-dia" aria-hidden="true"></span>Private, in the lab</span></a></li>
         </ul>
       </div>
     </div>
@@ -143,20 +149,20 @@
       <h3 class="sn-m-h g-products"><span class="sh sh-dot" aria-hidden="true"></span>Products<span class="sn-m-n">2</span></h3>
       <ul aria-label="Products">
         <li><a class="sn-m-item" href="../coco/"><span class="sn-m-name">Coco Super Intelligence</span><span class="sn-m-line">Argues a hard call out with expert personas, then hands it to skills.</span></a></li>
-        <li><a class="sn-m-item" href="../voice/"><span class="sn-m-name">Coco Voice</span><span class="sn-m-line">Hold a key to dictate into any app. Private, on your computer.</span></a></li>
+        <li><a class="sn-m-item" href="../voice/"><span class="sn-m-name">Coco Voice</span><span class="sn-m-line">Hold a key to dictate into any app. On your computer.</span></a></li>
       </ul>
     </div>
     <div class="sn-m-group" data-group="lab">
       <h3 class="sn-m-h g-lab"><span class="sh sh-sq" aria-hidden="true"></span>In the lab<span class="sn-m-n">8</span></h3>
       <ul aria-label="In the lab">
-        <li><a class="sn-m-item" href="../heliopause/"><span class="sn-m-name">Heliopause</span><span class="sn-m-line">Gives your AI tools a Lead and roles, like a small company.</span></a></li>
+        <li><a class="sn-m-item" href="../heliopause/" aria-current="page"><span class="sn-m-name">Heliopause</span><span class="sn-m-line">Gives your AI tools a Lead and roles, like a small company.</span></a></li>
         <li><a class="sn-m-item" href="../signal/"><span class="sn-m-name">Signal</span><span class="sn-m-line">A ready-made look for your product: three editions, CSS and docs.</span></a></li>
         <li><a class="sn-m-item" href="../mira/"><span class="sn-m-name">Mira<span class="sn-m-badge">Archived</span></span><span class="sn-m-line">Makes Reels and Shorts in English and Hindi.</span></a></li>
         <li><a class="sn-m-item" href="../jev-use/"><span class="sn-m-name">jev-use</span><span class="sn-m-line">Control your Mac with your voice.</span></a></li>
         <li><a class="sn-m-item" href="../m0/"><span class="sn-m-name">Coco M0</span><span class="sn-m-line">Remembers across your AI tools, so you stop re-explaining.</span></a></li>
         <li><a class="sn-m-item" href="../hermes/"><span class="sn-m-name">Coco Hermes</span><span class="sn-m-line">Answers over your own files with an exact quote, or says it can’t.</span></a></li>
         <li><a class="sn-m-item" href="../teams-ng/"><span class="sn-m-name">Coco Teams NG</span><span class="sn-m-line">A team of AI members you hire, brief and work with in one console.</span></a></li>
-        <li><a class="sn-m-item" href="../aloomannu/"><span class="sn-m-name">Aloo Mannu</span><span class="sn-m-line">The local message and wake layer for coding agents on your machine.</span><span class="sn-m-priv"><span class="sh sh-sq" aria-hidden="true"></span>Private, in the lab</span></a></li>
+        <li><a class="sn-m-item" href="../aloomannu/"><span class="sn-m-name">Aloo Mannu</span><span class="sn-m-line">The local message and wake layer for coding agents on your machine.</span><span class="sn-m-priv"><span class="sh sh-dia" aria-hidden="true"></span>Private, in the lab</span></a></li>
       </ul>
     </div>
     </div>
@@ -176,13 +182,13 @@
         <h1 id="h-hero" class="display">Heliopause by Coco Research</h1>
         <p class="p-for-you">Gives your AI tools a Lead and roles, like a small company.</p>
         <div class="p-who"><span class="p-who-k">Who it’s for</span><p>People running several AI coding tools at once who want to see who is working, idle or blocked.</p></div>
-        <div class="p-try-above" aria-label="How to try it">
+        <div class="p-try-above" role="group" aria-label="How to try it">
           <div class="cta-row">
           <a class="btn btn-primary" href="https://github.com/coco-research/heliopause">View source on GitHub</a>
           <a class="btn btn-ghost" href="https://github.com/coco-research/heliopause/releases/tag/v0.7.3">Release v0.7.3</a>
           </div>
         <p class="p-try-note">Early preview v0.7.3. Apache-2.0.</p>
-          <div class="p-badges" aria-label="Stage and licence"><span class="p-badge" data-kind="stage" data-stage="source">Source available</span><span class="p-badge" data-kind="licence" data-open="true">Apache-2.0 · Open source</span></div>
+          <div class="p-badges" role="group" aria-label="Stage and licence"><span class="p-badge" data-kind="stage" data-stage="source">Early preview</span><span class="p-badge" data-kind="licence" data-open="true">Apache-2.0 · Open source</span></div>
         </div>
       </div>
     </div>
@@ -266,7 +272,7 @@
       </div>
       <div class="try-panel">
           <p class="try-lead">Clone the repository, or download the v0.7.3 early-preview archive from GitHub Releases and verify it.</p>
-          <div class="install-box try-box" aria-label="Clone Heliopause by Coco Research">
+          <div class="install-box try-box" role="group" aria-label="Clone Heliopause by Coco Research">
             <code class="install-cmd">git clone https://github.com/coco-research/heliopause.git</code>
             <button class="copy-btn" type="button" data-copy="git clone https://github.com/coco-research/heliopause.git">Copy</button>
             <span class="copy-status" data-copy-status aria-live="polite"></span>
@@ -285,7 +291,7 @@
         <div><p class="eyebrow"><span class="p-part-num">05</span> Part five</p><h2 id="h-p-05" class="sec-title">Status and licence</h2></div>
       </div>
       <div class="stage-card">
-        <span class="stage-badge stage-chip stage-chip-source" data-stage="source">Public preview (v0.7.3)</span>
+        <span class="stage-badge stage-chip stage-chip-source" data-stage="source">Early preview · v0.7.3</span>
         <dl class="facts-grid">
           <div class="fact"><dt>Stage</dt><dd>Source available, early preview</dd></div>
           <div class="fact"><dt>Version</dt><dd>v0.7.3, released 31 Oct 2026</dd></div>
@@ -293,7 +299,7 @@
           <div class="fact"><dt>Requirements</dt><dd>Python standard library and git; no external packages</dd></div>
           <div class="fact"><dt>Privacy</dt><dd>Loopback-only server on your machine, no account, no telemetry, no remote sync</dd></div>
         </dl>
-        <div class="kns" aria-label="Key facts">
+        <div class="kns" role="group" aria-label="Key facts">
           <div class="kn"><span class="kn-num">Loopback</span><span class="kn-lbl">Local live view on your machine</span></div>
           <div class="kn"><span class="kn-num">Stdlib</span><span class="kn-lbl">Python standard library only</span></div>
           <div class="kn"><span class="kn-num">Apache-2.0</span><span class="kn-lbl">v0.7.3 early preview</span></div>
@@ -325,7 +331,7 @@
         <a class="link-pill" href="https://www.apache.org/licenses/LICENSE-2.0" rel="noopener">Licence (Apache-2.0)</a>
         <a class="link-pill" href="../guides/manage-multiple-ai-coding-agents/">Multi-agent guide</a>
         <a class="link-pill" href="../products/">Browse all 10 products</a>
-        <a class="link-pill" href="../whats-new/">What’s new</a>
+        <a class="link-pill" href="../whats-new/">What's new</a>
       </div>
     </div>
   </section>
@@ -363,7 +369,7 @@
       <div><h2>Code</h2><ul>
           <li><a href="https://github.com/coco-research">GitHub</a></li>
           <li><a href="https://www.npmjs.com/package/cocosuperintelligence">npm</a></li>
-          <li><a href="https://github.com/coco-research/heliopause">Licence</a></li>
+          <li><a href="https://github.com/coco-research/heliopause/blob/main/LICENSE">Licence</a></li>
       </ul></div>
     </nav>
   </div>

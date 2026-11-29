@@ -1,6 +1,6 @@
 [
   {
-    "claim": "Coco Voice is private speech-to-text on your own computer: hold a key to dictate into the app you have open, tidy transcripts with a local model, and keep cited meeting notes on disk with no account and no subscription.",
+    "claim": "Coco Voice is desktop speech-to-text on your own computer: hold a key to dictate into the app you have open, tidy transcripts with a local model, and keep cited meeting notes on disk with no account and no subscription.",
     "section": "what-it-is",
     "source": "voice:README.md:35"
   },
@@ -25,7 +25,7 @@
     "source": "voice:pr:288"
   },
   {
-    "claim": "Private by design: dictated text never goes into log files, app data stays private to your user account, the paste is skipped while macOS secure input is on, and if a paste fails the text stays on your clipboard.",
+    "claim": "By design: dictated text never goes into log files, app data stays private to your user account, the paste is skipped while macOS secure input is on, and if a paste fails the text stays on your clipboard.",
     "section": "capabilities",
     "source": "voice:CHANGELOG.md:78"
   },

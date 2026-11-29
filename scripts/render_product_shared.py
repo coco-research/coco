@@ -231,38 +231,55 @@ def counts_ctx():
             'agents': c['agents']['total']}
 
 
-def stage_chip_text(it):
-    row = it['row']
-    if it['bucket'] == 'shipped':
-        m = re.search(r'\bv\d+\.\d+\.\d+', row['tag'])
-        return 'Available now' + (' \u00b7 %s' % m.group(0) if m else '')
-    if it['bucket'] == 'source':
-        return 'Archived' if 'archived' in row.get('status', '').lower() else 'Source available'
-    return 'In the lab'
+STAGES = (
+    ('Early preview', 'source', 'sh-ring', 'Public code you can run today. Not a stable release, and the version number says so.'),
+    ('Source available', 'source', 'sh-ring', 'A public repository with a licence. Read it, copy it, adapt it; there is no packaged release.'),
+    ('Archived', 'archived', 'sh-bar', 'Public source kept as read-only reference. No active development and no packaged release.'),
+    ('Private beta', 'beta', 'sh-sq', 'Used inside Coco Research. No public build and no repository link.'),
+    ('Private, in the lab', 'lab', 'sh-dia', 'Built here, not released. A page exists so you can see what it is; there is nothing to download yet.'),
+)
+STAGE_BY_LABEL = {label: (key, shape) for label, key, shape, _desc in STAGES}
 
 
 def stage_label(it):
-    """Short fact label for directory cards (/products/, /lab/): what you can actually do today."""
+    """Short fact label for directory cards (/products/, /lab/) and lab page badges."""
     row, bucket = it['row'], it['bucket']
     if bucket == 'shipped':
-        return stage_chip_text(it)
+        m = re.search(r'\bv\d+\.\d+\.\d+', row['tag'])
+        return 'Available now' + (' \u00b7 %s' % m.group(0) if m else '')
     status = row['status'].lower()
     if status == 'private, in the lab':
         return 'Private, in the lab'
     if bucket == 'source':
-        for key, label in (('early preview', 'Early preview'), ('archived', 'Archived'), ('pre-alpha', 'Pre-alpha')):
+        for key, label in (('early preview', 'Early preview'), ('archived', 'Archived')):
             if key in status:
                 return label
         return 'Source available'
     return row['status'].split(',')[0]
 
 
+def stage_chip_text(it):
+    return stage_label(it)
+
+
+def _stage_entry(it):
+    label = stage_label(it)
+    entry = STAGE_BY_LABEL.get(label)
+    if entry is None:
+        sys.exit('%s: stage %r is not in STAGES' % (it.get('pid', '?'), label))
+    return entry
+
+
 def stage_shape(it):
-    return {'shipped': 'sh-dot', 'source': 'sh-ring', 'lab': 'sh-sq'}[it['bucket']]
+    if it['bucket'] == 'shipped':
+        return 'sh-dot'
+    return _stage_entry(it)[1]
 
 
 def stage_key(it):
-    return {'shipped': 'released', 'source': 'source', 'lab': 'beta' if it['spec']['stage']['cls'] == 'beta' else 'lab'}[it['bucket']]
+    if it['bucket'] == 'shipped':
+        return 'released'
+    return _stage_entry(it)[0]
 
 
 def short_status(it):
@@ -271,7 +288,7 @@ def short_status(it):
 
 
 # ---------------------------------------------------------------- shared chrome
-def menu_group_html(catalog, indent, prefix):
+def menu_group_html(catalog, indent, prefix, current=None):
     """The two menu / drawer groups: Products (2) and In the lab (8). Every row is a link."""
     pad = ' ' * indent
     cols = []
@@ -284,10 +301,12 @@ def menu_group_html(catalog, indent, prefix):
             badge = '<span class="sn-m-badge">Archived</span>' if 'archived' in it['row'].get('status', '').lower() else ''
             priv = ''
             if it['row'].get('status') == 'Private, in the lab':
-                priv = '<span class="sn-m-priv"><span class="sh sh-sq" aria-hidden="true"></span>Private, in the lab</span>'
+                priv = '<span class="sn-m-priv"><span class="sh sh-dia" aria-hidden="true"></span>Private, in the lab</span>'
+            slug = it['spec']['slug']
+            cur_attr = ' aria-current="page"' if current in (it['pid'], slug) else ''
             lis.append(
-                '%s    <li><a class="sn-m-item" href="%s%s/"><span class="sn-m-name">%s%s</span><span class="sn-m-line">%s</span>%s</a></li>'
-                % (pad, prefix, it['spec']['slug'], nm, badge, line, priv))
+                '%s    <li><a class="sn-m-item" href="%s%s/"%s><span class="sn-m-name">%s%s</span><span class="sn-m-line">%s</span>%s</a></li>'
+                % (pad, prefix, slug, cur_attr, nm, badge, line, priv))
         cols.append(
             '%s<div class="sn-m-group" data-group="%s">\n'
             '%s  <h3 class="sn-m-h g-%s"><span class="sh %s" aria-hidden="true"></span>%s<span class="sn-m-n">%d</span></h3>\n'
@@ -297,7 +316,7 @@ def menu_group_html(catalog, indent, prefix):
 
 
 def nav_html(catalog, current, three, prefix='../', home=False):
-    """The one shared top bar + phone drawer. current: products | lab | whats-new | rijul | None.
+    """The one shared top bar + phone drawer. current: products | lab | whats-new | rijul | <product id/slug> | None.
 
     prefix is the path back to the site root ('../' from a page folder, './' from the home page).
     home=True is the locked-dark home page: no theme toggle, the 3D chip starts hidden until main.js wires it.
@@ -312,14 +331,14 @@ def nav_html(catalog, current, three, prefix='../', home=False):
         theme = '\n    <button class="sn-chip" type="button" data-theme-toggle>Dark</button>'
         theme_drawer = '<button class="sn-chip" type="button" data-theme-toggle>Dark</button>'
     n = len(catalog)
-    menu = menu_group_html(catalog, 6, prefix)
-    drawer = menu_group_html(catalog, 4, prefix)
+    menu = menu_group_html(catalog, 6, prefix, current=current)
+    drawer = menu_group_html(catalog, 4, prefix, current=current)
     brand_drawer = ('<span class="sn-brand" id="sn-drawer-title"><i aria-hidden="true"></i><span>Coco Research</span></span>' if home else
                     '<a class="sn-brand" href="%s"><i aria-hidden="true"></i><span>Coco Research</span></a>\n    <h2 class="sr-only" id="sn-drawer-title">Site menu</h2>' % prefix)
     return f"""<header class="site-nav" data-site-nav>
   <a class="sn-brand" href="{prefix}"><i aria-hidden="true"></i><span>Coco Research</span></a>
   <nav class="sn-links" aria-label="Primary">
-    <button class="sn-tab" type="button" data-products-trigger aria-expanded="false" aria-controls="site-products-menu"{cur('products')}>Products <span class="sn-caret" aria-hidden="true">\u25be</span></button>
+    <button class="sn-tab" type="button" data-products-trigger aria-expanded="false" aria-controls="site-products-menu">Products <span class="sn-caret" aria-hidden="true">\u25be</span></button>
     <a class="sn-tab" href="{prefix}lab/"{cur('lab')}>In the lab</a>
     <a class="sn-tab" href="{prefix}whats-new/"{cur('whats-new')}>What's new</a>
     <a class="sn-tab" href="{prefix}rijul-kalra/"{cur('rijul')}>Rijul Kalra</a>
@@ -332,7 +351,7 @@ def nav_html(catalog, current, three, prefix='../', home=False):
     <div class="sn-m-grid">
 {menu}
     </div>
-    <div class="sn-m-foot"><a href="{prefix}products/">Browse all {n} products \u2192</a><a href="{prefix}lab/">In the lab \u2192</a><a href="{prefix}whats-new/">What's new \u2192</a></div>
+    <div class="sn-m-foot"><a href="{prefix}products/"{cur('products')}>Browse all {n} products \u2192</a><a href="{prefix}lab/">In the lab \u2192</a><a href="{prefix}whats-new/">What's new \u2192</a></div>
   </div>
 </header>
 <dialog class="sn-drawer" id="site-mobile-drawer" data-mobile-drawer aria-labelledby="sn-drawer-title">
@@ -345,7 +364,7 @@ def nav_html(catalog, current, three, prefix='../', home=False):
     <div class="sn-m-grid">
 {drawer}
     </div>
-    <a class="sn-m-item sn-d-all" href="{prefix}products/"><span class="sn-m-name">Browse all {n} products \u2192</span></a>
+    <a class="sn-m-item sn-d-all" href="{prefix}products/"{cur('products')}><span class="sn-m-name">Browse all {n} products \u2192</span></a>
     <div class="sn-d-top">
       <a href="{prefix}lab/"{cur('lab')}>In the lab \u2192</a>
       <a href="{prefix}whats-new/"{cur('whats-new')}>What's new \u2192</a>
@@ -400,8 +419,15 @@ def head_html(*, title, desc, slug, og_img, og_alt, robots, jsonld, three, produ
     t_attr, d_attr = attr(title), attr(desc)
     motion_js = (
         "  try { off = sessionStorage.getItem('coco-3d-pause:' + location.pathname) === '1'; } catch (e) {}\n"
-        "  if (/[?&]motion=off/.test(location.search)) off = true;\n"
+        "  if (/[?&]motion=off(?:&|$)/.test(location.search)) off = true;\n"
     ) if three else ''
+    skip_js = (
+        "  document.addEventListener('DOMContentLoaded', function () {\n"
+        "    var a = document.querySelector('a.skip[href=\"?motion=off\"]');\n"
+        "    if (!a) return;\n"
+        "    try { var p = new URLSearchParams(location.search); p.set('motion', 'off'); a.setAttribute('href', '?' + p.toString() + location.hash); } catch (e) {}\n"
+        "  });\n"
+    )
     cls = "' js' + (rm || off ? ' still' : ' cine') + (rm ? ' os-reduced' : '')" if three else "' js'"
     three_links = (
         '<link rel="modulepreload" href="%s">\n' % THREE_URL
@@ -418,7 +444,8 @@ def head_html(*, title, desc, slug, og_img, og_alt, robots, jsonld, three, produ
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">{robots}
 <title>{esc(title)}</title>
 <meta name="description" content="{d_attr}">
-<meta name="theme-color" content="#03050b">
+<meta name="theme-color" content="#f3f2ee" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#03050b" media="(prefers-color-scheme: dark)">
 <meta name="color-scheme" content="light dark">
 <meta property="og:type" content="website">
 <meta property="og:title" content="{t_attr}">
@@ -433,7 +460,7 @@ def head_html(*, title, desc, slug, og_img, og_alt, robots, jsonld, three, produ
 <meta name="twitter:description" content="{d_attr}">
 <meta name="twitter:image" content="{attr(og_img)}">
 <link rel="canonical" href="{SITE}/{slug}/">
-<link rel="icon" href="../assets/img/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/assets/site/favicon.svg" type="image/svg+xml">
 <link rel="icon" type="image/png" sizes="32x32" href="/assets/site/favicon-32.png">
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
 <link rel="manifest" href="/assets/site/site.webmanifest">{jsonld}
@@ -442,11 +469,11 @@ def head_html(*, title, desc, slug, og_img, og_alt, robots, jsonld, three, produ
   var d = document.documentElement, rm = false, off = false, th = '';
   try {{ rm = matchMedia('(prefers-reduced-motion: reduce)').matches; }} catch (e) {{}}
 {motion_js}  try {{ th = localStorage.getItem('coco-theme') || ''; }} catch (e) {{}}
-  var m = /[?&]theme=(light|dark)/.exec(location.search);
+  var m = /[?&]theme=(light|dark)(?:&|$)/.exec(location.search);
   if (m) th = m[1];
   if (th === 'light' || th === 'dark') d.setAttribute('data-theme', th);
   d.className += {cls};
-}})();
+{skip_js}}})();
 </script>
 <link rel="preload" as="font" type="font/woff2" crossorigin href="../assets/vendor/fonts/archivo-latin-wdth-normal.woff2">
 {three_links}<link rel="stylesheet" href="../assets/css/site-nav.css">
@@ -463,7 +490,7 @@ def li_dl(spec):
 
 def copy_box(label, cmd):
     return (
-        '<div class="install-box try-box" aria-label="%s">\n'
+        '<div class="install-box try-box" role="group" aria-label="%s">\n'
         '            <code class="install-cmd">%s</code>\n'
         '            <button class="copy-btn" type="button" data-copy="%s">Copy</button>\n'
         '            <span class="copy-status" data-copy-status aria-live="polite"></span>\n'
@@ -509,11 +536,11 @@ def dir_hero(*, eyebrow, h1, for_you, who_k, who, actions, badges):
         <h1 id="h-hero" class="display">{h1}</h1>
         <p class="p-for-you">{esc(for_you)}</p>
         <div class="p-who"><span class="p-who-k">{esc(who_k)}</span><p>{esc(who)}</p></div>
-        <div class="p-try-above" aria-label="Where to start">
+        <div class="p-try-above" role="group" aria-label="Where to start">
           <div class="cta-row">
             {acts}
           </div>
-          <div class="p-badges" aria-label="Groups">{chips}</div>
+          <div class="p-badges" role="group" aria-label="Groups">{chips}</div>
         </div>
       </div>
     </div>

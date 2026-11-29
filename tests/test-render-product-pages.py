@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Unit tests for scripts/render-product-pages.py."""
 import contextlib
+from html.parser import HTMLParser
 import importlib.util
 import io
 import json
@@ -142,8 +143,8 @@ class RenderProductPagesTest(unittest.TestCase):
                 M._safe_href(bad, 't')
 
     def test_render_page_shipped_command_all_fields(self):
-        data, _pub, _lab, catalog, counts = _sample_fixtures()
-        html = M.render_page(catalog[0], data, counts)
+        data, _pub, _lab, catalog, _counts = _sample_fixtures()
+        html = M.render_page(catalog[0], data)
         for needle in (
             '<title>Demo &lt;Prod&gt; &amp; Co \u2014 Coco Research</title>',
             'content="Meta desc for demo &amp; &lt;tests&gt;."',
@@ -160,6 +161,16 @@ class RenderProductPagesTest(unittest.TestCase):
             '<li><a href="https://example.org/prod#licence">Licence</a></li>',
         ):
             self.assertIn(needle, html)
+        self.assertEqual(html.count('href="../demo-prod/" aria-current="page"'), 2)
+        self.assertIn('<a class="link-pill" href="../whats-new/">What\'s new</a>', html)
+        self.assertNotIn('What\u2019s new', html)
+        for role_div in (
+            '<div class="p-try-above" role="group" aria-label="How to try it">',
+            '<div class="p-badges" role="group" aria-label="Stage and licence">',
+            '<div class="install-box try-box" role="group" aria-label="Install">',
+            '<div class="kns" role="group" aria-label="Key facts">',
+        ):
+            self.assertIn(role_div, html)
         self.assertNotIn('noindex, nofollow', html)
         ent = _parse_jsonld(html)['@graph'][0]
         self.assertEqual(ent['@type'], 'SoftwareApplication')
@@ -169,8 +180,8 @@ class RenderProductPagesTest(unittest.TestCase):
         self.assertEqual(ent['codeRepository'], 'https://example.org/prod')
 
     def test_render_page_source_primary_and_page_title(self):
-        data, _pub, _lab, catalog, counts = _sample_fixtures()
-        html = M.render_page(catalog[1], data, counts)
+        data, _pub, _lab, catalog, _counts = _sample_fixtures()
+        html = M.render_page(catalog[1], data)
         for needle in (
             '<title>Custom Preview Title</title>',
             '<a class="btn btn-primary" href="https://example.org/prev">View source</a>',
@@ -185,12 +196,13 @@ class RenderProductPagesTest(unittest.TestCase):
                          ('SoftwareSourceCode', 'https://example.org/prev', '0.7.0'))
 
     def test_render_page_lab_private_cats_stage_and_noindex(self):
-        data, _pub, _lab, catalog, counts = _sample_fixtures()
-        html = M.render_page(catalog[5], data, counts)
+        data, _pub, _lab, catalog, _counts = _sample_fixtures()
+        html = M.render_page(catalog[5], data)
         for needle in (
             '<meta name="robots" content="noindex, nofollow">', 'src="../assets/js/aloo-cats-scene.js"',
             'id="aloo-cats-canvas"', 'Two cats, zero cloud.', 'Named after two cats.',
-            'data-product="demo-cats" data-own-stage>', '<span class="p-static-pill">',
+            'data-product="demo-cats" data-own-stage>',
+            '<span class="p-static-pill"><span class="sh sh-dia" aria-hidden="true"></span>',
             'What it does</h2>', 'Private, in the lab</h2>', 'mailto:product@cocoresearch.org',
         ):
             self.assertIn(needle, html)
@@ -199,7 +211,7 @@ class RenderProductPagesTest(unittest.TestCase):
 
     def test_render_page_rejects_unsafe_hrefs(self):
         for field in ('try_above', 'try_alt', 'buttons', 'links', 'licence_href'):
-            data, _pub, _lab, catalog, counts = _sample_fixtures()
+            data, _pub, _lab, catalog, _counts = _sample_fixtures()
             it = catalog[1] if field == 'try_above' else catalog[0]
             spec = it['spec']
             if field == 'try_above':
@@ -213,28 +225,45 @@ class RenderProductPagesTest(unittest.TestCase):
             else:
                 spec['licence_href'] = 'javascript:x()'
             with self.assertRaises(SystemExit, msg=field):
-                M.render_page(it, data, counts)
+                M.render_page(it, data)
 
     def test_card_html_render_products_and_render_lab(self):
         data, _pub, _lab, catalog, _counts = _sample_fixtures()
         self.assertIn('Try it<span class="sr-only"> Demo &lt;Prod&gt; &amp; Co</span>', M.card_html(catalog[0]))
+        self.assertIn('<h3 class="dir-name">Demo &lt;Prod&gt; &amp; Co</h3>', M.card_html(catalog[0]))
         self.assertIn('Read more<span class="sr-only"> about Demo Preview</span>', M.card_html(catalog[1]))
-        self.assertIn('Private, in the lab<span class="sr-only"> Demo M0</span>', M.card_html(catalog[4]))
+        self.assertIn('Read more<span class="sr-only"> about Demo M0</span>', M.card_html(catalog[4]))
         prod_html = M.render_products(catalog, data)
-        for needle in ('All <span class="dir-tn">(6)</span>', 'Products <span class="dir-tn">(1)</span>', 'In the lab <span class="dir-tn">(5)</span>'):
+        for needle in ('All <span class="dir-tn">(6)</span>', 'Products <span class="dir-tn">(1)</span>', 'In the lab <span class="dir-tn">(5)</span>',
+                       '<div class="p-try-above" role="group" aria-label="Where to start">',
+                       '<div class="p-badges" role="group" aria-label="Groups">'):
             self.assertIn(needle, prod_html)
+        self.assertNotIn('<h2 class="dir-name">', prod_html)
+        self.assertEqual(prod_html.count('href="../products/" aria-current="page"'), 2)
         self.assertEqual(_parse_jsonld(prod_html)['@graph'][0]['mainEntity']['numberOfItems'], 6)
         lab_html = M.render_lab(catalog, data)
+        self.assertIn('<a class="btn btn-ghost" href="../whats-new/">What\'s new</a>', lab_html)
+        self.assertNotIn('What\u2019s new', lab_html)
         self.assertIn('Public code \u00b7 3', lab_html)
         self.assertIn('Private \u00b7 2', lab_html)
-        for label, _desc in M.LAB_STAGE_KEY:
-            self.assertIn('<dt>%s</dt>' % label, lab_html)
+        self.assertNotIn('role="list"', lab_html)
+        self.assertNotIn('<h2 class="dir-name">', lab_html)
+        for label, skey, shape, _desc in M.LAB_STAGE_KEY:
+            self.assertIn('<dt data-stage="%s"><span class="sh %s" aria-hidden="true"></span>%s</dt>' % (skey, shape, label), lab_html)
         self.assertEqual(_parse_jsonld(lab_html)['@graph'][0]['mainEntity']['numberOfItems'], 5)
 
     def test_render_whats_new_sorting_chips_counts_and_guards(self):
         data, _pub, _lab, catalog, counts = _sample_fixtures()
         wn = M.render_whats_new(catalog, data, counts)
         for needle in (
+            "<title>What's new \u2014 Coco Research</title>",
+            '<meta property="og:title" content="What&#x27;s new \u2014 Coco Research">',
+            '<meta name="twitter:title" content="What&#x27;s new \u2014 Coco Research">',
+            '<h1 id="h-hero" class="display">What\'s new</h1>',
+            '<div class="p-try-above" role="group" aria-label="Where to start">',
+            '<div class="p-badges" role="group" aria-label="Groups">',
+            '<div class="timeline" role="group" aria-label="Latest tagged releases">',
+            '<div class="active-table" role="group" aria-label="Source projects without a packaged release">',
             'Demo &lt;Prod&gt; &amp; Co v1.2.3, released 26 Nov 2026.', '70 personas and 130 skills.',
             'First preview with 80 commands.', 'Source release with 12 agents.',
             'Released \u00b7 Open-core (Apache-2.0 core)', 'Early preview \u00b7 Apache-2.0',
@@ -242,8 +271,16 @@ class RenderProductPagesTest(unittest.TestCase):
             '<li><a href="../demo-cats/">Demo Cats</a></li>', '3 tagged releases',
         ):
             self.assertIn(needle, wn)
+        self.assertNotIn('What\u2019s new', wn)
+        ld = _parse_jsonld(wn)['@graph']
+        self.assertEqual(ld[0]['name'], "What's new \u2014 Coco Research")
+        self.assertEqual(ld[1]['itemListElement'][-1]['name'], "What's new")
         self.assertLess(wn.index('2026-11-26'), wn.index('2026-11-01'))
         self.assertLess(wn.index('2026-11-01'), wn.index('2026-10-15'))
+        # Archived source row in /whats-new/ active table uses archived key and bar shape.
+        catalog[3]['row']['status'] = 'Source available, AGPL-3.0, archived'
+        wn_arch = M.render_whats_new(catalog, data, counts)
+        self.assertIn('<span class="stage-chip" data-stage="archived"><span class="sh sh-bar" aria-hidden="true"></span>Archived</span>', wn_arch)
         catalog[0]['row']['release_url'] = 'http://insecure.example/r'
         with self.assertRaises(SystemExit):
             M.render_whats_new(catalog, data, counts)
@@ -270,13 +307,23 @@ class RenderProductPagesTest(unittest.TestCase):
             self.assertIn('Four labels, used the same way on every page.', M.render_lab(cat_3_6, data))
 
     def test_render_sitemap_and_render_llms(self):
+        self.assertEqual(M._valid_date({'release_date': '2026-11-26'}), '2026-11-26')
+        for bad_row in ({}, {'release_date': None}, {'release_date': 20261126}, {'release_date': '2026-11'}, {'release_date': 'bad'}):
+            self.assertIsNone(M._valid_date(bad_row))
         _data, _pub, _lab, catalog, _counts = _sample_fixtures()
         catalog[2]['spec']['slug'] = 'a&b'
         sm = M.render_sitemap(catalog)
-        self.assertIn('<loc>%s/demo-prod/</loc>' % M.SITE, sm)
-        self.assertIn('<loc>%s/a&amp;b/</loc>' % M.SITE, sm)
+        self.assertIn('<loc>%s/whats-new/</loc>\n    <lastmod>2026-11-26</lastmod>' % M.SITE, sm)
+        self.assertIn('<loc>%s/demo-prod/</loc>\n    <lastmod>2026-11-26</lastmod>' % M.SITE, sm)
+        self.assertIn('<loc>%s/demo-prev/</loc>\n    <lastmod>2026-10-15</lastmod>' % M.SITE, sm)
+        self.assertIn('<loc>%s/a&amp;b/</loc>\n    <lastmod>2026-11-01</lastmod>' % M.SITE, sm)
+        self.assertIn('<loc>%s/demo-src/</loc>\n  </url>' % M.SITE, sm)
+        self.assertIn('<loc>%s/</loc>\n  </url>' % M.SITE, sm)
+        self.assertIn('<loc>%s/rijul-kalra/</loc>\n  </url>' % M.SITE, sm)
         self.assertNotIn('demo-cats', sm)
-        self.assertIn('/rijul-kalra/', sm)
+        for it in catalog:
+            it['row'].pop('release_date', None)
+        self.assertNotIn('<lastmod>', M.render_sitemap(catalog))
         llms = M.render_llms(catalog)
         self.assertIn('1. Data stays local. Voice runs offline. Our tools run on your machine.', llms)
         self.assertNotIn('speech model', llms)
@@ -366,11 +413,10 @@ class RenderProductPagesTest(unittest.TestCase):
         catalog = S.build_catalog(data, pub_specs, lab_specs)
         for it in catalog:
             it['catalog'] = catalog
-        counts = {'personas': 1, 'departments': 1, 'skills': 1, 'commands': 1, 'agents': 1}
         self.assertEqual(len(catalog), 10)
         for it in catalog:
             spec = it['spec']
-            html = M.render_page(it, data, counts)
+            html = M.render_page(it, data)
             ld = _parse_jsonld(html) if it['bucket'] != 'lab' else None
             if it['bucket'] == 'lab':
                 self.assertNotIn('application/ld+json', html)
@@ -391,6 +437,91 @@ class RenderProductPagesTest(unittest.TestCase):
             elif it['pid'] == 'aloomannu':
                 self.assertIn('aloo-cats-scene.js', html)
                 self.assertIn('mailto:product@cocoresearch.org', html)
+
+    def test_try_dl_contains_only_code_and_span(self):
+        class TryDlParser(HTMLParser):
+            def __init__(self):
+                super().__init__()
+                self.in_try_dl = False
+                self.depth = 0
+                self.ul_count = 0
+                self.items = []
+                self.cur_item = None
+                self.bad = []
+
+            def handle_starttag(self, tag, attrs):
+                classes = set((dict(attrs).get('class') or '').split())
+                if not self.in_try_dl:
+                    if tag == 'ul' and 'try-dl' in classes:
+                        self.in_try_dl = True
+                        self.depth = 1
+                        self.ul_count += 1
+                    return
+                self.depth += 1
+                if 'link-pill' in classes:
+                    self.bad.append('link-pill inside .try-dl')
+                if self.depth == 2:
+                    if tag != 'li':
+                        self.bad.append('expected <li> inside .try-dl, got <%s>' % tag)
+                    else:
+                        self.cur_item = []
+                elif self.depth == 3:
+                    if self.cur_item is not None:
+                        self.cur_item.append(tag)
+                else:
+                    self.bad.append('unexpected nested <%s> at depth %d in .try-dl' % (tag, self.depth))
+
+            def handle_endtag(self, tag):
+                if not self.in_try_dl:
+                    return
+                if self.depth == 2 and tag == 'li' and self.cur_item is not None:
+                    if self.cur_item != ['code', 'span']:
+                        self.bad.append('expected li > code + span, got %r' % (self.cur_item,))
+                    self.items.append(self.cur_item)
+                    self.cur_item = None
+                self.depth -= 1
+                if self.depth == 0:
+                    self.in_try_dl = False
+
+        def check_try_dl(html_text, expect_lists):
+            p = TryDlParser()
+            p.feed(html_text)
+            p.close()
+            self.assertEqual(p.ul_count, expect_lists)
+            self.assertEqual(p.bad, [])
+            if expect_lists:
+                self.assertTrue(p.items)
+
+        pub_specs = json.loads((REPO_ROOT / 'data' / 'product-pages-public.json').read_text())
+        lab_specs = json.loads((REPO_ROOT / 'data' / 'product-pages-lab.json').read_text())
+        data = {'products': [], 'lab': []}
+        for pid, spec in pub_specs.items():
+            row = {
+                'id': pid, 'name': pid, 'page': spec['slug'] + '/', 'tag': 'Available now, v1.0.0',
+                'status': 'Source available, early preview', 'open_source': pid != 'coco-si',
+                'licence_short': 'Open-core' if pid == 'coco-si' else 'Apache-2.0',
+                'for_you': 'For you %s' % pid, 'who_for': 'Who for %s' % pid,
+            }
+            if pid in ('coco-si', 'voice'):
+                data['products'].append(row)
+            else:
+                row['href'] = spec.get('code_repository', 'https://example.org/' + pid)
+                data['lab'].append(row)
+        for pid, spec in lab_specs['lab'].items():
+            data['lab'].append({
+                'id': pid, 'name': pid, 'page': spec['slug'] + '/', 'status': 'Private, in the lab',
+                'open_source': False, 'licence_short': 'Private', 'for_you': 'For you %s' % pid, 'who_for': 'Who for %s' % pid,
+            })
+        catalog = S.build_catalog(data, pub_specs, lab_specs)
+        for it in catalog:
+            it['catalog'] = catalog
+        for it in catalog:
+            html = M.render_page(it, data)
+            check_try_dl(html, 1 if it['pid'] == 'voice' else 0)
+        voice_html = (REPO_ROOT / 'voice' / 'index.html').read_text(encoding='utf-8')
+        check_try_dl(voice_html, 1)
+        with self.assertRaises(AssertionError):
+            check_try_dl('<ul class="try-dl"><li><a class="link-pill" href="#x">x</a></li></ul>', 1)
 
 
 if __name__ == '__main__':

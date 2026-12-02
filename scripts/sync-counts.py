@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""Rewrite the published persona and department counts from one source of truth.
+"""Rewrite the published persona, department, and skill counts from one source of truth.
 
-Default: the live public text (README.md, package.json, agents/README.md, docs/,
-HOW-IT-WORKS.html and .arch/ANALYSIS.md) takes its numbers from
-docs/asset-counts.json, so a persona change moves every count in the same commit.
+Default: the live public text (README.md, package.json, .claude-plugin.json,
+agents/README.md, docs/, adapters/pi-desktop/install.sh, HOW-IT-WORKS.html, and
+.arch/ANALYSIS.md) takes its numbers from docs/asset-counts.json and
+docs/delivered-counts.json, so a persona or skill change moves every count in
+the same commit.
 
 --site: only the website files (index.html, coco/index.html,
 assets/js/product-motifs-a.js, data/products.json, data/product-pages-public.json), from docs/released-counts.json. The site shows
@@ -44,27 +46,44 @@ P, D, PUB = 'personas', 'departments', 'data/product-pages-public.json'
 
 # (file, pattern, one key per capture group)
 PLACES = [
-    ('README.md', r'(\d+) personas across (\d+) departments, \*\*\d+ skills\*\*\[\^installed\]', (P, D)),
+    ('README.md', r'(\d+) personas across (\d+) departments, \*\*(\d+) skills\*\*\[\^installed\]', (P, D, 'skills')),
     ('README.md', r'badge/personas-(\d+)-', (P,)),
+    ('README.md', r'shields\.io/badge/skills-(\d+)-', ('skills',)),
     ('README.md', r'cross-team board of (\d+) personas, each modeled on the public writing', (P,)),
     ('README.md', r'`/SI-Decide` seats 16-32 of (\d+) personas across (\d+) departments\.', (P, D)),
     ('README.md', r'The orchestrator scores (\d+) personas across (\d+) departments on domain fit', (P, D)),
+    ('README.md', r'a default Claude Code install delivers (\d+) of the (\d+) skills', ('delivered_skills', 'skills')),
     ('README.md', r'\*\*(\d+) expert personas\*\*, organized across (\d+) specialized departments:', (P, D)),
     ('README.md', r'The (\d+)-persona roster was compiled', (P,)),
     ('README.md', r'The \*\*(\d+)-persona advisory board\*\*', (P,)),
+    ('README.md', r'CoCo ships \*\*(\d+) skills\*\* \((\d+) core \+ (\d+) across bundles\)', ('skills', 'skills_core', 'skills_bundle')),
+    ('README.md', r'Full catalog — every one of the (\d+) skills', ('skills',)),
+    ('README.md', r'A default Claude Code install delivers \*\*(\d+) skills, \d+ commands and \d+ agents\*\*[^.]*\. The repository holds (\d+) skills;', ('delivered_skills', 'skills')),
+    ('README.md', r'<h3>(\d+)</h3><sub>Skills</sub><br><small>(\d+) Core \+ (\d+) Bundle · (\d+) install by default</small>', ('skills', 'skills_core', 'skills_bundle', 'delivered_skills')),
     ('README.md', r'<h3>(\d+)</h3><sub>Expert Personas</sub>', (P,)),
+    ('README.md', r'<sub><strong>Core install:</strong> (\d+) active assets \((\d+) Skills, \d+ Commands, \d+ Agents, \d+ Rules\)</sub>', ('core_active_assets', 'skills_core')),
+    ('README.md', r'<tr><td><strong>Total Skills</strong></td><td>(\d+) in the repository \((\d+) Core \+ (\d+) Bundle\); (\d+) install by default on Claude Code</td></tr>', ('skills', 'skills_core', 'skills_bundle', 'delivered_skills')),
     ('README.md', r'<strong>Expert Personas</strong></td><td>(\d+) across (\d+) departments', (P, D)),
+    ('README.md', r'Core install ships (\d+) skills \+ \d+ commands \+ \d+ agents \+ \d+ rules \((\d+) active assets\)', ('skills_core', 'core_active_assets')),
+    ('README.md', r'A plain <code>bash install\.sh</code> delivers (\d+) skills,', ('delivered_skills',)),
+    ('README.md', r'\[\^installed\]: (\d+) of the (\d+) skills install by default on Claude Code, together with all \d+ commands and \d+ agents\. The other (\d+) are the opt-in', ('delivered_skills', 'skills', 'skills_not_installed')),
 ] + [
     ('README.md', r'\| \*\*' + re.escape(label) + r'\*\* \| (\d+) \|', ('dept:' + key,))
     for label, key in DEPT_ROWS.items()
 ] + [
     ('package.json', r'advisory board of (\d+) world-class minds', (P,)),
+    ('package.json', r'(\d+) skills \((\d+) installed by default\)', ('skills', 'delivered_skills')),
+    ('.claude-plugin.json', r'A default install delivers (\d+) of its (\d+) skills,', ('delivered_skills', 'skills')),
     ('agents/README.md', r'the \*\*(\d+) Super Intelligence personas\*\*', (P,)),
     ('docs/install.md', r'`superintelligence` \| (\d+)-persona expert board', (P,)),
+    ('docs/getting-started.md', r'On Claude Code your AI now has (\d+) skills,', ('delivered_skills',)),
+    ('docs/getting-started.md', r'\(\.\./skills/\) \((\d+) core skills,', ('skills_core',)),
+    ('docs/distribution/claude-code-marketplace.md', r'Install (\d+) skills, \d+ commands, \d+ specialized agents', ('delivered_skills',)),
     ('docs/INDEX.md', r'(\d+)-persona expert board \(', (P,)),
     ('docs/prd.md', r'\| Personas \| (\d+) \| Across (\d+) Super Intelligence departments \|', (P, D)),
     ('docs/rules.md', r'15 rules, (\d+) personas across (\d+) departments', (P, D)),
     ('docs/tasks.md', r'Persona scale toward 1000 \| [^|\n]*the roster is at (\d+) \|', (P,)),
+    ('adapters/pi-desktop/install.sh', r'framework advertises (\d+) skills and \d+ commands', ('skills',)),
     ('systems/superintelligence/HOW-IT-WORKS.html',
      r'<div class="stat"><b>(\d+)</b><span>modeled experts</span></div>', (P,)),
     ('.arch/ANALYSIS.md', r'Super Intelligence\n\((\d+) skills over (\d+) personas\)', (D, P)),
@@ -126,6 +145,8 @@ VALUE_GETTERS = {
     P: lambda c: c['personas']['total'], D: lambda c: c['departments']['total'],
     'skills': lambda c: c['skills']['total'], 'skills_core': lambda c: c['skills']['core'],
     'skills_bundle': lambda c: c['skills']['bundle'], 'delivered_skills': lambda c: c['delivered']['skills'],
+    'skills_not_installed': lambda c: c['skills']['total'] - c['delivered']['skills'],
+    'core_active_assets': lambda c: c['skills']['core'] + c['commands']['shipped'] + c['agents']['core'] + c['rules'],
     'commands': lambda c: c['commands']['customer_facing'], 'commands_shipped': lambda c: c['commands']['shipped'],
     'commands_generated': lambda c: c['commands']['generated_si'], 'agents': lambda c: c['agents']['total'],
     'agents_core': lambda c: c['agents']['core'], 'agents_bundle': lambda c: c['agents']['total'] - c['agents']['core'],
@@ -154,6 +175,8 @@ def main(argv):
     source = 'docs/released-counts.json' if site else 'docs/asset-counts.json'
     run = 'python3 scripts/sync-counts.py' + (' --site' if site else '')
     counts = json.load(open(source))
+    if not site and 'delivered' not in counts:
+        counts['delivered'] = json.load(open('docs/delivered-counts.json'))
     places = SITE_PLACES if site else PLACES
 
     stale, missing, changed = [], [], set()

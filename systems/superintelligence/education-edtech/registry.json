@@ -1,17 +1,18 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-09-04",
+  "generated_at": "2026-12-02",
   "team_id": "education-edtech-super-intelligence",
   "team_name": "Education & EdTech Super Intelligence Team",
   "description": "Learning science, cognitive psychology of memory, spaced retrieval and long-term retention, classroom pedagogy, curriculum design, student quizzes and mastery rubrics, adaptive tutoring software, learner accessibility, school pilots, higher-education strategy, and workforce upskilling.",
-  "personas_count": 25,
+  "personas_count": 29,
   "cells_count": 7,
   "cells": {
     "ai-tutoring-adaptive": {
       "id": "ai-tutoring-adaptive",
       "description": "Adaptive tutoring software, personalized practice schedules, scaffolding, and formative feedback.",
-      "personas_count": 2,
+      "personas_count": 3,
       "personas": [
+        "neil-heffernan",
         "rose-luckin",
         "sal-khan"
       ],
@@ -20,8 +21,9 @@
     "assessment-evaluation": {
       "id": "assessment-evaluation",
       "description": "Quizzes, exams, conceptual understanding versus memorization, mastery rubrics, and fair student assessment.",
-      "personas_count": 3,
+      "personas_count": 4,
       "personas": [
+        "daisy-christodoulou",
         "dylan-wiliam",
         "james-popham",
         "rick-stiggins"
@@ -31,8 +33,9 @@
     "curriculum-instructional-design": {
       "id": "curriculum-instructional-design",
       "description": "Curriculum architecture, conceptual transfer, backwards design, and project-based learning.",
-      "personas_count": 3,
+      "personas_count": 4,
       "personas": [
+        "doug-lemov",
         "grant-wiggins",
         "jay-mctighe",
         "ken-robinson"
@@ -42,11 +45,12 @@
     "edtech-product-platform": {
       "id": "edtech-product-platform",
       "description": "Digital learning platforms, classroom pilots, teacher workload, and accessible assistive tools.",
-      "personas_count": 4,
+      "personas_count": 5,
       "personas": [
         "andrew-ng",
         "audrey-watters",
         "daphne-koller",
+        "justin-reich",
         "sebastian-thrun"
       ],
       "file_path": "superintelligence/education-edtech/cells/edtech-product-platform.md"
@@ -126,6 +130,12 @@
       "cell": "institutional-higher-ed-strategy",
       "file_path": "superintelligence/education-edtech/personas/cathy-davidson.md"
     },
+    "daisy-christodoulou": {
+      "slug": "daisy-christodoulou",
+      "real_name": "Daisy Christodoulou",
+      "cell": "assessment-evaluation",
+      "file_path": "superintelligence/education-edtech/personas/daisy-christodoulou.md"
+    },
     "daphne-koller": {
       "slug": "daphne-koller",
       "real_name": "Daphne Koller",
@@ -137,6 +147,12 @@
       "real_name": "David Perkins",
       "cell": "learning-science-pedagogy",
       "file_path": "superintelligence/education-edtech/personas/david-perkins.md"
+    },
+    "doug-lemov": {
+      "slug": "doug-lemov",
+      "real_name": "Doug Lemov",
+      "cell": "curriculum-instructional-design",
+      "file_path": "superintelligence/education-edtech/personas/doug-lemov.md"
     },
     "dylan-wiliam": {
       "slug": "dylan-wiliam",
@@ -168,6 +184,12 @@
       "cell": "learning-science-pedagogy",
       "file_path": "superintelligence/education-edtech/personas/john-sweller.md"
     },
+    "justin-reich": {
+      "slug": "justin-reich",
+      "real_name": "Justin Reich",
+      "cell": "edtech-product-platform",
+      "file_path": "superintelligence/education-edtech/personas/justin-reich.md"
+    },
     "ken-robinson": {
       "slug": "ken-robinson",
       "real_name": "Sir Ken Robinson",
@@ -191,6 +213,12 @@
       "real_name": "Michelle R. Weise",
       "cell": "workforce-development-skills",
       "file_path": "superintelligence/education-edtech/personas/michelle-weise.md"
+    },
+    "neil-heffernan": {
+      "slug": "neil-heffernan",
+      "real_name": "Neil T. Heffernan",
+      "cell": "ai-tutoring-adaptive",
+      "file_path": "superintelligence/education-edtech/personas/neil-heffernan.md"
     },
     "paul-kirschner": {
       "slug": "paul-kirschner",

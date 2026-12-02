@@ -2,7 +2,7 @@
   "schema": 1,
   "adapter": "claude-code",
   "mode": "default (no flags)",
-  "skills": 195,
+  "skills": 201,
   "commands": 389,
   "generated_commands": 342,
   "agents": 41

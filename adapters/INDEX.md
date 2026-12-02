@@ -10,19 +10,19 @@ because most adapters link into the checkout rather than copying.
 |---|---:|---:|---:|---:|:--:|:--:|---:|
 | `aider` | 342 | 342 | 0 | 0 | yes | — | 0 |
 | `amazon-q` | 0 | 0 | 0 | 41 | — | yes | 0 |
-| `claude-code` | 389 | 342 | 199 | 41 | — | — | 0 |
+| `claude-code` | 389 | 342 | 201 | 41 | — | — | 0 |
 | `cline` | 0 | 0 | 0 | 41 | — | yes | 0 |
 | `codex` | 342 | 342 | 0 | 0 | yes | — | 0 |
-| `cursor` | 389 | 342 | 204 | 0 | — | — | 0 |
+| `cursor` | 389 | 342 | 206 | 0 | — | — | 0 |
 | `generic` | 342 | 342 | 0 | 0 | yes | — | 0 |
 | `github-copilot-cli` | 0 | 0 | 0 | 0 | yes | — | 0 |
-| `grok` | 392 | 342 | 199 | 41 | — | — | 0 |
-| `hermes` | 389 | 342 | 199 | 41 | — | — | 0 |
-| `pi-desktop` | 389 | 342 | 202 | 44 | — | — | 0 |
+| `grok` | 392 | 342 | 201 | 41 | — | — | 0 |
+| `hermes` | 389 | 342 | 201 | 41 | — | — | 0 |
+| `pi-desktop` | 389 | 342 | 204 | 44 | — | — | 0 |
 | `roo-code` | 0 | 0 | 0 | 41 | — | — | 0 |
-| `vscode` | 389 | 342 | 199 | 41 | — | — | 0 |
-| `vscode-continue` | 0 | 0 | 186 | 41 | — | — | 0 |
-| `windsurf` | 0 | 0 | 199 | 41 | — | — | 0 |
+| `vscode` | 389 | 342 | 201 | 41 | — | — | 0 |
+| `vscode-continue` | 0 | 0 | 188 | 41 | — | — | 0 |
+| `windsurf` | 0 | 0 | 201 | 41 | — | — | 0 |
 | `zed` | 0 | 0 | 0 | 41 | — | — | 0 |
 
 ## Widest install, against the published totals
@@ -30,7 +30,7 @@ because most adapters link into the checkout rather than copying.
 | Surface | Best adapter | Advertised |
 |---|---:|---:|
 | Slash commands | 392 | 389 |
-| Skills | 204 | 237 |
+| Skills | 206 | 239 |
 
 ## Adapters below the command ceiling
 
@@ -64,19 +64,19 @@ the framework.
 |---|---:|---:|---:|
 | `aider` | 0 | 0 | 0 |
 | `amazon-q` | 0 | 0 | 0 |
-| `claude-code` | 199 | 199 | 0 |
+| `claude-code` | 201 | 201 | 0 |
 | `cline` | 0 | 0 | 0 |
 | `codex` | 0 | 0 | 0 |
-| `cursor` | 204 | 204 | 0 |
+| `cursor` | 206 | 206 | 0 |
 | `generic` | 0 | 0 | 0 |
 | `github-copilot-cli` | 0 | 0 | 0 |
-| `grok` | 199 | 199 | 0 |
-| `hermes` | 199 | 199 | 0 |
-| `pi-desktop` | 202 | 202 | 0 |
+| `grok` | 201 | 201 | 0 |
+| `hermes` | 201 | 201 | 0 |
+| `pi-desktop` | 204 | 204 | 0 |
 | `roo-code` | 0 | 0 | 0 |
-| `vscode` | 199 | 199 | 0 |
-| `vscode-continue` | 186 | 186 | 0 |
-| `windsurf` | 199 | 199 | 0 |
+| `vscode` | 201 | 201 | 0 |
+| `vscode-continue` | 188 | 188 | 0 |
+| `windsurf` | 201 | 201 | 0 |
 | `zed` | 0 | 0 | 0 |
 
 Every adapter delivers its full skill set on a plain run.
@@ -93,7 +93,7 @@ bug in the measurement.
   the editor user profile, so the measurement creates the two standard profile
   directories inside the throwaway HOME first. Without them it reports only the
   generated family.
-- **Skills stop at 204, not 237.** The advertised figure is the
+- **Skills stop at 206, not 239.** The advertised figure is the
   repository inventory. The difference is two sets no default install claims: the
   `reverse-skill` bundle, which is security tooling held back on purpose and reachable
   with `--systems reverse-skill`, and the five skills under `adapters/cursor/skills`,

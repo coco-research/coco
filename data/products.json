@@ -4,7 +4,7 @@
       "id": "coco-si",
       "page": "coco/",
       "name": "Coco Super Intelligence",
-      "tag": "Available now, v2.4.0, on npm",
+      "tag": "Available now, v2.5.0, on npm",
       "description_html": "An advisory board of expert personas that installs into Claude Code, Cursor or Codex, argues a hard call out, then hands the decision to its skills.",
       "actions": [
         {
@@ -26,9 +26,9 @@
       "who_for": "Developers and tech leads who use Claude Code, Cursor or Codex and want a second opinion before a hard call.",
       "licence_short": "Open-core (Apache-2.0 core)",
       "open_source": false,
-      "release_date": "2026-11-26",
-      "release_version": "v2.4.0",
-      "release_url": "https://github.com/coco-research/coco/releases/tag/v2.4.0",
+      "release_date": "2026-12-02",
+      "release_version": "v2.5.0",
+      "release_url": "https://github.com/coco-research/coco/releases/tag/v2.5.0",
       "whats_new": "Advisory skills, commands and rules for Claude Code, Cursor and Codex."
     },
     {

@@ -234,6 +234,8 @@ jobs:
           python3 tests/check-persona-attribution.py --self-test
       - name: Persona checker fires on every planted defect
         run: bash tests/check-personas-test.sh
+      - name: Persona evidence gate tools pass offline checks
+        run: bash tests/check-persona-evidence.sh
       - name: Every published count place matches docs/asset-counts.json
         run: |
           python3 tests/check-count-sync.py

@@ -56,6 +56,49 @@ def run_self_test():
         print("AssertionError:", e)
         sys.exit(1)
 
+    mixed_items = [
+        {"id": "m1", "prompt": "Price and launch plan", "labels": ["gtm", "strategy", "finance"], "kind": "mixed", "split": "dev"},
+        {"id": "m2", "prompt": "Model safety audit", "labels": ["ai", "risk-compliance"], "kind": "mixed", "split": "dev"},
+        {"id": "m3", "prompt": "Clinical trial stats", "labels": ["healthcare-life-sciences", "data-analytics"], "kind": "mixed", "split": "dev"},
+        {"id": "m4", "prompt": "Grid battery contracts", "labels": ["climate-energy", "legal-ip"], "kind": "mixed", "split": "dev"},
+    ]
+
+    def mixed_stub_select(prompt):
+        if "Price" in prompt:
+            return {"delegate": False, "delegate_team": None,
+                    "teams": [{"team_key": "gtm"}, {"team_key": "strategy"}, {"team_key": "engineering"}, {"team_key": "ai"}]}
+        if "Model" in prompt:
+            return {"delegate": True, "delegate_team": "ai-super-intelligence",
+                    "teams": [{"team_key": "ai"}, {"team_key": "risk-compliance"}]}
+        if "Clinical" in prompt:
+            return {"delegate": False, "delegate_team": None,
+                    "teams": [{"team_key": "engineering"}, {"team_key": "data-analytics"}]}
+        return {"delegate": False, "delegate_team": None,
+                "teams": [{"team_key": "climate-energy"}]}
+
+    mixed_results = evaluate(mixed_items, mixed_stub_select)
+    print("Results from mixed_stub_select:")
+    print(json.dumps(mixed_results, indent=2))
+    try:
+        assert abs(mixed_results["labels_in_top4"] - (6 / 9)) < 1e-9, f"Expected 0.6667, got {mixed_results['labels_in_top4']}"
+        assert mixed_results["any_label_top1"] == 0.75, f"Expected 0.75, got {mixed_results['any_label_top1']}"
+        assert mixed_results["collapsed_to_one"] == 0.5, f"Expected 0.5, got {mixed_results['collapsed_to_one']}"
+    except AssertionError as e:
+        print("AssertionError:", e)
+        sys.exit(1)
+
+    def mixed_bad_stub(prompt):
+        return {"delegate": True, "delegate_team": "trading", "teams": [{"team_key": "trading"}]}
+
+    mixed_bad_results = evaluate(mixed_items, mixed_bad_stub)
+    try:
+        assert mixed_bad_results["labels_in_top4"] == 0.0, f"Expected 0.0, got {mixed_bad_results['labels_in_top4']}"
+        assert mixed_bad_results["any_label_top1"] == 0.0, f"Expected 0.0, got {mixed_bad_results['any_label_top1']}"
+        assert mixed_bad_results["collapsed_to_one"] == 1.0, f"Expected 1.0, got {mixed_bad_results['collapsed_to_one']}"
+    except AssertionError as e:
+        print("AssertionError:", e)
+        sys.exit(1)
+
     print("Self-test passed!")
     sys.exit(0)
 
@@ -63,51 +106,63 @@ def evaluate(items, select_fn):
     total = 0
     top1_correct = 0
     top4_correct = 0
-    
+
     delegate_total = 0
     delegate_correct = 0
-    
+
     none_total = 0
     none_abstained = 0
-    
+
     per_team = {}
 
+    mixed_total = 0
+    mixed_labels_total = 0
+    mixed_labels_in_top4 = 0
+    mixed_any_top1 = 0
+    mixed_collapsed = 0
+
     for item in items:
-        label = item["label"]
         res = select_fn(item["prompt"])
-        
+
         teams = [t.get("team_key") for t in res.get("teams", [])]
-        delegate = res.get("delegate", False)
+        delegate = bool(res.get("delegate", False))
         # delegate_team in res is team_id, but we need team_key. 
         # If delegate is True, it delegates to the first team.
         delegate_team_key = teams[0] if delegate and teams else None
+
+        if isinstance(item.get("labels"), list):
+            labels = item["labels"]
+            mixed_total += 1
+            mixed_labels_total += len(labels)
+            top4 = set(teams[:4])
+            mixed_labels_in_top4 += sum(1 for lbl in labels if lbl in top4)
+            if teams and teams[0] in labels:
+                mixed_any_top1 += 1
+            if delegate or len(teams) <= 1:
+                mixed_collapsed += 1
+            continue
+
+        label = item["label"]
 
         if label != "none":
             total += 1
             if label not in per_team:
                 per_team[label] = {"total": 0, "top1": 0}
             per_team[label]["total"] += 1
-            
+
             if teams and teams[0] == label:
                 top1_correct += 1
                 per_team[label]["top1"] += 1
-                
+
             if label in teams[:4]:
                 top4_correct += 1
-                
+
             if delegate and delegate_team_key:
                 delegate_total += 1
                 if delegate_team_key == label:
                     delegate_correct += 1
         else:
             none_total += 1
-            # Abstain means router didn't pick any team or didn't auto-delegate?
-            # Actually, "none" implies off-topic. A perfect router would return empty teams or at least not delegate.
-            # But the requirement: "abstain rate (on 'none' items)"
-            # Usually, abstain means delegate is false or teams list is empty.
-            # Meta select returns delegate=False and some teams with low scores.
-            # Maybe abstain = not delegate? Or empty teams?
-            # We'll define abstain as `not delegate`.
             if not delegate:
                 none_abstained += 1
 
@@ -121,6 +176,10 @@ def evaluate(items, select_fn):
             for t, stats in per_team.items()
         }
     }
+    if mixed_total:
+        metrics["labels_in_top4"] = mixed_labels_in_top4 / mixed_labels_total if mixed_labels_total else 0.0
+        metrics["any_label_top1"] = mixed_any_top1 / mixed_total
+        metrics["collapsed_to_one"] = mixed_collapsed / mixed_total
     return metrics
 
 def _items_path(root, given):
@@ -162,16 +221,20 @@ def _scored_method(methods):
     return "mixed"
 
 
+def _is_none_item(item):
+    return item.get("label") == "none" or item.get("kind") == "none"
+
+
 def _run_meta(items, mode, split_name, embed_model, embed_url, commit):
     """Same run fields the held-out record carries: date, commit, task count, model."""
-    labelled = sum(1 for item in items if item.get("label") != "none")
+    labelled = sum(1 for item in items if not _is_none_item(item))
     return {
         "commit": commit,
         "date": datetime.date.today().isoformat(),
         "mode": mode,
         "split": split_name,
         "n_labelled": labelled,
-        "n_none": sum(1 for item in items if item.get("label") == "none"),
+        "n_none": sum(1 for item in items if _is_none_item(item)),
         "embed_model": embed_model,
         "embed": {"model": embed_model, "url": embed_url},
     }
@@ -179,7 +242,7 @@ def _run_meta(items, mode, split_name, embed_model, embed_url, commit):
 
 def main():
     parser = argparse.ArgumentParser(description="T1 routing evaluation")
-    parser.add_argument("--split", choices=["train", "heldout"], default="heldout")
+    parser.add_argument("--split", choices=["train", "heldout", "dev", "mixed"], default=None)
     parser.add_argument("--mode", choices=["auto", "keyword"], default="auto")
     parser.add_argument("--json", type=str, metavar="PATH", help="Path to write JSON report")
     parser.add_argument("--items", default=None,
@@ -200,12 +263,31 @@ def main():
     
     import meta_select
     
-    items_path = _items_path(root, args.items)
+    if args.items:
+        items_path = _items_path(root, args.items)
+        split_filter = args.split
+    elif args.split == "mixed":
+        items_path = root / "evals" / "routing" / "items-mixed-dev.jsonl"
+        split_filter = "mixed"
+    elif args.split == "dev":
+        items_path = root / "evals" / "routing" / "items-descriptions-dev.jsonl"
+        split_filter = "dev"
+    else:
+        items_path = root / "evals" / "routing" / "items.jsonl"
+        split_filter = args.split or "heldout"
+
     items = []
     with open(items_path, "r") as f:
         for line in f:
+            if not line.strip():
+                continue
             item = json.loads(line)
-            if item["split"] == args.split:
+            if split_filter is None:
+                items.append(item)
+            elif split_filter == "mixed":
+                if item.get("split") == "mixed" or item.get("kind") == "mixed" or isinstance(item.get("labels"), list):
+                    items.append(item)
+            elif item.get("split") == split_filter:
                 items.append(item)
 
     # A named auto record is a measurement of the embedding router. Keyword
@@ -263,7 +345,13 @@ def main():
         def keyword_fn(prompt):
             profs = meta_select.team_profiles()
             return meta_select.select_keyword(prompt, profs)
-        metrics["vs_keyword"] = {"baseline_top1": evaluate(items, keyword_fn)["top1_accuracy"]}
+        kw_metrics = evaluate(items, keyword_fn)
+        vs_kw = {"baseline_top1": kw_metrics["top1_accuracy"]}
+        if "labels_in_top4" in kw_metrics:
+            vs_kw["baseline_labels_in_top4"] = kw_metrics["labels_in_top4"]
+            vs_kw["baseline_any_label_top1"] = kw_metrics["any_label_top1"]
+            vs_kw["baseline_collapsed_to_one"] = kw_metrics["collapsed_to_one"]
+        metrics["vs_keyword"] = vs_kw
 
     if args.split_name:
         metrics["split"] = args.split_name
@@ -272,7 +360,7 @@ def main():
 
     if record:
         metrics["run"] = _run_meta(
-            items, args.mode, args.split_name or args.split,
+            items, args.mode, args.split_name or split_filter or "all",
             meta_select.EMBED_MODEL, meta_select.EMBED_URL, _commit(root))
 
     metrics["method"] = scored_method
@@ -291,6 +379,10 @@ def main():
         print(f"Top-4 Recall:   {metrics['top4_recall']:.2%}")
         print(f"Delegate Prec:  {metrics['delegate_precision']:.2%}")
         print(f"Abstain Rate:   {metrics['abstain_rate']:.2%}")
+        if "labels_in_top4" in metrics:
+            print(f"Labels in Top-4: {metrics['labels_in_top4']:.2%}")
+            print(f"Any Label Top-1: {metrics['any_label_top1']:.2%}")
+            print(f"Collapsed to 1:  {metrics['collapsed_to_one']:.2%}")
         print("Per-team Top-1:")
         for t, acc in metrics["per_team_top1"].items():
             print(f"  {t}: {acc:.2%}")

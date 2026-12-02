@@ -1,0 +1,34 @@
+{
+  "top1_accuracy": 0.0,
+  "top4_recall": 0.0,
+  "delegate_precision": 0.0,
+  "abstain_rate": 0.0,
+  "per_team_top1": {},
+  "labels_in_top4": 0.7346938775510204,
+  "any_label_top1": 1.0,
+  "collapsed_to_one": 0.3,
+  "vs_keyword": {
+    "baseline_top1": 0.0,
+    "baseline_labels_in_top4": 0.8061224489795918,
+    "baseline_any_label_top1": 0.8,
+    "baseline_collapsed_to_one": 0.0
+  },
+  "split": "mixed-dev",
+  "items": "evals/routing/items-mixed-dev.jsonl",
+  "items_sha256": "f99479db06c1e9e65b5f56a01c4df3ecf3ed3e120cafc2695e22ba09c74a4324",
+  "run": {
+    "commit": "68570f6",
+    "date": "2026-12-02",
+    "mode": "auto",
+    "split": "mixed-dev",
+    "n_labelled": 40,
+    "n_none": 0,
+    "embed_model": "nomic-embed-text",
+    "embed": {
+      "model": "nomic-embed-text",
+      "url": "http://127.0.0.1:11434/v1/embeddings"
+    }
+  },
+  "method": "embed",
+  "keyword_fallbacks": 0
+}

@@ -167,8 +167,8 @@ def main() -> None:
             "embeddings, semantic vector search, retrieval-augmented generation (RAG), grounding "
             "and citation checks, hallucination detection, fine-tuning versus prompting, model "
             "compression, quantization, distillation, tool calling, RLHF and preference "
-            "alignment, prompt-injection defense, evaluation benchmarks, multimodal models, and "
-            "inference serving.",
+            "alignment, prompt-injection defense, evaluation benchmarks, multimodal models, "
+            "inference serving, AI copilots, output guardrails, and fabricated-citation checks.",
         ),
         ("personas_count", len(personas)),
         ("cells_count", len(cells_to_slugs)),

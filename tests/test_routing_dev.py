@@ -55,6 +55,48 @@ class DevItemsTest(unittest.TestCase):
             capture_output=True, text=True, timeout=10)
         self.assertEqual(result.returncode, 0, result.stderr)
 
+    def test_mixed_dev_coverage_and_leak_guard(self):
+        mixed_path = ROOT / 'evals/routing/items-mixed-dev.jsonl'
+        rows = [json.loads(line) for line in mixed_path.read_text().splitlines() if line.strip()]
+        module = checker()
+        all_teams = set(module.team_names())
+        self.assertEqual(len(rows), 40)
+        self.assertEqual([r['id'] for r in rows], [f'm{i:03d}' for i in range(1, 41)])
+        self.assertTrue(all(r['kind'] == 'mixed' and r['split'] == 'dev' for r in rows))
+        self.assertTrue(all(2 <= len(r['labels']) <= 3 and len(set(r['labels'])) == len(r['labels']) for r in rows))
+        counts = Counter(lbl for r in rows for lbl in r['labels'])
+        self.assertEqual(set(counts), all_teams)
+        self.assertTrue(all(n >= 4 for n in counts.values()), counts)
+
+        existing_prompts = set()
+        for fname in ('items.jsonl', 'items-descriptions.jsonl', 'items-descriptions-dev.jsonl'):
+            for line in (ROOT / 'evals/routing' / fname).read_text().splitlines():
+                if line.strip():
+                    existing_prompts.add(' '.join(json.loads(line)['prompt'].lower().split()))
+        mixed_prompts = {' '.join(r['prompt'].lower().split()) for r in rows}
+        self.assertEqual(len(mixed_prompts), 40)
+        self.assertEqual(mixed_prompts & existing_prompts, set())
+
+        self.assertEqual(module.check(rows), [])
+        planted = [dict(r, labels=list(r['labels'])) for r in rows]
+        planted[0]['prompt'] += ' ' + planted[0]['labels'][0]
+        self.assertTrue(any('team word' in f for f in module.check(planted)))
+        planted[0]['id'] = planted[1]['id']
+        self.assertTrue(any('duplicate id' in f for f in module.check(planted)))
+
+        sparse = [dict(r, labels=list(r['labels'])) for r in rows]
+        for r in sparse:
+            if 'trading' in r['labels']:
+                r['labels'] = [lbl for lbl in r['labels'] if lbl != 'trading']
+                if len(r['labels']) < 2:
+                    r['labels'].append('ai')
+        self.assertTrue(any('fewer than 4' in f for f in module.check(sparse)))
+
+        result = subprocess.run([
+            sys.executable, '-B', str(ROOT / 'evals/routing/check_items.py'), str(mixed_path)],
+            capture_output=True, text=True, timeout=10)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
 
 if __name__ == '__main__':
     unittest.main()

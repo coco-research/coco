@@ -170,7 +170,8 @@ def main() -> None:
             "zero-downtime schema evolution and database migrations, distributed locks and "
             "network partitions, concurrency models, queues and retries, backend latency, memory "
             "leaks in daemon workers, compiler optimizations, distributed request tracing, "
-            "container rollbacks, cloud security, and systems craft.",
+            "container rollbacks, cloud security, systems craft, build pipelines, dependency "
+            "isolation, and binary packaging.",
         ),
         ("personas_count", len(personas)),
         ("cells_count", len(cells_to_slugs)),

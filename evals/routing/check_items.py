@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Reject description-split prompts that leak their own team name.
+"""Reject description-split and mixed-split prompts that leak their own team name.
 
-A positive prompt fails when it contains its team's key or any word of its
-name: case-insensitive, whole words, plus plurals and hyphenated forms.
-Also fails when a router team has fewer than 8 positives, or an id repeats.
+A positive or mixed prompt fails when it contains its team's key or any word of
+its name: case-insensitive, whole words, plus plurals and hyphenated forms.
+Also fails when a router team has fewer than 8 positives (or fewer than 4 mixed
+prompts), or an id repeats.
 
     python3 evals/routing/check_items.py [ITEMS]
     python3 evals/routing/check_items.py DEV_ITEMS --teams ai engineering
@@ -75,14 +76,37 @@ def check(items, teams=None):
     names = {key: name for key, name in names.items() if key in requested}
     bans = {key: banned_words(key, name) for key, name in names.items()}
     counts = {key: 0 for key in names}
+    mixed_counts = {key: 0 for key in names}
+    has_positive = False
+    has_mixed = False
     seen = {}
     for item in items:
         item_id = item.get("id", "?")
         if item_id in seen:
             failures.append(f"{item_id}: duplicate id")
         seen[item_id] = True
-        if item.get("kind") != "positive":
+        kind = item.get("kind")
+        if kind == "mixed":
+            has_mixed = True
+            labels = item.get("labels")
+            if not isinstance(labels, list) or not (2 <= len(labels) <= 3) or len(set(labels)) != len(labels):
+                failures.append(f"{item_id}: mixed item must have 2-3 unique labels")
+                continue
+            tokens = prompt_tokens(item.get("prompt", ""))
+            for label in labels:
+                if label in mixed_counts:
+                    mixed_counts[label] += 1
+                if label not in bans:
+                    failures.append(f"{item_id}: unknown mixed label {label!r}")
+                    continue
+                hit = tokens & bans[label]
+                if hit:
+                    word = sorted(hit)[0]
+                    failures.append(f"{item_id}: mixed prompt contains team word {word!r}")
             continue
+        if kind != "positive":
+            continue
+        has_positive = True
         label = item.get("label")
         if label in counts:
             counts[label] += 1
@@ -93,9 +117,14 @@ def check(items, teams=None):
         if hit:
             word = sorted(hit)[0]
             failures.append(f"{item_id}: positive prompt contains team word {word!r}")
-    for key, n in counts.items():
-        if n < 8:
-            failures.append(f"{key}: fewer than 8 positive prompts ({n})")
+    if has_positive or not has_mixed:
+        for key, n in counts.items():
+            if n < 8:
+                failures.append(f"{key}: fewer than 8 positive prompts ({n})")
+    if has_mixed:
+        for key, n in mixed_counts.items():
+            if n < 4:
+                failures.append(f"{key}: fewer than 4 mixed prompts ({n})")
     return failures
 
 

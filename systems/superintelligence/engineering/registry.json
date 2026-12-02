@@ -3,7 +3,7 @@
   "generated_at": "2026-11-25",
   "team_id": "engineering-super-intelligence",
   "team_name": "Engineering Super Intelligence Team",
-  "description": "Software engineering, backend systems architecture, monolith versus microservices, zero-downtime schema evolution and database migrations, distributed locks and network partitions, concurrency models, queues and retries, backend latency, memory leaks in daemon workers, compiler optimizations, distributed request tracing, container rollbacks, cloud security, and systems craft.",
+  "description": "Software engineering, backend systems architecture, monolith versus microservices, zero-downtime schema evolution and database migrations, distributed locks and network partitions, concurrency models, queues and retries, backend latency, memory leaks in daemon workers, compiler optimizations, distributed request tracing, container rollbacks, cloud security, systems craft, build pipelines, dependency isolation, and binary packaging.",
   "personas_count": 70,
   "cells_count": 11,
   "cells": {

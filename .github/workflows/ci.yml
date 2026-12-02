@@ -229,8 +229,10 @@ jobs:
         run: |
           python3 tests/check-persona-attribution.py
           python3 tests/check-persona-attribution.py --self-test
-      - name: Persona checker fires on every planted defect
-        run: bash tests/check-personas-test.sh
+      - name: Persona checker and batch gate fire on planted defects
+        run: |
+          bash tests/check-personas-test.sh
+          bash tests/check-persona-batch-check.sh
       - name: Every published count place matches docs/asset-counts.json
         run: |
           python3 tests/check-count-sync.py

@@ -51,7 +51,7 @@ jobs:
 
       - name: Adapter install.sh syntax check
         run: |
-          for f in adapters/*/install.sh install.sh bin/coco-bootstrap.sh skills/prd-generator/scripts/generate_prd.sh skills/brainstorming/scripts/stop-server.sh tests/check-security-surface.sh tests/check-officecli-install.sh tests/check-install-manifest.sh tests/check-install-safety.sh tests/check-uninstall.sh tests/check-codex-agents-md-paths.sh tests/lib/install-home.sh tests/check-si-front-doors.sh tests/check-cli-update-latest-tag.sh; do
+          for f in adapters/*/install.sh install.sh bin/coco-bootstrap.sh skills/prd-generator/scripts/generate_prd.sh skills/brainstorming/scripts/stop-server.sh tests/check-security-surface.sh tests/check-officecli-install.sh tests/check-install-manifest.sh tests/check-install-safety.sh tests/check-uninstall.sh tests/check-codex-agents-md-paths.sh tests/lib/install-home.sh tests/check-si-front-doors.sh tests/check-cli-update-latest-tag.sh tests/check-copilot-cli-adapter.sh; do
             bash -n "$f" || { echo "Syntax error in $f"; exit 1; }
           done
           echo "All install scripts pass syntax check."
@@ -151,6 +151,9 @@ jobs:
       - name: Validate aider AGENTS.md carries skills, commands and rules
         run: bash tests/check-aider-delivers.sh
 
+      - name: Validate GitHub Copilot CLI adapter (MCP, skills, agents, uninstall)
+        run: bash tests/check-copilot-cli-adapter.sh
+
       - name: Adapter smoke test (dry-run)
         run: |
           for d in adapters/*/; do
@@ -215,6 +218,9 @@ jobs:
       - name: Verify shipped asset counts match generated truth
         run: bash tests/check-asset-counts.sh
 
+      - name: Verify held SI personas stay unregistered in team registries
+        run: python3 tests/check-registry-held.py
+
       - name: Skills-count tripwire regression cases
         run: bash tests/test-check-asset-counts-149.sh
 
@@ -232,8 +238,10 @@ jobs:
         run: |
           python3 tests/check-persona-attribution.py
           python3 tests/check-persona-attribution.py --self-test
-      - name: Persona checker fires on every planted defect
-        run: bash tests/check-personas-test.sh
+      - name: Persona checker and batch gate fire on planted defects
+        run: |
+          bash tests/check-personas-test.sh
+          bash tests/check-persona-batch-check.sh
       - name: Persona evidence gate tools pass offline checks
         run: bash tests/check-persona-evidence.sh
       - name: Every published count place matches docs/asset-counts.json

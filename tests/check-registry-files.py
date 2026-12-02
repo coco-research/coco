@@ -2,22 +2,51 @@
 """Verify every Super Intelligence team registry agrees with persona files on disk.
 
 Checks all 13 departments under systems/superintelligence/:
-  1. every registry persona's file_path exists under systems/;
-  2. every <dept>/personas/*.md is the file_path of an entry in its own registry;
-  3. every cell's personas list is a subset of that registry's personas;
-  4. personas_count equals the list length, for the registry and for each cell.
+  1. every registry persona's file_path exists under systems/ and is not status: held;
+  2. every non-held <dept>/personas/*.md is the file_path of an entry in its own registry;
+  3. status: held <dept>/personas/*.md files are allowed unregistered and must not be registered;
+  4. every cell's personas list is a subset of that registry's personas;
+  5. personas_count equals the list length, for the registry and for each cell.
 
 Run from repo root: python3 tests/check-registry-files.py
 """
 from __future__ import annotations
 
 import json
+import re
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SYSTEMS = ROOT / "systems"
 BOARD = SYSTEMS / "superintelligence"
+
+
+def _is_held(path: Path) -> bool:
+    """Return True if persona file frontmatter declares status: held (stdlib only)."""
+    try:
+        text = path.read_text(encoding="utf-8").replace("\r\n", "\n")
+    except OSError:
+        return False
+    if not text.startswith("---\n"):
+        return False
+    end = text.find("\n---", 3)
+    if end < 0:
+        return False
+    for line in text[4:end].split("\n"):
+        m = re.match(r"^status:\s*(.+)$", line)
+        if not m:
+            continue
+        val = m.group(1).strip()
+        q = re.fullmatch(r"""(['"])(.*?)\1(?:\s+#.*)?""", val)
+        if q:
+            val = q.group(2)
+        else:
+            comment = re.search(r"\s#", val)
+            if comment:
+                val = val[: comment.start()].rstrip()
+        return val == "held"
+    return False
 
 
 def _safe_under_systems(rel: str) -> Path | None:
@@ -40,6 +69,7 @@ def main() -> int:
     fails: list[str] = []
     checked_entries = 0
     checked_files = 0
+    held_files = 0
 
     for dept in depts:
         reg_path = BOARD / dept / "registry.json"
@@ -66,12 +96,17 @@ def main() -> int:
                 fails.append(f"{dept}: missing-file: {slug} ({fp})")
             else:
                 registered_paths.add(fp)
+                if _is_held(target):
+                    fails.append(f"{dept}: held-but-registered: {fp}")
 
         personas_dir = BOARD / dept / "personas"
         for md in sorted(personas_dir.glob("*.md")):
             checked_files += 1
             rel_fp = f"superintelligence/{dept}/personas/{md.name}"
-            if rel_fp not in registered_paths:
+            held = _is_held(md)
+            if held:
+                held_files += 1
+            if rel_fp not in registered_paths and not held:
                 fails.append(f"{dept}: unregistered-file: {rel_fp}")
 
         for cid, cell in sorted(cells.items()):
@@ -93,7 +128,7 @@ def main() -> int:
 
     print(
         f"PASS: {len(depts)} departments, {checked_entries} registry entries, "
-        f"{checked_files} persona files agree"
+        f"{checked_files} persona files agree ({held_files} held)"
     )
     return 0
 

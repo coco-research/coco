@@ -15,7 +15,7 @@ because most adapters link into the checkout rather than copying.
 | `codex` | 342 | 342 | 0 | 0 | yes | — | 0 |
 | `cursor` | 389 | 342 | 200 | 0 | — | — | 0 |
 | `generic` | 342 | 342 | 0 | 0 | yes | — | 0 |
-| `github-copilot-cli` | 0 | 0 | 0 | 0 | yes | — | 0 |
+| `github-copilot-cli` | 0 | 0 | 195 | 41 | yes | yes | 0 |
 | `grok` | 392 | 342 | 195 | 41 | — | — | 0 |
 | `hermes` | 389 | 342 | 195 | 41 | — | — | 0 |
 | `pi-desktop` | 389 | 342 | 198 | 44 | — | — | 0 |
@@ -42,6 +42,7 @@ This section is the standing list of who is short and by how much.
 |---|---:|---:|---|
 | `amazon-q` | 0 | 389 | does not invoke the SI generators |
 | `cline` | 0 | 389 | does not invoke the SI generators |
+| `github-copilot-cli` | 0 | 389 | does not invoke the SI generators |
 | `roo-code` | 0 | 389 | does not invoke the SI generators |
 | `vscode-continue` | 0 | 389 | does not invoke the SI generators |
 | `windsurf` | 0 | 389 | does not invoke the SI generators |
@@ -49,8 +50,6 @@ This section is the standing list of who is short and by how much.
 | `aider` | 342 | 47 | AGENTS.md producer: generates the SI family, core commands are listed in AGENTS.md rather than installed as command files |
 | `codex` | 342 | 47 | AGENTS.md producer: generates the SI family, core commands are listed in AGENTS.md rather than installed as command files |
 | `generic` | 342 | 47 | AGENTS.md producer: generates the SI family, core commands are listed in AGENTS.md rather than installed as command files |
-
-Not comparable (AGENTS.md producers rather than tree installers): `github-copilot-cli`.
 
 ## Default install against the widest install
 
@@ -69,7 +68,7 @@ the framework.
 | `codex` | 0 | 0 | 0 |
 | `cursor` | 200 | 200 | 0 |
 | `generic` | 0 | 0 | 0 |
-| `github-copilot-cli` | 0 | 0 | 0 |
+| `github-copilot-cli` | 195 | 195 | 0 |
 | `grok` | 195 | 195 | 0 |
 | `hermes` | 195 | 195 | 0 |
 | `pi-desktop` | 198 | 198 | 0 |

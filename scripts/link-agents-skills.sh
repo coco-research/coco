@@ -33,7 +33,14 @@ while [[ $# -gt 0 ]]; do
     --json) JSON_MODE=1 ;;
     --core-only) CORE_ONLY=1 ;;
     --uninstall) UNINSTALL=1 ;;
-    --systems) shift; IFS=',' read -ra SYSTEMS <<< "${1:-}" ;;
+    --systems)
+      if [[ $# -lt 2 || -z "${2:-}" ]]; then
+        echo "--systems needs a value" >&2
+        exit 2
+      fi
+      shift
+      IFS=',' read -ra SYSTEMS <<< "$1"
+      ;;
     *) echo "Unknown flag for link-agents-skills.sh: $1" >&2; exit 1 ;;
   esac
   shift
@@ -97,11 +104,12 @@ fi
 is_coco_link() {
   local name=$1 dst=$2 target
   [[ -L "$dst" ]] || return 1
+  [[ "$PREV_MANAGED" == *$'\n'"$name"$'\n'* ]] || return 1
   target=$(readlink "$dst")
   case "${target%/}" in
     "$REPO_ROOT"/*) return 0 ;;
   esac
-  if [[ -n "$PREV_REPO" && "$PREV_MANAGED" == *$'\n'"$name"$'\n'* ]]; then
+  if [[ -n "$PREV_REPO" ]]; then
     case "${target%/}" in
       "${PREV_REPO%/}"/*) return 0 ;;
     esac
@@ -151,6 +159,7 @@ SEEN_KEYS=$'\n'
 NEW_MANAGED=$'\n'
 LINKED_COUNT=0
 SKIPPED_COUNT=0
+FAILED_COUNT=0
 
 if [[ "$DRY_RUN" -eq 0 ]]; then
   mkdir -p "$AGENTS_SKILLS_DIR"
@@ -158,17 +167,35 @@ fi
 
 atomic_symlink() {
   local src=$1 dst=$2
-  TMP_LINK_DIR=$(mktemp -d "$AGENTS_SKILLS_DIR/.coco-link.XXXXXX")
-  ln -s "$src" "$TMP_LINK_DIR/link"
-  mv -fh "$TMP_LINK_DIR/link" "$dst" 2>/dev/null \
-    || mv -Tf "$TMP_LINK_DIR/link" "$dst" 2>/dev/null \
-    || python3 -c 'import os, sys; os.replace(sys.argv[1], sys.argv[2])' "$TMP_LINK_DIR/link" "$dst"
+  if ! TMP_LINK_DIR=$(mktemp -d "$AGENTS_SKILLS_DIR/.coco-link.XXXXXX" 2>/dev/null); then
+    TMP_LINK_DIR=""
+    printf 'error: could not create a temp dir in %s\n' "$AGENTS_SKILLS_DIR" >&2
+    FAILED_COUNT=$((FAILED_COUNT + 1))
+    return 0
+  fi
+  if ! ln -s "$src" "$TMP_LINK_DIR/link" 2>/dev/null; then
+    printf 'error: could not create a temp link for %s\n' "$dst" >&2
+    FAILED_COUNT=$((FAILED_COUNT + 1))
+    rmdir "$TMP_LINK_DIR" 2>/dev/null || rm -rf "$TMP_LINK_DIR"
+    TMP_LINK_DIR=""
+    return 0
+  fi
+  if ! mv -fh "$TMP_LINK_DIR/link" "$dst" 2>/dev/null \
+    && ! mv -Tf "$TMP_LINK_DIR/link" "$dst" 2>/dev/null \
+    && ! python3 -c 'import os, sys; os.replace(sys.argv[1], sys.argv[2])' "$TMP_LINK_DIR/link" "$dst" 2>/dev/null; then
+    printf 'error: could not replace %s\n' "$dst" >&2
+    FAILED_COUNT=$((FAILED_COUNT + 1))
+    rm -f "$TMP_LINK_DIR/link"
+    rmdir "$TMP_LINK_DIR" 2>/dev/null || rm -rf "$TMP_LINK_DIR"
+    TMP_LINK_DIR=""
+    return 0
+  fi
   rmdir "$TMP_LINK_DIR"
   TMP_LINK_DIR=""
 }
 
 link_candidate() {
-  local name=$1 src=${2%/} key dst existing
+  local name=$1 src=${2%/} key dst existing ln_err prev_failed
   key=$(printf '%s' "$name" | tr '[:upper:]' '[:lower:]')
   if [[ "$SEEN_KEYS" == *$'\n'"$key"$'\n'* ]]; then
     note "skip $name: name taken"
@@ -194,24 +221,46 @@ link_candidate() {
       if [[ "$DRY_RUN" -eq 1 ]]; then
         note "DRY: ln -s $src $dst"
       else
+        prev_failed=$FAILED_COUNT
         atomic_symlink "$src" "$dst"
+        if [[ "$FAILED_COUNT" -gt "$prev_failed" ]]; then
+          SEEN_KEYS+="${key}"$'\n'
+          NEW_MANAGED+="${name}"$'\n'
+          return 0
+        fi
       fi
     fi
   else
     if [[ "$DRY_RUN" -eq 1 ]]; then
       note "DRY: ln -s $src $dst"
-    elif ! ln -s "$src" "$dst" 2>/dev/null; then
+    elif ! ln_err=$(ln -s "$src" "$dst" 2>&1); then
       if [[ -e "$dst" && ! -L "$dst" ]]; then
         note "skip $name: user folder kept"
         SKIPPED_COUNT=$((SKIPPED_COUNT + 1))
         return 0
-      elif ! is_coco_link "$name" "$dst"; then
-        note "skip $name: user link kept"
-        SKIPPED_COUNT=$((SKIPPED_COUNT + 1))
+      elif [[ -L "$dst" ]]; then
+        if ! is_coco_link "$name" "$dst"; then
+          note "skip $name: user link kept"
+          SKIPPED_COUNT=$((SKIPPED_COUNT + 1))
+          return 0
+        fi
+        existing=$(readlink "$dst")
+        if [[ "${existing%/}" != "$src" ]]; then
+          prev_failed=$FAILED_COUNT
+          atomic_symlink "$src" "$dst"
+          if [[ "$FAILED_COUNT" -gt "$prev_failed" ]]; then
+            SEEN_KEYS+="${key}"$'\n'
+            NEW_MANAGED+="${name}"$'\n'
+            return 0
+          fi
+        fi
+      else
+        ln_err=${ln_err#ln: }
+        ln_err=${ln_err//$'\n'/ }
+        printf 'error: could not link %s: %s\n' "$name" "${ln_err:-ln -s failed}" >&2
+        FAILED_COUNT=$((FAILED_COUNT + 1))
         return 0
       fi
-      existing=$(readlink "$dst")
-      [[ "${existing%/}" == "$src" ]] || atomic_symlink "$src" "$dst"
     fi
   fi
 
@@ -276,19 +325,31 @@ while IFS= read -r old_name; do
 done <<<"$PREV_MANAGED"
 
 # 4. Write marker file only when bytes change so re-runs are a byte-identical no-op
-if [[ "$DRY_RUN" -eq 0 ]]; then
-  TMP_MARKER=$(mktemp "$AGENTS_SKILLS_DIR/.coco-agents-skills.XXXXXX")
-  {
-    printf '# managed-by: coco\n'
-    printf '# repo: %s\n' "$REPO_ROOT"
-    printf '%s' "$NEW_MANAGED" | sed '/^$/d' | LC_ALL=C sort -u
-  } >"$TMP_MARKER"
-  if [[ -f "$MARKER_FILE" && ! -L "$MARKER_FILE" ]] && cmp -s "$TMP_MARKER" "$MARKER_FILE"; then
-    rm -f "$TMP_MARKER"
+if [[ "$DRY_RUN" -eq 0 ]] && [[ "$FAILED_COUNT" -eq 0 || "$NEW_MANAGED" != $'\n' || -f "$MARKER_FILE" ]]; then
+  if TMP_MARKER=$(mktemp "$AGENTS_SKILLS_DIR/.coco-agents-skills.XXXXXX" 2>/dev/null); then
+    {
+      printf '# managed-by: coco\n'
+      printf '# repo: %s\n' "$REPO_ROOT"
+      printf '%s' "$NEW_MANAGED" | sed '/^$/d' | LC_ALL=C sort -u
+    } >"$TMP_MARKER"
+    if [[ -f "$MARKER_FILE" && ! -L "$MARKER_FILE" ]] && cmp -s "$TMP_MARKER" "$MARKER_FILE"; then
+      rm -f "$TMP_MARKER"
+    elif ! mv -f "$TMP_MARKER" "$MARKER_FILE" 2>/dev/null; then
+      printf 'error: could not write %s\n' "$MARKER_FILE" >&2
+      FAILED_COUNT=$((FAILED_COUNT + 1))
+      rm -f "$TMP_MARKER"
+    fi
+    TMP_MARKER=""
   else
-    mv -f "$TMP_MARKER" "$MARKER_FILE"
+    TMP_MARKER=""
+    printf 'error: could not write marker file: %s\n' "$MARKER_FILE" >&2
+    FAILED_COUNT=$((FAILED_COUNT + 1))
   fi
-  TMP_MARKER=""
+fi
+
+if [[ "$FAILED_COUNT" -gt 0 ]]; then
+  note "~/.agents/skills: $LINKED_COUNT linked · $SKIPPED_COUNT skipped · $FAILED_COUNT failed"
+  exit 1
 fi
 
 note "~/.agents/skills: $LINKED_COUNT linked · $SKIPPED_COUNT skipped"

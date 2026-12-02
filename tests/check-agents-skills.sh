@@ -8,7 +8,11 @@ ROOT=$(pwd)
 ROOT_REAL=$(python3 -c 'import os,sys; print(os.path.realpath(sys.argv[1]))' "$ROOT")
 
 WORK=$(mktemp -d)
-trap 'rm -rf "$WORK"' EXIT
+cleanup() {
+  chmod -R u+w "$WORK" 2>/dev/null || true
+  rm -rf "$WORK"
+}
+trap cleanup EXIT
 
 fail() { echo "FAIL: $*" >&2; exit 1; }
 
@@ -209,5 +213,171 @@ env -u CLAUDECODE -u AGENTS_HOME -u AGENTS_SKILLS_DIR HOME="$TAMPER_HOME" \
 [[ ! -e "$ROOT/skills/brainstorming/link" ]] || fail "relink dereferenced target directory"
 stray_tmp=$(find "$TAMPER_HOME/.agents/skills" -maxdepth 1 \( -name '.coco-link*' -o -name '.coco-agents-skills.*' \))
 [[ -z "$stray_tmp" ]] || fail "stray .coco-* temp entries left in skills dir: $stray_tmp"
+
+# 7a. ln failure into a read-only dir (chmod 555) prints error to stderr and exits non-zero.
+if [[ "$(id -u)" -eq 0 ]]; then
+  echo "SKIP (running as root): 7a read-only skills dir"
+else
+  RO_HOME="$WORK/ro-home"
+  RO_DIR="$RO_HOME/.agents/skills"
+  mkdir -p "$RO_DIR"
+  chmod 555 "$RO_DIR"
+  RO_RC=0
+  env -u CLAUDECODE -u AGENTS_HOME -u AGENTS_SKILLS_DIR HOME="$RO_HOME" \
+    bash "$ROOT/scripts/link-agents-skills.sh" --core-only >"$WORK/ro.out" 2>"$WORK/ro.err" || RO_RC=$?
+  chmod 755 "$RO_DIR"
+  [[ "$RO_RC" -ne 0 ]] || fail "expected non-zero exit on read-only skills dir, got 0"
+  grep -Eq '^error: could not link [^:]+: .+' "$WORK/ro.err" \
+    || fail "missing 'error: could not link <name>: <reason>' on stderr: $(cat "$WORK/ro.err")"
+  ! grep -q "user link kept" "$WORK/ro.out" \
+    || fail "read-only ln failure falsely reported 'user link kept'"
+fi
+
+# 7b. --systems as the last argument exits 2 with '--systems needs a value'.
+NO_SYS_RC=0
+env -u CLAUDECODE -u AGENTS_HOME -u AGENTS_SKILLS_DIR HOME="$WORK/nosys-home" \
+  bash "$ROOT/scripts/link-agents-skills.sh" --systems >"$WORK/nosys.out" 2>"$WORK/nosys.err" || NO_SYS_RC=$?
+[[ "$NO_SYS_RC" -eq 2 ]] || fail "expected exit 2 for trailing --systems, got $NO_SYS_RC"
+grep -q -- "--systems needs a value" "$WORK/nosys.err" \
+  || fail "missing '--systems needs a value' on stderr: $(cat "$WORK/nosys.err")"
+
+# 7c. Invalid --systems bogus is rejected with exit 1.
+BOGUS_RC=0
+env -u CLAUDECODE -u AGENTS_HOME -u AGENTS_SKILLS_DIR HOME="$WORK/bogus-home" \
+  bash "$ROOT/scripts/link-agents-skills.sh" --systems bogus >"$WORK/bogus.out" 2>"$WORK/bogus.err" || BOGUS_RC=$?
+[[ "$BOGUS_RC" -eq 1 ]] || fail "expected invalid --systems bogus to be rejected with exit 1, got $BOGUS_RC"
+
+# 7d. A user symlink pointing into the repo whose name is NOT in the marker survives a re-run.
+UNMARKED_HOME="$WORK/unmarked-home"
+mkdir -p "$UNMARKED_HOME"
+env -u CLAUDECODE -u AGENTS_HOME -u AGENTS_SKILLS_DIR HOME="$UNMARKED_HOME" \
+  bash "$ROOT/install.sh" --agents-skills --core-only >"$WORK/unmarked-1.log" 2>&1
+ln -s "$ROOT_REAL/skills/humanizer" "$UNMARKED_HOME/.agents/skills/gsd-code-review"
+ln -s "$ROOT_REAL/skills/humanizer" "$UNMARKED_HOME/.agents/skills/my-repo-alias"
+env -u CLAUDECODE -u AGENTS_HOME -u AGENTS_SKILLS_DIR HOME="$UNMARKED_HOME" \
+  bash "$ROOT/install.sh" --agents-skills >"$WORK/unmarked-2.log" 2>&1
+grep -q "skip gsd-code-review: user link kept" "$WORK/unmarked-2.log" \
+  || fail "did not report keeping unmarked repo symlink gsd-code-review"
+[[ -L "$UNMARKED_HOME/.agents/skills/gsd-code-review" && "$(readlink "$UNMARKED_HOME/.agents/skills/gsd-code-review")" == "$ROOT_REAL/skills/humanizer" ]] \
+  || fail "unmarked repo symlink gsd-code-review was overwritten on re-run"
+! grep -qx "gsd-code-review" "$UNMARKED_HOME/.agents/skills/.coco-agents-skills" \
+  || fail "unmarked repo symlink gsd-code-review was added to marker"
+[[ -L "$UNMARKED_HOME/.agents/skills/my-repo-alias" && "$(readlink "$UNMARKED_HOME/.agents/skills/my-repo-alias")" == "$ROOT_REAL/skills/humanizer" ]] \
+  || fail "unmarked custom repo symlink my-repo-alias did not survive re-run"
+
+# 7e. --json --dry-run keeps stdout to valid JSON lines only, with human notes on stderr.
+JSON_DRY_HOME="$WORK/json-dry-home"
+mkdir -p "$JSON_DRY_HOME"
+env -u CLAUDECODE -u AGENTS_HOME -u AGENTS_SKILLS_DIR HOME="$JSON_DRY_HOME" \
+  bash "$ROOT/scripts/link-agents-skills.sh" --json --dry-run >"$WORK/json-dry.out" 2>"$WORK/json-dry.err"
+[[ ! -e "$JSON_DRY_HOME/.agents" ]] || fail "--json --dry-run created ~/.agents"
+python3 - "$WORK/json-dry.out" <<'PY'
+import json, sys
+with open(sys.argv[1], encoding="utf-8") as fh:
+    for lineno, raw in enumerate(fh, 1):
+        line = raw.rstrip("\r\n")
+        if not line:
+            sys.exit(f"blank non-JSON line on stdout at line {lineno}")
+        json.loads(line)
+PY
+grep -q "^DRY: ln -s " "$WORK/json-dry.err" \
+  || fail "expected DRY notes on stderr under --json --dry-run"
+grep -q "~/.agents/skills: " "$WORK/json-dry.err" \
+  || fail "expected summary note on stderr under --json --dry-run"
+
+# 7f. Relinking an existing Coco link in a read-only dir (chmod 555) reports temp-dir error, exits 1, and creates no /link.
+if [[ "$(id -u)" -eq 0 ]]; then
+  echo "SKIP (running as root): 7f read-only relink dir"
+else
+  RO_RELINK_HOME="$WORK/ro-relink-home"
+  RO_RELINK_DIR="$RO_RELINK_HOME/.agents/skills"
+  mkdir -p "$RO_RELINK_DIR"
+  env -u CLAUDECODE -u AGENTS_HOME -u AGENTS_SKILLS_DIR HOME="$RO_RELINK_HOME" \
+    bash "$ROOT/scripts/link-agents-skills.sh" --core-only >"$WORK/ro-relink-init.log" 2>&1
+  rm "$RO_RELINK_DIR/humanizer"
+  ln -s "$ROOT_REAL/skills/brainstorming" "$RO_RELINK_DIR/humanizer"
+  chmod 555 "$RO_RELINK_DIR"
+  RO_RELINK_RC=0
+  env -u CLAUDECODE -u AGENTS_HOME -u AGENTS_SKILLS_DIR HOME="$RO_RELINK_HOME" \
+    bash "$ROOT/scripts/link-agents-skills.sh" --core-only >"$WORK/ro-relink.out" 2>"$WORK/ro-relink.err" || RO_RELINK_RC=$?
+  chmod 755 "$RO_RELINK_DIR"
+  [[ "$RO_RELINK_RC" -eq 1 ]] || fail "expected exit 1 on read-only relink dir, got $RO_RELINK_RC"
+  grep -Fq "error: could not create a temp dir in $RO_RELINK_DIR" "$WORK/ro-relink.err" \
+    || fail "missing 'error: could not create a temp dir in $RO_RELINK_DIR' on stderr: $(cat "$WORK/ro-relink.err")"
+  grep -Fq "error: could not write marker file: $RO_RELINK_DIR/.coco-agents-skills" "$WORK/ro-relink.err" \
+    || fail "missing marker write error on stderr when FAILED_COUNT > 0: $(cat "$WORK/ro-relink.err")"
+  [[ -L "$RO_RELINK_DIR/humanizer" && "$(readlink "$RO_RELINK_DIR/humanizer")" == "$ROOT_REAL/skills/brainstorming" ]] \
+    || fail "read-only relink dir modified existing humanizer link"
+  [[ ! -e "$RO_RELINK_DIR/link" && ! -L "$RO_RELINK_DIR/link" ]] \
+    || fail "atomic_symlink leaked link inside $RO_RELINK_DIR on mktemp failure"
+fi
+
+# 7g. Relink failure when mv and python3 both fail prints replace error, exits 1, keeps old link, and skips linked count.
+REAL_MV=$(command -v mv)
+REAL_PY=$(command -v python3)
+STUB_HOME="$WORK/stub-replace-home"
+STUB_SKILLS="$STUB_HOME/.agents/skills"
+mkdir -p "$STUB_SKILLS" "$WORK/stub-bin"
+env -u CLAUDECODE -u AGENTS_HOME -u AGENTS_SKILLS_DIR HOME="$STUB_HOME" \
+  bash "$ROOT/scripts/link-agents-skills.sh" --core-only >"$WORK/stub-init.log" 2>&1
+INIT_LINKED=$(sed -n 's/.*: \([0-9][0-9]*\) linked.*/\1/p' "$WORK/stub-init.log")
+[[ -n "$INIT_LINKED" && "$INIT_LINKED" -gt 1 ]] || fail "unexpected initial linked count in stub test: $(cat "$WORK/stub-init.log")"
+rm "$STUB_SKILLS/humanizer"
+ln -s "$ROOT_REAL/skills/brainstorming" "$STUB_SKILLS/humanizer"
+cat >"$WORK/stub-bin/mv" <<EOF
+#!/usr/bin/env bash
+for arg in "\$@"; do
+  case "\$arg" in
+    */.coco-link.*) exit 1 ;;
+  esac
+done
+exec "$REAL_MV" "\$@"
+EOF
+cat >"$WORK/stub-bin/python3" <<EOF
+#!/usr/bin/env bash
+for arg in "\$@"; do
+  case "\$arg" in
+    */.coco-link.*) exit 1 ;;
+  esac
+done
+exec "$REAL_PY" "\$@"
+EOF
+chmod +x "$WORK/stub-bin/mv" "$WORK/stub-bin/python3"
+STUB_RC=0
+env -u CLAUDECODE -u AGENTS_HOME -u AGENTS_SKILLS_DIR HOME="$STUB_HOME" PATH="$WORK/stub-bin:$PATH" \
+  bash "$ROOT/scripts/link-agents-skills.sh" --core-only >"$WORK/stub.out" 2>"$WORK/stub.err" || STUB_RC=$?
+[[ "$STUB_RC" -eq 1 ]] || fail "expected exit 1 when mv and python3 fail, got $STUB_RC"
+grep -Fq "error: could not replace $STUB_SKILLS/humanizer" "$WORK/stub.err" \
+  || fail "missing 'error: could not replace $STUB_SKILLS/humanizer' on stderr: $(cat "$WORK/stub.err")"
+[[ -L "$STUB_SKILLS/humanizer" && "$(readlink "$STUB_SKILLS/humanizer")" == "$ROOT_REAL/skills/brainstorming" ]] \
+  || fail "old link was modified when replace failed"
+STUB_LINKED=$(sed -n 's/.*: \([0-9][0-9]*\) linked.*/\1/p' "$WORK/stub.out")
+[[ "$STUB_LINKED" -eq $((INIT_LINKED - 1)) ]] \
+  || fail "expected linked count $((INIT_LINKED - 1)) (humanizer excluded), got ${STUB_LINKED:-empty} ($(cat "$WORK/stub.out"))"
+stray_stub=$(find "$STUB_SKILLS" -maxdepth 1 -name '.coco-link*')
+[[ -z "$stray_stub" ]] || fail "stray .coco-link temp entries left after failed replace: $stray_stub"
+
+# 7h. Marker publish failure prints write error, exits non-zero, and leaves 0 stray temp marker files.
+MARKER_FAIL_HOME="$WORK/marker-fail-home"
+MARKER_FAIL_SKILLS="$MARKER_FAIL_HOME/.agents/skills"
+mkdir -p "$MARKER_FAIL_SKILLS" "$WORK/marker-stub-bin"
+cat >"$WORK/marker-stub-bin/mv" <<EOF
+#!/usr/bin/env bash
+for arg in "\$@"; do
+  case "\$arg" in
+    */.coco-agents-skills.*) exit 1 ;;
+  esac
+done
+exec "$REAL_MV" "\$@"
+EOF
+chmod +x "$WORK/marker-stub-bin/mv"
+MARKER_FAIL_RC=0
+env -u CLAUDECODE -u AGENTS_HOME -u AGENTS_SKILLS_DIR HOME="$MARKER_FAIL_HOME" PATH="$WORK/marker-stub-bin:$PATH" \
+  bash "$ROOT/scripts/link-agents-skills.sh" --core-only >"$WORK/marker-fail.out" 2>"$WORK/marker-fail.err" || MARKER_FAIL_RC=$?
+[[ "$MARKER_FAIL_RC" -eq 1 ]] || fail "expected exit 1 when marker mv fails, got $MARKER_FAIL_RC"
+grep -Fq "error: could not write $MARKER_FAIL_SKILLS/.coco-agents-skills" "$WORK/marker-fail.err" \
+  || fail "missing 'error: could not write $MARKER_FAIL_SKILLS/.coco-agents-skills' on stderr: $(cat "$WORK/marker-fail.err")"
+stray_marker=$(find "$MARKER_FAIL_SKILLS" -maxdepth 1 -name '.coco-agents-skills.*')
+[[ -z "$stray_marker" ]] || fail "stray temp marker files left after failed publish: $stray_marker"
 
 echo "~/.agents/skills: ${LINK_COUNT} links · idempotent · user folders kept · packs + dry-run clean"

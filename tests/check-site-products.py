@@ -121,7 +121,7 @@ LICENCES = {
     'aloomannu': ('Private', False),
 }
 RELEASES = {
-    'coco-si': ('2026-11-26', 'v2.4.0'),
+    'coco-si': ('2026-12-02', 'v2.5.0'),
     'voice': ('2026-11-26', 'v0.20.9'),
     'heliopause': ('2026-10-31', 'v0.7.3'),
 }

@@ -2,9 +2,10 @@
 """Rewrite the published persona, department, and skill counts from one source of truth.
 
 Default: the live public text (README.md, package.json, .claude-plugin.json,
-agents/README.md, docs/, adapters/pi-desktop/install.sh, and HOW-IT-WORKS.html)
-takes its numbers from docs/asset-counts.json and docs/delivered-counts.json, so
-a persona or skill change moves every count in the same commit.
+agents/README.md, docs/, adapters/pi-desktop/install.sh, HOW-IT-WORKS.html, and
+.arch/ANALYSIS.md) takes its numbers from docs/asset-counts.json and
+docs/delivered-counts.json, so a persona or skill change moves every count in
+the same commit.
 
 --site: only the website files (index.html, coco/index.html,
 assets/js/product-motifs-a.js, data/products.json, data/product-pages-public.json), from docs/released-counts.json. The site shows
@@ -85,6 +86,7 @@ PLACES = [
     ('adapters/pi-desktop/install.sh', r'framework advertises (\d+) skills and \d+ commands', ('skills',)),
     ('systems/superintelligence/HOW-IT-WORKS.html',
      r'<div class="stat"><b>(\d+)</b><span>modeled experts</span></div>', (P,)),
+    ('.arch/ANALYSIS.md', r'Super Intelligence\n\((\d+) skills over (\d+) personas\)', (D, P)),
 ]
 
 SITE_PLACES = [

@@ -99,10 +99,45 @@ def run_self_test():
         print("AssertionError:", e)
         sys.exit(1)
 
+    single_per_item = []
+    evaluate(synthetic_items, stub_select, per_item=single_per_item)
+    mixed_per_item = []
+    evaluate(mixed_items, mixed_stub_select, per_item=mixed_per_item)
+    try:
+        assert len(single_per_item) == len(synthetic_items)
+        assert single_per_item[0] == {"index": 0, "top1": 1}
+        assert single_per_item[1] == {"index": 1, "top1": 0}
+        assert single_per_item[3] == {"index": 3, "abstain": 1}
+        assert len(mixed_per_item) == len(mixed_items)
+        assert mixed_per_item[0] == {"index": 0, "any_label_top1": 1, "labels_in_top4": 0}
+        assert mixed_per_item[1] == {"index": 1, "any_label_top1": 1, "labels_in_top4": 1}
+        assert mixed_per_item[2] == {"index": 2, "any_label_top1": 0, "labels_in_top4": 0}
+        assert mixed_per_item[3] == {"index": 3, "any_label_top1": 1, "labels_in_top4": 0}
+        for row in single_per_item + mixed_per_item:
+            assert set(row.keys()) <= {"index", "top1", "abstain", "any_label_top1", "labels_in_top4"}
+            for k, v in row.items():
+                assert type(v) is int
+                if k != "index":
+                    assert v in (0, 1)
+    except AssertionError as e:
+        print("AssertionError (--per-item unit):", e)
+        sys.exit(1)
+
+    import tempfile
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp_path = pathlib.Path(tmp)
+        per_item_file = tmp_path / "per_item.json"
+        _write_per_item(per_item_file, mixed_per_item)
+        raw = per_item_file.read_text()
+        parsed = json.loads(raw)
+        assert isinstance(parsed, list) and len(parsed) == len(mixed_items)
+        for forbidden in ("\"prompt\":", "\"label\":", "\"labels\":", "Price and launch", "gtm", "risk-compliance", "climate-energy"):
+            assert forbidden not in raw, f"Leakage in --per-item output: {forbidden!r}"
+
     print("Self-test passed!")
     sys.exit(0)
 
-def evaluate(items, select_fn):
+def evaluate(items, select_fn, per_item=None):
     total = 0
     top1_correct = 0
     top4_correct = 0
@@ -121,7 +156,7 @@ def evaluate(items, select_fn):
     mixed_any_top1 = 0
     mixed_collapsed = 0
 
-    for item in items:
+    for idx, item in enumerate(items):
         res = select_fn(item["prompt"])
 
         teams = [t.get("team_key") for t in res.get("teams", [])]
@@ -136,10 +171,14 @@ def evaluate(items, select_fn):
             mixed_labels_total += len(labels)
             top4 = set(teams[:4])
             mixed_labels_in_top4 += sum(1 for lbl in labels if lbl in top4)
-            if teams and teams[0] in labels:
+            any_top1 = 1 if (teams and teams[0] in labels) else 0
+            all_top4 = 1 if (labels and all(lbl in top4 for lbl in labels)) else 0
+            if any_top1:
                 mixed_any_top1 += 1
             if delegate or len(teams) <= 1:
                 mixed_collapsed += 1
+            if per_item is not None:
+                per_item.append({"index": idx, "any_label_top1": any_top1, "labels_in_top4": all_top4})
             continue
 
         label = item["label"]
@@ -150,7 +189,8 @@ def evaluate(items, select_fn):
                 per_team[label] = {"total": 0, "top1": 0}
             per_team[label]["total"] += 1
 
-            if teams and teams[0] == label:
+            top1_hit = 1 if (teams and teams[0] == label) else 0
+            if top1_hit:
                 top1_correct += 1
                 per_team[label]["top1"] += 1
 
@@ -161,10 +201,15 @@ def evaluate(items, select_fn):
                 delegate_total += 1
                 if delegate_team_key == label:
                     delegate_correct += 1
+            if per_item is not None:
+                per_item.append({"index": idx, "top1": top1_hit})
         else:
             none_total += 1
-            if not delegate:
+            abstain_hit = 1 if not delegate else 0
+            if abstain_hit:
                 none_abstained += 1
+            if per_item is not None:
+                per_item.append({"index": idx, "abstain": abstain_hit})
 
     metrics = {
         "top1_accuracy": top1_correct / total if total else 0.0,
@@ -240,11 +285,19 @@ def _run_meta(items, mode, split_name, embed_model, embed_url, commit):
     }
 
 
+def _write_per_item(path, rows):
+    """Write per-row-index binary metrics only (never prompt text or labels)."""
+    with open(path, "w") as f:
+        f.write(json.dumps(rows, indent=2) + "\n")
+
+
 def main():
     parser = argparse.ArgumentParser(description="T1 routing evaluation")
     parser.add_argument("--split", choices=["train", "heldout", "dev", "mixed"], default=None)
     parser.add_argument("--mode", choices=["auto", "keyword"], default="auto")
     parser.add_argument("--json", type=str, metavar="PATH", help="Path to write JSON report")
+    parser.add_argument("--per-item", type=str, metavar="PATH",
+                        help="Path to write per-row-index 0/1 metrics (no prompt or labels)")
     parser.add_argument("--items", default=None,
                         help="JSONL items (default: evals/routing/items.jsonl)")
     parser.add_argument("--split-name", default=None,
@@ -326,8 +379,9 @@ def main():
         routed_methods.append(res.get("method") if isinstance(res, dict) else None)
         return res
 
+    per_item_rows = [] if args.per_item else None
     try:
-        metrics = evaluate(items, select_routed)
+        metrics = evaluate(items, select_routed, per_item=per_item_rows)
     except Exception as e:
         if strict_auto:
             print(f"embedding server failed during scoring at {meta_select.EMBED_URL}: "
@@ -368,6 +422,9 @@ def main():
     metrics["keyword_fallbacks"] = (
         sum(1 for method in routed_methods if method == "keyword")
         if args.mode == "auto" else 0)
+
+    if args.per_item:
+        _write_per_item(args.per_item, per_item_rows)
 
     if args.json:
         report_json = json.dumps(metrics, indent=2)

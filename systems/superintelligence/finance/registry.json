@@ -1,9 +1,9 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-11-25",
+  "generated_at": "2026-12-02",
   "team_id": "finance-super-intelligence",
   "team_name": "Finance Super Intelligence Team",
-  "description": "Corporate finance, FP&A budgeting, cash runway and burn forecasting, fixed versus usage-based cost modeling, subscription unit economics, break-even analysis, margin and CAC sensitivity, accrual revenue versus cash flow, working capital, debt versus equity financing, DCF company valuation, forensic accounting, macroeconomics, fintech, venture equity fundraising, licensing milestones, and loss reserves.",
+  "description": "Corporate finance, FP&A budgeting, cash runway and burn forecasting, fixed versus usage-based cost modeling, subscription unit economics, break-even analysis, margin and CAC sensitivity, accrual revenue versus cash flow, working capital, debt versus equity financing, DCF company valuation, forensic accounting, macroeconomics, fintech, venture equity fundraising, licensing milestones, loss reserves, biotech licensing, and milestone payments.",
   "personas_count": 47,
   "cells_count": 7,
   "cells": {

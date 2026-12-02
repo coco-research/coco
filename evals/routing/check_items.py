@@ -68,7 +68,7 @@ def prompt_tokens(prompt):
     return found
 
 
-def check(items, teams=None):
+def check(items, teams=None, require_mixed=False):
     """Return failure strings. Empty means the file is clean."""
     names = team_names(teams)
     requested = set(teams) if teams is not None else set(names)
@@ -86,6 +86,9 @@ def check(items, teams=None):
             failures.append(f"{item_id}: duplicate id")
         seen[item_id] = True
         kind = item.get("kind")
+        if require_mixed and kind != "mixed":
+            failures.append(f"{item_id}: expected kind 'mixed', got {kind!r}")
+            continue
         if kind == "mixed":
             has_mixed = True
             labels = item.get("labels")
@@ -117,11 +120,11 @@ def check(items, teams=None):
         if hit:
             word = sorted(hit)[0]
             failures.append(f"{item_id}: positive prompt contains team word {word!r}")
-    if has_positive or not has_mixed:
+    if (has_positive or not has_mixed) and not require_mixed:
         for key, n in counts.items():
             if n < 8:
                 failures.append(f"{key}: fewer than 8 positive prompts ({n})")
-    if has_mixed:
+    if has_mixed or require_mixed:
         for key, n in mixed_counts.items():
             if n < 4:
                 failures.append(f"{key}: fewer than 4 mixed prompts ({n})")
@@ -133,6 +136,8 @@ def main(argv):
     parser.add_argument("items", nargs="?", type=pathlib.Path, default=(
         pathlib.Path(__file__).resolve().parent / "items-descriptions.jsonl"))
     parser.add_argument("--teams", nargs="+", help="validate an explicit development subset")
+    parser.add_argument("--mixed", action="store_true",
+                        help="require mixed-split items (2-3 unique labels, >=4 per team)")
     args = parser.parse_args(argv[1:])
     path = args.items
     try:
@@ -149,7 +154,7 @@ def main(argv):
         except json.JSONDecodeError as e:
             print(f"{path}:{n}: {e}", file=sys.stderr)
             return 1
-    failures = check(items, teams=args.teams)
+    failures = check(items, teams=args.teams, require_mixed=args.mixed)
     if failures:
         for failure in failures:
             print(failure, file=sys.stderr)

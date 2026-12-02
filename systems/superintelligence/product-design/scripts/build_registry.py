@@ -161,8 +161,8 @@ def main() -> None:
             "information architecture, typography and layout spacing, color contrast and "
             "keyboard accessibility, accessible interactions, user prototypes, usability "
             "studies, onboarding UX, error microcopy, design-system UI states, mobile cognitive "
-            "load, consent and cancellation flows, declined-payment messaging, and dense "
-            "data-table formatting.",
+            "load, consent and cancellation flows, declined-payment messaging, dense "
+            "data-table formatting, mobile workspace layout, and quote intake.",
         ),
         ("personas_count", len(personas)),
         ("cells_count", len(cells_to_slugs)),

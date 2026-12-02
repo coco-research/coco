@@ -1,9 +1,9 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-09-03",
+  "generated_at": "2026-12-02",
   "team_id": "strategy-super-intelligence",
   "team_name": "Strategy Super Intelligence Team",
-  "description": "Corporate and competitive strategy, low-cost versus niche positioning, defensible competitive advantage, geographic expansion versus core focus, direct versus partner distribution channels, competitor pricing reactions, service bundling and retention, portfolio resource allocation across core and adjacent investments, M&A focus, two-sided marketplace network effects, developer platform ecosystems, third-party APIs, and distributor partnerships.",
+  "description": "Corporate and competitive strategy, low-cost versus niche positioning, defensible competitive advantage, geographic expansion versus core focus, direct versus partner distribution channels, competitor pricing reactions, service bundling and retention, portfolio resource allocation across core and adjacent investments, M&A focus, two-sided marketplace network effects, developer platform ecosystems, third-party APIs, distributor partnerships, strategic acquisitions, and market entry.",
   "native_personas_count": 29,
   "cross_listed_count": 2,
   "personas_count": 31,
@@ -1033,12 +1033,12 @@
       "productive_conflict_with": [
         "geoffrey-moore"
       ],
-      "sources_count": 12,
-      "recent_signal_12mo_count": 6,
+      "sources_count": 9,
+      "recent_signal_12mo_count": 3,
       "persistent_signals_count": 0,
       "public_stances_count": 3,
       "confidence": "0.74",
-      "last_verified": "2026-06-01",
+      "last_verified": "2026-11-21",
       "voice_style_excerpt": "Academic but practitioner-facing; crisp frameworks; emphasizes operational mechanisms for improving decision quality across an organization.",
       "file_path": "superintelligence/strategy/personas/olivier-sibony.md",
       "research_dir": "superintelligence/strategy/research/olivier-sibony/",

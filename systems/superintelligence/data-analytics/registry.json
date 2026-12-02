@@ -1,9 +1,9 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-11-25",
+  "generated_at": "2026-12-02",
   "team_id": "data-analytics-super-intelligence",
   "team_name": "Data & Analytics Super Intelligence Team",
-  "description": "Statistical analysis, A/B experimentation, causal inference, quasi-experimental methods, selection bias, uncertainty estimation, KPI and metric definitions, churn and predictive modeling, offline-to-online model evaluation, missing-data imputation, SQL transformations, event-stream data pipelines, warehouses, data quality monitoring, analytical visualization, multi-touch marketing attribution, campaign lift, cross-device experimentation, active-user metrics, and backtesting leakage.",
+  "description": "Statistical analysis, A/B experimentation, causal inference, quasi-experimental methods, selection bias, uncertainty estimation, KPI and metric definitions, churn and predictive modeling, offline-to-online model evaluation, missing-data imputation, SQL transformations, event-stream data pipelines, warehouses, data quality monitoring, and analytical visualization; multi-touch attribution, campaign lift, cross-device experimentation, active-user metrics, backtesting leakage.",
   "native_personas_count": 29,
   "cross_listed_count": 0,
   "personas_count": 29,
@@ -84,7 +84,7 @@
     },
     "experimentation-causal-inference": {
       "id": "experimentation-causal-inference",
-      "description": "Randomized experiments, cluster randomization, statistical significance, causal inference, and selection bias.",
+      "description": "Randomized experiments, cluster randomization, statistical significance, causal inference, selection bias, trial funnel experiments, and classroom retention.",
       "personas_count": 4,
       "personas": [
         "judea-pearl",

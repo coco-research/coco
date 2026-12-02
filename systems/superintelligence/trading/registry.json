@@ -1,9 +1,9 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-09-03",
+  "generated_at": "2026-12-02",
   "team_id": "trading-super-intelligence",
   "team_name": "Trading Super Intelligence Team",
-  "description": "Systematic and discretionary trading, options and derivatives hedging, volatility, fixed-income rates, currency exposure, market microstructure, order execution, drawdown limits, and digital assets.",
+  "description": "Trading Super Intelligence Team. Systematic trading, options hedging, fixed-income rates, currency exposure, order execution, drawdown limits.",
   "native_personas_count": 46,
   "cross_listed_count": 0,
   "personas_count": 46,

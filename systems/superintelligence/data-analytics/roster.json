@@ -1,7 +1,7 @@
 {
   "team_id": "data-analytics-super-intelligence",
   "team_name": "Data & Analytics Super Intelligence Team",
-  "description": "Statistical analysis, A/B experimentation, causal inference, quasi-experimental methods, selection bias, uncertainty estimation, KPI and metric definitions, churn and predictive modeling, offline-to-online model evaluation, missing-data imputation, SQL transformations, event-stream data pipelines, warehouses, data quality monitoring, analytical visualization, multi-touch marketing attribution, campaign lift, cross-device experimentation, active-user metrics, and backtesting leakage.",
+  "description": "Statistical analysis, A/B experimentation, causal inference, quasi-experimental methods, selection bias, uncertainty estimation, KPI and metric definitions, churn and predictive modeling, offline-to-online model evaluation, missing-data imputation, SQL transformations, event-stream data pipelines, warehouses, data quality monitoring, and analytical visualization; multi-touch attribution, campaign lift, cross-device experimentation, active-user metrics, backtesting leakage.",
   "command_short": "Data",
   "locked": "2026-06-01",
   "build_method": "local-first (LM Studio + retriever + validator); Claude top-up on archetypes/thin signals",
@@ -13,7 +13,7 @@
     "data-science-statistics": "Applied statistics, Bayesian inference, uncertainty estimation, missing-value imputation, churn modeling, and exploratory analysis.",
     "data-visualization": "Analytical charts, statistical graphics, visual integrity, and quantitative storytelling.",
     "data-governance-quality": "Data quality testing, schema contracts, metric anomaly triage, lineage, and dataset reliability.",
-    "experimentation-causal-inference": "Randomized experiments, cluster randomization, statistical significance, causal inference, and selection bias."
+    "experimentation-causal-inference": "Randomized experiments, cluster randomization, statistical significance, causal inference, selection bias, trial funnel experiments, and classroom retention."
   },
   "personas": [
     {"slug":"joe-reis","name":"Joe Reis","cell":"data-engineering-architecture","role":"lead-driver","anchor":"'Fundamentals of Data Engineering'; the data-engineering lifecycle, very public educator"},

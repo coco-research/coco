@@ -168,7 +168,7 @@ def main() -> None:
             "and citation checks, hallucination detection, fine-tuning versus prompting, model "
             "compression, quantization, distillation, tool calling, RLHF and preference "
             "alignment, prompt-injection defense, evaluation benchmarks, multimodal models, "
-            "inference serving, AI copilots, output guardrails, and fabricated-citation checks.",
+            "inference serving, AI copilots, output guardrails, and fabricated-citation detection.",
         ),
         ("personas_count", len(personas)),
         ("cells_count", len(cells_to_slugs)),

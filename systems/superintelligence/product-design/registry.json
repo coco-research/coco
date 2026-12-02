@@ -1,9 +1,9 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-09-03",
+  "generated_at": "2026-12-02",
   "team_id": "product-design-super-intelligence",
   "team_name": "Product & Design Super Intelligence Team",
-  "description": "User interface and UX design, signup and checkout usability, interaction hierarchy, information architecture, typography and layout spacing, color contrast and keyboard accessibility, accessible interactions, user prototypes, usability studies, onboarding UX, error microcopy, design-system UI states, mobile cognitive load, consent and cancellation flows, declined-payment messaging, and dense data-table formatting.",
+  "description": "User interface and UX design, signup and checkout usability, interaction hierarchy, information architecture, typography and layout spacing, color contrast and keyboard accessibility, accessible interactions, user prototypes, usability studies, onboarding UX, error microcopy, design-system UI states, mobile cognitive load, consent and cancellation flows, declined-payment messaging, dense data-table formatting, mobile workspace layout, and quote intake.",
   "personas_count": 56,
   "cells_count": 8,
   "cells": {

@@ -32,7 +32,7 @@ REGISTRY_PATH = ENG_DIR / "registry.json"
 
 KNOWN_CELLS_ENG_SI = OrderedDict([
     ("cloud-architecture", "Distributed systems, monolith versus services, queues, retries, backpressure, and cloud infrastructure."),
-    ("reliability-sre-obs", "Site reliability engineering, SLOs, distributed request tracing, observability stacks, chaos testing, and incident response."),
+    ("reliability-sre-obs", "Site reliability engineering, SLOs, distributed request tracing, observability stacks, chaos testing, incident response, inline latency, and streaming tokens."),
     ("data-and-storage", "Database internals, zero-downtime schema migrations, query latency, transactions, distributed locks, and network partitions."),
     ("security", "Application security, cryptography, authentication, vulnerability research, and threat modeling."),
     ("finops-cost", "Cloud cost engineering, compute utilization, infrastructure spend, and FinOps."),
@@ -40,7 +40,7 @@ KNOWN_CELLS_ENG_SI = OrderedDict([
     ("systems-programming", "Operating systems, server concurrency, async I/O, worker processes, memory leaks, profiling, and low-level performance."),
     ("web-and-frontend", "Frontend engineering, browser rendering, CSS frameworks, web standards, and build tooling."),
     ("architecture-testing-craft", "Software modularity, API boundaries, distributed fault testing, refactoring, and engineering craft."),
-    ("devops-platform", "CI/CD pipelines, containers, Kubernetes, progressive delivery, deployment rollbacks, and developer platforms."),
+    ("devops-platform", "CI/CD pipelines, containers, Kubernetes, progressive delivery, deployment rollbacks, developer platforms, build pipelines, dependency isolation, and binary packaging."),
     ("ai-assisted-coding", "Code editors, automated refactoring, and developer productivity tooling."),
 ])
 
@@ -170,8 +170,7 @@ def main() -> None:
             "zero-downtime schema evolution and database migrations, distributed locks and "
             "network partitions, concurrency models, queues and retries, backend latency, memory "
             "leaks in daemon workers, compiler optimizations, distributed request tracing, "
-            "container rollbacks, cloud security, systems craft, build pipelines, dependency "
-            "isolation, and binary packaging.",
+            "container rollbacks, cloud security, and systems craft.",
         ),
         ("personas_count", len(personas)),
         ("cells_count", len(cells_to_slugs)),

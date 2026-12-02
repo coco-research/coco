@@ -1,7 +1,7 @@
 {
   "team_id": "risk-compliance-super-intelligence",
   "team_name": "Risk & Compliance (GRC) Super Intelligence Team",
-  "description": "Governance, risk, and compliance (GRC), internal and external audit readiness, access-control review evidence, personal-data control matrices, retention and deletion controls, privacy impact assessments, vendor risk due-diligence exceptions, third-party assurance, incident escalation, procurement conflicts of interest, remediation tracking, AML/KYC, drawdown risk limits, algorithmic trading controls, model governance, and policy exception documentation.",
+  "description": "Governance, risk, and compliance (GRC), internal and external audit readiness, access-control review evidence, personal-data control matrices, retention and deletion controls, privacy impact assessments, vendor risk due-diligence exceptions, third-party assurance, incident escalation, procurement conflicts of interest, remediation tracking, AML/KYC, drawdown risk limits, algorithmic trading controls, model governance, policy exception documentation, clinical AI safety, and patient-data governance.",
   "command_short": "GRC",
   "locked": "2026-06-01",
   "build_method": "local-first (LM Studio + retriever + validator); EXPECT heavy Claude top-up — thinnest public-voice domain so far; lean on cross-lists.",

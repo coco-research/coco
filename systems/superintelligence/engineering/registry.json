@@ -1,9 +1,9 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-11-25",
+  "generated_at": "2026-12-02",
   "team_id": "engineering-super-intelligence",
   "team_name": "Engineering Super Intelligence Team",
-  "description": "Software engineering, backend systems architecture, monolith versus microservices, zero-downtime schema evolution and database migrations, distributed locks and network partitions, concurrency models, queues and retries, backend latency, memory leaks in daemon workers, compiler optimizations, distributed request tracing, container rollbacks, cloud security, systems craft, build pipelines, dependency isolation, and binary packaging.",
+  "description": "Software engineering, backend systems architecture, monolith versus microservices, zero-downtime schema evolution and database migrations, distributed locks and network partitions, concurrency models, queues and retries, backend latency, memory leaks in daemon workers, compiler optimizations, distributed request tracing, container rollbacks, cloud security, and systems craft.",
   "personas_count": 70,
   "cells_count": 11,
   "cells": {
@@ -25,7 +25,7 @@
     },
     "reliability-sre-obs": {
       "id": "reliability-sre-obs",
-      "description": "Site reliability engineering, SLOs, distributed request tracing, observability stacks, chaos testing, and incident response.",
+      "description": "Site reliability engineering, SLOs, distributed request tracing, observability stacks, chaos testing, incident response, inline latency, and streaming tokens.",
       "personas_count": 7,
       "personas": [
         "ben-treynor-sloss",
@@ -143,7 +143,7 @@
     },
     "devops-platform": {
       "id": "devops-platform",
-      "description": "CI/CD pipelines, containers, Kubernetes, progressive delivery, deployment rollbacks, and developer platforms.",
+      "description": "CI/CD pipelines, containers, Kubernetes, progressive delivery, deployment rollbacks, developer platforms, build pipelines, dependency isolation, and binary packaging.",
       "personas_count": 6,
       "personas": [
         "gene-kim",

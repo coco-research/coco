@@ -1,7 +1,7 @@
 {
   "team_id": "trading-super-intelligence",
   "team_name": "Trading Super Intelligence Team",
-  "description": "Systematic and discretionary trading, options and derivatives hedging, volatility, fixed-income rates, currency exposure, market microstructure, order execution, drawdown limits, and digital assets.",
+  "description": "Trading Super Intelligence Team. Systematic trading, options hedging, fixed-income rates, currency exposure, order execution, drawdown limits.",
   "command_short": "Trade",
   "locked": "2026-06-01",
   "build_method": "local-first (LM Studio + retriever + validator); Claude top-up on flagged/pseudonymous",

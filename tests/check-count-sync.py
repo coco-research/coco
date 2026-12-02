@@ -33,10 +33,11 @@ SITE_FILES = ['index.html', 'coco/index.html', 'assets/js/kinetic.js',
 
 
 def never_synced(rel):
-    return (rel.startswith(('sbom/', '.metagpt/', '.arch/'))
-            or re.match(r'evals/(.+/)?runs/', rel) is not None
-            or re.fullmatch(r'docs/readme/how-it-works-[^/]*\.svg', rel) is not None
-            or rel == 'assets/site/coco-ads-launch.mp4')
+    return (rel != '.arch/ANALYSIS.md'
+            and (rel.startswith(('sbom/', '.metagpt/', '.arch/'))
+                 or re.match(r'evals/(.+/)?runs/', rel) is not None
+                 or re.fullmatch(r'docs/readme/how-it-works-[^/]*\.svg', rel) is not None
+                 or rel == 'assets/site/coco-ads-launch.mp4'))
 
 
 def run(cwd, *args):
@@ -76,7 +77,9 @@ def self_test():
         site = [rel for rel in SITE_FILES if os.path.isfile(os.path.join(tmp, rel))]
         expect(bool(frozen), f'never-synced paths found to hash ({len(frozen)} files)')
         check = os.path.join(ROOT, 'tests', 'check-count-sync.py')
-        truth = json.load(open(os.path.join(tmp, 'docs/asset-counts.json')))['personas']['total']
+        asset_counts = json.load(open(os.path.join(tmp, 'docs/asset-counts.json')))
+        truth = asset_counts['personas']['total']
+        depts = asset_counts['departments']['total']
 
         # (1) a planted stale count is reported in the FRAME 205 shape, exit 1
         readme = os.path.join(tmp, 'README.md')
@@ -98,6 +101,28 @@ def self_test():
         code, out = run(tmp, check)
         expect(code == 0, 'check-count-sync passes after the sync', out)
 
+        # (2b) .arch/ANALYSIS.md stale count fails sync-counts.py --check, then sync-counts.py restores it
+        arch = os.path.join(tmp, '.arch/ANALYSIS.md')
+        arch_text = open(arch).read()
+        arch_planted = arch_text.replace(
+            f'Super Intelligence\n({depts} skills over {truth} personas)',
+            f'Super Intelligence\n({depts - 1} skills over {truth - 1} personas)')
+        expect(arch_planted != arch_text, '.arch/ANALYSIS.md target claim found in temp copy')
+        open(arch, 'w').write(arch_planted)
+        arch_line = arch_planted[:arch_planted.index(' skills over ')].count('\n') + 1
+        code, out = run(tmp, SYNC, '--check')
+        want_dept = (f'.arch/ANALYSIS.md:{arch_line}: departments says {depts - 1}, '
+                     f'docs/asset-counts.json says {depts}. Run: python3 scripts/sync-counts.py')
+        want_pers = (f'.arch/ANALYSIS.md:{arch_line}: personas says {truth - 1}, '
+                     f'docs/asset-counts.json says {truth}. Run: python3 scripts/sync-counts.py')
+        expect(code == 1 and want_dept in out.splitlines() and want_pers in out.splitlines(),
+               'tampered .arch/ANALYSIS.md fails sync-counts.py --check and names .arch/ANALYSIS.md', out)
+        code, out = run(tmp, SYNC)
+        expect(code == 0 and open(arch).read() == arch_text,
+               'sync-counts.py restores .arch/ANALYSIS.md to true counts', out)
+        code, out = run(tmp, SYNC, '--check')
+        expect(code == 0, 'sync-counts.py --check exits 0 after restoring .arch/ANALYSIS.md', out)
+
         # (3) a persona change (15 new gtm) syncs without --site; site files untouched
         before_site, before_frozen = digest(tmp, site), digest(tmp, frozen)
         asset = os.path.join(tmp, 'docs/asset-counts.json')
@@ -113,9 +138,11 @@ def self_test():
         expect(digest(tmp, frozen) == before_frozen, 'without --site the never-synced paths are byte-identical')
         n = counts['personas']['total']
         expect(f'badge/personas-{n}-' in open(readme).read(), f'README badge now says {n}')
+        expect(f'Super Intelligence\n({depts} skills over {n} personas)' in open(arch).read(),
+               f'.arch/ANALYSIS.md now says {n} personas')
 
         # (5) the existing count tests still pass on the synced tree
-        for test in ('tests/check-persona-counts.py', 'tests/check-site-counts.py'):
+        for test in ('tests/check-persona-counts.py', 'tests/check-si-counts.py', 'tests/check-site-counts.py'):
             code, out = run(tmp, os.path.join(ROOT, test))
             expect(code == 0, f'{test} passes after the sync', out)
         code, out = run(tmp, check)

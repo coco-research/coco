@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Rewrite the published persona and department counts from one source of truth.
 
-Default: the live public text (README.md, package.json, agents/README.md, docs/
-and HOW-IT-WORKS.html) takes its numbers from docs/asset-counts.json, so a
-persona change moves every count in the same commit.
+Default: the live public text (README.md, package.json, agents/README.md, docs/,
+HOW-IT-WORKS.html and .arch/ANALYSIS.md) takes its numbers from
+docs/asset-counts.json, so a persona change moves every count in the same commit.
 
 --site: only the website files (index.html, coco/index.html,
 assets/js/product-motifs-a.js, data/products.json, data/product-pages-public.json), from docs/released-counts.json. The site shows
@@ -67,6 +67,7 @@ PLACES = [
     ('docs/tasks.md', r'Persona scale toward 1000 \| [^|\n]*the roster is at (\d+) \|', (P,)),
     ('systems/superintelligence/HOW-IT-WORKS.html',
      r'<div class="stat"><b>(\d+)</b><span>modeled experts</span></div>', (P,)),
+    ('.arch/ANALYSIS.md', r'Super Intelligence\n\((\d+) skills over (\d+) personas\)', (D, P)),
 ]
 
 SITE_PLACES = [

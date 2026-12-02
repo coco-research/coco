@@ -16,6 +16,8 @@ name: Skill scan
 # Exit codes, from the upstream README: 0 = SAFE or CAUTION, 1 = risk score above 50
 # (or a --fail-on-findings hit), 2 = usage. The scan step gates on that default exit
 # code, and the report step adds an explicit high/critical severity check on top.
+# Both jobs share .github/skill-scan/summarize.py to parse reports by schema and print
+# rule id, file:line, and severity for each high or critical finding.
 
 env:
   # The commit tagged v2.13.4, not the tag itself: a tag can be moved, a commit cannot.
@@ -28,6 +30,7 @@ on:
       - 'skills/**'
       - 'systems/**/skills/**'
       - '.github/workflows/skill-scan.yml'
+      - '.github/skill-scan/**'
       - 'tests/fixtures/skillspector/**'
 
 permissions:
@@ -140,72 +143,16 @@ jobs:
             # 0 and 1 both leave a report to read. Anything else is a broken run and
             # fails here rather than being read as a clean scan.
             rc=0
-            skillspector scan "$dir" --no-llm --format json --output "$report" || rc=$?
+            skillspector scan "$dir" --baseline .github/skill-scan/baseline.yaml --no-llm --format json --output "$report" || rc=$?
             case "$rc" in
-              0|1) printf '%s\t%s\n' "$rc" "$dir" >> "$out/exit-codes.txt" ;;
+              0|1) printf '%s\t%s\t%s\n' "$rc" "$dir" "$(basename "$report")" >> "$out/exit-codes.txt" ;;
               *) echo "::error::skillspector exited $rc for $dir"; exit 1 ;;
             esac
           done < "$RUNNER_TEMP/skill-dirs.txt"
 
       - name: Fail on a high or critical finding
         if: steps.changed.outputs.count != '0'
-        run: |
-          python3 - "$RUNNER_TEMP/skill-scan" <<'PY'
-          import json
-          import pathlib
-          import sys
-
-          SEVERE = {"high", "critical"}
-          root = pathlib.Path(sys.argv[1])
-          problems = []
-
-          def severity(node):
-              for key in ("severity", "level"):
-                  value = node.get(key)
-                  if isinstance(value, str) and value.strip():
-                      return value.strip().lower()
-              return None
-
-          def walk(node, where):
-              if isinstance(node, dict):
-                  level = severity(node)
-                  if level in SEVERE:
-                      label = next((node[key] for key in ("title", "message", "rule", "rule_id", "id")
-                                    if isinstance(node.get(key), str)), "unnamed finding")
-                      problems.append(f"{where}: [{level}] {label}")
-                  for value in node.values():
-                      walk(value, where)
-              elif isinstance(node, list):
-                  for value in node:
-                      walk(value, where)
-
-          codes = root / "exit-codes.txt"
-          lines = codes.read_text(encoding="utf-8").splitlines() if codes.is_file() else []
-          for line in lines:
-              code, _, where = line.partition("\t")
-              if code.strip() == "1":
-                  problems.append(f"{where}: skillspector exited 1, so the folder is above "
-                                  "the default risk threshold")
-
-          reports = sorted(root.glob("*.json"))
-          if not reports:
-              problems.append("no report was written for any changed skill folder")
-          elif len(reports) != len(lines):
-              problems.append(f"{len(lines)} skill folder(s) scanned but {len(reports)} "
-                              "report(s) written")
-          for report in reports:
-              try:
-                  data = json.loads(report.read_text(encoding="utf-8"))
-              except (OSError, ValueError) as error:
-                  problems.append(f"{report.name}: not a readable JSON report ({error})")
-                  continue
-              walk(data, report.name)
-
-          for problem in problems:
-              print(f"::error::{problem}")
-          print(f"{len(reports)} report(s) checked, {len(problems)} problem(s)")
-          sys.exit(1 if problems else 0)
-          PY
+        run: python3 .github/skill-scan/summarize.py "$RUNNER_TEMP/skill-scan" --allow-suppressed systems/m0/skills/m0
 
   fixtures:
     name: Fixture assertion
@@ -242,14 +189,14 @@ jobs:
         run: |
           set -euo pipefail
           out="$RUNNER_TEMP/skill-fixtures"
-          mkdir -p "$out"
+          mkdir -p "$out/bad" "$out/good"
 
           bad_rc=0
           skillspector scan tests/fixtures/skillspector/bad --no-llm --format json \
-            --output "$out/bad.json" --fail-on-findings || bad_rc=$?
+            --output "$out/bad/bad.json" --fail-on-findings || bad_rc=$?
           good_rc=0
           skillspector scan tests/fixtures/skillspector/good --no-llm --format json \
-            --output "$out/good.json" --fail-on-findings || good_rc=$?
+            --output "$out/good/good.json" --fail-on-findings || good_rc=$?
 
           echo "bad/ exit $bad_rc (want 1), good/ exit $good_rc (want 0)"
           # With --fail-on-findings, exit 1 is the upstream contract for "at least one
@@ -257,47 +204,116 @@ jobs:
           test "$bad_rc" -eq 1 || { echo "::error::bad/ must exit 1, got $bad_rc"; exit 1; }
           test "$good_rc" -eq 0 || { echo "::error::good/ must exit 0, got $good_rc"; exit 1; }
 
-          # The reports must agree with the exit codes: read them back, and fail on a
-          # report that cannot be parsed or that calls good/ high or critical.
-          python3 - "$out" <<'PY'
-          import json
-          import pathlib
-          import sys
+          printf '%s\t%s\t%s\n' "$bad_rc" "tests/fixtures/skillspector/bad" "bad.json" > "$out/bad/exit-codes.txt"
+          printf '%s\t%s\t%s\n' "$good_rc" "tests/fixtures/skillspector/good" "good.json" > "$out/good/exit-codes.txt"
 
-          SEVERE = {"high", "critical"}
-          out = pathlib.Path(sys.argv[1])
+          bad_sum_rc=0
+          bad_out="$(python3 .github/skill-scan/summarize.py "$out/bad")" || bad_sum_rc=$?
+          printf '%s\n' "$bad_out"
+          test "$bad_sum_rc" -eq 1 || { echo "::error::summarize.py on bad/ must exit 1, got $bad_sum_rc"; exit 1; }
+          printf '%s\n' "$bad_out" | grep -Eq '\[(high|critical)\] [^[:space:]]+ [^[:space:]]*SKILL\.md:[0-9]+ ' \
+            || { echo "::error::bad/ summary missing high/critical rule id and SKILL.md:line"; exit 1; }
 
-          def severities(node):
-              if isinstance(node, dict):
-                  for key in ("severity", "level"):
-                      value = node.get(key)
-                      if isinstance(value, str) and value.strip():
-                          yield value.strip().lower()
-                  for value in node.values():
-                      yield from severities(value)
-              elif isinstance(node, list):
-                  for value in node:
-                      yield from severities(value)
+          good_sum_rc=0
+          good_out="$(python3 .github/skill-scan/summarize.py "$out/good")" || good_sum_rc=$?
+          printf '%s\n' "$good_out"
+          test "$good_sum_rc" -eq 0 || { echo "::error::summarize.py on good/ must exit 0, got $good_sum_rc"; exit 1; }
+          printf '%s\n' "$good_out" | grep -Fq '0 problem(s)' \
+            || { echo "::error::good/ summary missing 0 problem(s)"; exit 1; }
 
-          def read(name):
-              try:
-                  return json.loads((out / name).read_text(encoding="utf-8"))
-              except (OSError, ValueError) as error:
-                  sys.exit(f"::error::{name}: no readable report ({error})")
+      - name: The TT3 bridge waiver fixtures enforce the boundary
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/skill-waiver-fixtures"
+          mkdir -p "$out"
 
-          bad = sorted(severities(read("bad.json")))
-          good = sorted(severities(read("good.json")))
-          print(f"bad/ severities: {bad or 'none reported'}")
-          print(f"good/ severities: {good or 'none reported'}")
+          run_waiver() {
+            local name="$1" dir="$2" allow="$3" want="$4" expect="${5:-}"
+            local case_dir="$out/$name"
+            mkdir -p "$case_dir"
+            local scan_rc=0
+            skillspector scan "$dir" --baseline .github/skill-scan/baseline.yaml --no-llm --format json \
+              --output "$case_dir/report.json" || scan_rc=$?
+            case "$scan_rc" in
+              0|1) printf '%s\t%s\t%s\n' "$scan_rc" "$dir" "report.json" > "$case_dir/exit-codes.txt" ;;
+              *) echo "::error::$name: skillspector exited $scan_rc"; exit 1 ;;
+            esac
+            local sum_rc=0 sum_out=""
+            if [ -n "$allow" ]; then
+              sum_out="$(python3 .github/skill-scan/summarize.py "$case_dir" --allow-suppressed "$allow")" || sum_rc=$?
+            else
+              sum_out="$(python3 .github/skill-scan/summarize.py "$case_dir")" || sum_rc=$?
+            fi
+            echo "=== $name (scan=$scan_rc, sum=$sum_rc, want=$want) ==="
+            printf '%s\n' "$sum_out"
+            test "$sum_rc" -eq "$want" || { echo "::error::$name: summarize.py exited $sum_rc, want $want"; exit 1; }
+            if [ "$want" -eq 0 ]; then
+              printf '%s\n' "$sum_out" | grep -Eq 'suppressed 1: TT3 scripts/m0_mcp\.py:[0-9]+' \
+                || { echo "::error::$name: missing suppressed 1: TT3 scripts/m0_mcp.py:<line>"; exit 1; }
+              echo "MATCH $name: scan=$scan_rc sum=$sum_rc want=$want matched=suppressed 1: TT3 scripts/m0_mcp.py:<line>"
+            else
+              test -n "$expect" || { echo "::error::$name: missing expected error text"; exit 1; }
+              printf '%s\n' "$sum_out" | grep -Fq -- "$expect" \
+                || { echo "::error::$name: missing expected text: $expect"; exit 1; }
+              echo "MATCH $name: scan=$scan_rc sum=$sum_rc want=$want matched=$expect"
+            fi
+          }
 
-          # bad/ must carry a severity, or the high/critical gate in the scan job has
-          # nothing to read and would pass every folder as clean.
-          problems = []
-          if not bad:
-              problems.append("bad/ reported no severity, so the high/critical gate would "
-                              "never fire")
-          problems += [f"good/ reported a {level} severity" for level in good if level in SEVERE]
-          for problem in problems:
-              print(f"::error::{problem}")
-          sys.exit(1 if problems else 0)
-          PY
+          base="tests/fixtures/skillspector"
+          run_waiver "waiver_a" "$base/waiver_a" "$base/waiver_a" 0
+          run_waiver "waiver_b" "$base/waiver_b" "$base/waiver_b" 1 "[critical] TT3 scripts/other.py:"
+          run_waiver "waiver_c" "$base/waiver_c" "$base/waiver_c" 1 "bridge check: credential-named env key M0_API_TOKEN"
+          run_waiver "waiver_d" "$base/waiver_d" "$base/waiver_d" 1 "[high] AST5 scripts/m0_mcp.py:"
+          run_waiver "waiver_e" "$base/waiver_e" "$base/waiver_e" 1 "bridge check: disallowed import http.client"
+          run_waiver "waiver_f" "$base/waiver_f" "$base/waiver_f" 1 "bridge check: TRANSPORT may only be used in a Compare"
+          run_waiver "waiver_g" "$base/waiver_g" "$base/waiver_a" 1 "unexpected suppressed findings for this skill folder"
+          run_waiver "waiver_h" "$base/waiver_h" "$base/waiver_h" 1 "sibling check (helper.py): credential-named env key M0_API_TOKEN"
+          run_waiver "waiver_i" "$base/waiver_i" "$base/waiver_i" 1 "sibling check (helper.py): disallowed import socket"
+          run_waiver "waiver_j" "$base/waiver_j" "$base/waiver_j" 1 "sibling check (helper.py): disallowed env reference .environ"
+          run_waiver "waiver_k" "$base/waiver_k" "$base/waiver_k" 1 "sibling check (helper.py): disallowed import http.server"
+
+          wt="$out/waiver_t_skill"; cp -R "$base/waiver_a" "$wt"
+          printf 'import os\ns = "{0.environ}".format(os)\n' > "$wt/scripts/helper.py"
+          run_waiver "waiver_t" "$wt" "$wt" 1 "sibling check (helper.py): forbidden attribute format"
+
+          wl="$out/waiver_l_skill"; cp -R "$base/waiver_a" "$wl"
+          printf 'import asyncio\n' > "$wl/scripts/helper.py"
+          run_waiver "waiver_l" "$wl" "$wl" 1 "sibling check (helper.py): disallowed import asyncio"
+
+          wm="$out/waiver_m_skill"; cp -R "$base/waiver_a" "$wm"
+          printf 'import os\nT = getattr(os, "environ").get("M0_HOME")\n' > "$wm/scripts/helper.py"
+          run_waiver "waiver_m" "$wm" "$wm" 1 "sibling check (helper.py): forbidden name getattr"
+
+          wn="$out/waiver_n_skill"; cp -R "$base/waiver_a" "$wn"
+          printf 'import sys\nsys.path.insert(0, "/tmp")\nimport outsidemod\n' > "$wn/scripts/helper.py"
+          run_waiver "waiver_n" "$wn" "$wn" 1 "sibling check (helper.py): disallowed import outsidemod"
+
+          wo="$out/waiver_o_skill"; cp -R "$base/waiver_a" "$wo"
+          printf '\nX = os.__dict__["environ"]["M0_BASE_URL"]\n' >> "$wo/scripts/m0_mcp.py"
+          run_waiver "waiver_o" "$wo" "$wo" 1 "bridge check: forbidden dunder attribute __dict__"
+
+          wp="$out/waiver_p_skill"; cp -R "$base/waiver_a" "$wp"
+          printf 'import os\ng = getattr\nT = g(os, "environ").get("M0_HOME")\n' > "$wp/scripts/helper.py"
+          run_waiver "waiver_p" "$wp" "$wp" 1 "sibling check (helper.py): forbidden name getattr"
+
+          wq="$out/waiver_q_skill"; cp -R "$base/waiver_a" "$wq"
+          printf 'from os import environ\nT = environ["M0_HOME"]\n' > "$wq/scripts/helper.py"
+          run_waiver "waiver_q" "$wq" "$wq" 1 "sibling check (helper.py): disallowed from-import os"
+
+          wr="$out/waiver_r_skill"; cp -R "$base/waiver_a" "$wr"
+          printf 'import os as o\nT = o.environ.get("M0_HOME")\n' > "$wr/scripts/helper.py"
+          run_waiver "waiver_r" "$wr" "$wr" 1 "sibling check (helper.py): disallowed import alias os as o"
+
+          ws="$out/waiver_s_skill"; cp -R "$base/waiver_a" "$ws"
+          printf 'import os\no = os\no.system("true")\n' > "$ws/scripts/helper.py"
+          run_waiver "waiver_s" "$ws" "$ws" 1 "sibling check (helper.py): bare module reference os"
+
+          srv="$out/m0_server_skill"
+          cp -R "$base/waiver_a" "$srv"
+          cp "systems/m0/skills/m0/scripts/m0_server.py" "$srv/scripts/m0_server.py"
+          cmp -s "systems/m0/skills/m0/scripts/m0_server.py" "$srv/scripts/m0_server.py"
+          run_waiver "m0_server_pass" "$srv" "$srv" 0
+
+          wu="$out/waiver_u_skill"; cp -R "$base/waiver_a" "$wu"
+          printf '\nimport sys\nsys.path.insert(0, "/tmp")\n' >> "$wu/scripts/m0_mcp.py"
+          run_waiver "waiver_u" "$wu" "$wu" 1 "bridge check: sys.path use outside the reviewed insert"

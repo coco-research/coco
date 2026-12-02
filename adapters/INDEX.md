@@ -9,46 +9,46 @@ because most adapters link into the checkout rather than copying.
 | Adapter | Commands | of which generated | Skills | Agents | AGENTS.md | MCP | Exit |
 |---|---:|---:|---:|---:|:--:|:--:|---:|
 | `aider` | 342 | 342 | 0 | 0 | yes | — | 0 |
-| `amazon-q` | 0 | 0 | 0 | 34 | — | yes | 0 |
-| `claude-code` | 388 | 342 | 191 | 34 | — | — | 0 |
-| `cline` | 0 | 0 | 0 | 34 | — | yes | 0 |
+| `amazon-q` | 0 | 0 | 0 | 41 | — | yes | 0 |
+| `claude-code` | 389 | 342 | 193 | 41 | — | — | 0 |
+| `cline` | 0 | 0 | 0 | 41 | — | yes | 0 |
 | `codex` | 342 | 342 | 0 | 0 | yes | — | 0 |
-| `cursor` | 388 | 342 | 196 | 0 | — | — | 0 |
+| `cursor` | 389 | 342 | 198 | 0 | — | — | 0 |
 | `generic` | 342 | 342 | 0 | 0 | yes | — | 0 |
 | `github-copilot-cli` | 0 | 0 | 0 | 0 | yes | — | 0 |
-| `grok` | 391 | 342 | 191 | 34 | — | — | 0 |
-| `hermes` | 388 | 342 | 191 | 34 | — | — | 0 |
-| `pi-desktop` | 388 | 342 | 194 | 37 | — | — | 0 |
-| `roo-code` | 0 | 0 | 0 | 34 | — | — | 0 |
-| `vscode` | 388 | 342 | 191 | 34 | — | — | 0 |
-| `vscode-continue` | 0 | 0 | 178 | 34 | — | — | 0 |
-| `windsurf` | 0 | 0 | 191 | 34 | — | — | 0 |
-| `zed` | 0 | 0 | 0 | 34 | — | — | 0 |
+| `grok` | 392 | 342 | 193 | 41 | — | — | 0 |
+| `hermes` | 389 | 342 | 193 | 41 | — | — | 0 |
+| `pi-desktop` | 389 | 342 | 196 | 44 | — | — | 0 |
+| `roo-code` | 0 | 0 | 0 | 41 | — | — | 0 |
+| `vscode` | 389 | 342 | 193 | 41 | — | — | 0 |
+| `vscode-continue` | 0 | 0 | 180 | 41 | — | — | 0 |
+| `windsurf` | 0 | 0 | 193 | 41 | — | — | 0 |
+| `zed` | 0 | 0 | 0 | 41 | — | — | 0 |
 
 ## Widest install, against the published totals
 
 | Surface | Best adapter | Advertised |
 |---|---:|---:|
-| Slash commands | 391 | 388 |
-| Skills | 196 | 229 |
+| Slash commands | 392 | 389 |
+| Skills | 198 | 231 |
 
 ## Adapters below the command ceiling
 
 The Super Intelligence family is generated at install time, not committed, so an
-adapter that does not invoke the generators delivers 46 commands instead of 388.
+adapter that does not invoke the generators delivers 47 commands instead of 389.
 This section is the standing list of who is short and by how much.
 
 | Adapter | Commands | Short by | Cause |
 |---|---:|---:|---|
-| `amazon-q` | 0 | 388 | does not invoke the SI generators |
-| `cline` | 0 | 388 | does not invoke the SI generators |
-| `roo-code` | 0 | 388 | does not invoke the SI generators |
-| `vscode-continue` | 0 | 388 | does not invoke the SI generators |
-| `windsurf` | 0 | 388 | does not invoke the SI generators |
-| `zed` | 0 | 388 | does not invoke the SI generators |
-| `aider` | 342 | 46 | AGENTS.md producer: generates the SI family, core commands are listed in AGENTS.md rather than installed as command files |
-| `codex` | 342 | 46 | AGENTS.md producer: generates the SI family, core commands are listed in AGENTS.md rather than installed as command files |
-| `generic` | 342 | 46 | AGENTS.md producer: generates the SI family, core commands are listed in AGENTS.md rather than installed as command files |
+| `amazon-q` | 0 | 389 | does not invoke the SI generators |
+| `cline` | 0 | 389 | does not invoke the SI generators |
+| `roo-code` | 0 | 389 | does not invoke the SI generators |
+| `vscode-continue` | 0 | 389 | does not invoke the SI generators |
+| `windsurf` | 0 | 389 | does not invoke the SI generators |
+| `zed` | 0 | 389 | does not invoke the SI generators |
+| `aider` | 342 | 47 | AGENTS.md producer: generates the SI family, core commands are listed in AGENTS.md rather than installed as command files |
+| `codex` | 342 | 47 | AGENTS.md producer: generates the SI family, core commands are listed in AGENTS.md rather than installed as command files |
+| `generic` | 342 | 47 | AGENTS.md producer: generates the SI family, core commands are listed in AGENTS.md rather than installed as command files |
 
 Not comparable (AGENTS.md producers rather than tree installers): `github-copilot-cli`.
 
@@ -64,19 +64,19 @@ the framework.
 |---|---:|---:|---:|
 | `aider` | 0 | 0 | 0 |
 | `amazon-q` | 0 | 0 | 0 |
-| `claude-code` | 191 | 191 | 0 |
+| `claude-code` | 193 | 193 | 0 |
 | `cline` | 0 | 0 | 0 |
 | `codex` | 0 | 0 | 0 |
-| `cursor` | 196 | 196 | 0 |
+| `cursor` | 198 | 198 | 0 |
 | `generic` | 0 | 0 | 0 |
 | `github-copilot-cli` | 0 | 0 | 0 |
-| `grok` | 191 | 191 | 0 |
-| `hermes` | 191 | 191 | 0 |
-| `pi-desktop` | 194 | 194 | 0 |
+| `grok` | 193 | 193 | 0 |
+| `hermes` | 193 | 193 | 0 |
+| `pi-desktop` | 196 | 196 | 0 |
 | `roo-code` | 0 | 0 | 0 |
-| `vscode` | 191 | 191 | 0 |
-| `vscode-continue` | 178 | 178 | 0 |
-| `windsurf` | 191 | 191 | 0 |
+| `vscode` | 193 | 193 | 0 |
+| `vscode-continue` | 180 | 180 | 0 |
+| `windsurf` | 193 | 193 | 0 |
 | `zed` | 0 | 0 | 0 |
 
 Every adapter delivers its full skill set on a plain run.
@@ -93,7 +93,7 @@ bug in the measurement.
   the editor user profile, so the measurement creates the two standard profile
   directories inside the throwaway HOME first. Without them it reports only the
   generated family.
-- **Skills stop at 196, not 229.** The advertised figure is the
+- **Skills stop at 198, not 231.** The advertised figure is the
   repository inventory. The difference is two sets no default install claims: the
   `reverse-skill` bundle, which is security tooling held back on purpose and reachable
   with `--systems reverse-skill`, and the five skills under `adapters/cursor/skills`,

@@ -136,7 +136,7 @@ bash install.sh --adapter vscode-continue
 bash adapters/vscode-continue/install.sh --dry-run    # preview, writes nothing
 ```
 
-Writes into `~/.continue/` (override the root with `CONTINUE_HOME`). Skills and agents are symlinked into the clone; the markdown files directly under `rules/` are copied. Skills come with the default bundles (176 skills and 34 agents on a plain run; `--core-only` installs the core set alone, `--systems gsd,brain` an explicit subset).
+Writes into `~/.continue/` (override the root with `CONTINUE_HOME`). Skills and agents are symlinked into the clone; the markdown files directly under `rules/` are copied. Skills come with the default bundles (176 skills and 41 agents on a plain run; `--core-only` installs the core set alone, `--systems gsd,brain` an explicit subset).
 
 | Coco source | Destination |
 |-------------|-------------|
@@ -289,7 +289,7 @@ Writes into `~/.config/zed/` (override with `ZED_HOME`): the markdown files in `
 | `brain` | 6-skill local knowledge tracker | `--systems brain` |
 | `cognee` | 3-skill knowledge-graph memory | `--systems cognee` |
 | `hyperframes` | 20-skill video and motion suite | `--systems hyperframes` |
-| `superintelligence` | 495-persona expert board, generates 342 commands at install | `--systems superintelligence` |
+| `superintelligence` | 493-persona expert board, generates 342 commands at install | `--systems superintelligence` |
 | `m0` | 4-skill cross-tool agent memory | `--systems m0` |
 
 Combine freely:
@@ -321,6 +321,23 @@ To use embeddings, load `text-embedding-nomic-embed-text-v1.5` in LM Studio and 
 curl -s -m 3 http://127.0.0.1:1234/v1/models   # any JSON reply means the LM Studio endpoint is up
 python3 systems/superintelligence/scripts/meta_select.py --doctor
 python3 systems/superintelligence/scripts/meta_select.py -- "should we ship an AI compliance product?"   # "method": "embed" when it is used
+```
+
+---
+
+## Updating
+
+From an `npx` install (a detached release-tag checkout):
+
+```bash
+npx cocosuperintelligence@latest update
+bash ~/coco/install.sh
+```
+
+`coco update` queries `origin` for the newest released `vX.Y.Z` tag and checks it out (refusing if the clone has uncommitted changes, a stash, or unpushed local commits). From a branch checkout (`git clone`), pull and re-run the installer instead:
+
+```bash
+git -C ~/coco pull --ff-only && bash ~/coco/install.sh
 ```
 
 ---

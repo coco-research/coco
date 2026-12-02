@@ -209,7 +209,10 @@
     "name": "GSAP",
     "paths": [
       "systems/hyperframes/skills/music-to-video/references/motion-primitives/assets/gsap.min.js",
-      "systems/hyperframes/skills/talking-head-recut/assets/vendor/gsap.min.js"
+      "systems/hyperframes/skills/talking-head-recut/assets/vendor/gsap.min.js",
+      "assets/vendor/gsap/gsap.min.js",
+      "assets/vendor/gsap/ScrollTrigger.min.js",
+      "assets/vendor/gsap/LICENSE.md"
     ],
     "repo": "https://gsap.com",
     "pinned_ref": "3.15.0",
@@ -222,6 +225,18 @@
       {
         "path": "systems/hyperframes/skills/talking-head-recut/assets/vendor/gsap.min.js",
         "sha256": "c3a03a345e45bc954cd48c43f11572891f5dca7a5d99348d5bc14753a728618c"
+      },
+      {
+        "path": "assets/vendor/gsap/gsap.min.js",
+        "sha256": "92bb9a96476f983d212a2bc4f54c889039c1696dd4461d40a736860938570fbb"
+      },
+      {
+        "path": "assets/vendor/gsap/ScrollTrigger.min.js",
+        "sha256": "b0b14d67b55b0c43c756ac0b106cfcb09d0879945f6ead64451065b0672916a2"
+      },
+      {
+        "path": "assets/vendor/gsap/LICENSE.md",
+        "sha256": "921e325caa448238c3273953eecc22ec96683194bd7758d62a9a528198329ae6"
       }
     ],
     "mode": "verbatim",
@@ -414,6 +429,124 @@
       }
     ],
     "mode": "adapted",
+    "patch": null
+  },
+  {
+    "name": "agent-skills",
+    "paths": [
+      "agents/test-engineer.md",
+      "agents/web-performance-auditor.md",
+      "agents/licenses/addyosmani-agent-skills.LICENSE"
+    ],
+    "repo": "https://github.com/addyosmani/agent-skills",
+    "pinned_ref": "301b02b12bff98e4688e6984af6556802322bbde",
+    "licence_spdx": "MIT",
+    "licence_files": [
+      {
+        "path": "agents/licenses/addyosmani-agent-skills.LICENSE",
+        "sha256": "6f202f8bd568cd730dbb2b0d1f8e243bc74c2fa1f64dbce9b2c7ea08bd5c9fd7"
+      }
+    ],
+    "mode": "verbatim",
+    "patch": null
+  },
+  {
+    "name": "impeccable",
+    "paths": [
+      "skills/impeccable/**"
+    ],
+    "repo": "https://github.com/pbakaus/impeccable",
+    "pinned_ref": "e103efe779e2dd01274dabae83531fef00bf2563",
+    "licence_spdx": "Apache-2.0",
+    "licence_files": [
+      {
+        "path": "skills/impeccable/LICENSE",
+        "sha256": "02bb8c3b4e70190e3986c0404ad2fd8d639b4f534252d82379cc1b502b6d1812"
+      },
+      {
+        "path": "skills/impeccable/NOTICE.md",
+        "sha256": "c60a093c2845fd9fb82f9c6f742ece31f379f8190b535309d32d66c45ccffdcb"
+      }
+    ],
+    "mode": "adapted",
+    "patch": null
+  },
+  {
+    "name": "awesome-claude-code-subagents",
+    "paths": [
+      "agents/chaos-engineer.md",
+      "agents/data-engineer.md",
+      "agents/documentation-engineer.md",
+      "agents/sre-engineer.md",
+      "agents/llm-architect.md",
+      "agents/licenses/voltagent-awesome-claude-code-subagents.LICENSE"
+    ],
+    "repo": "https://github.com/VoltAgent/awesome-claude-code-subagents",
+    "pinned_ref": "ed74d115b7fb7026a22a4f816a8e3250f425e3b4",
+    "licence_spdx": "MIT",
+    "licence_files": [
+      {
+        "path": "agents/licenses/voltagent-awesome-claude-code-subagents.LICENSE",
+        "sha256": "8ed27772f4430d6e3815599b849c1b6e59088671133ef67e9b1be4acef2b75da"
+      }
+    ],
+    "mode": "verbatim",
+    "patch": null
+  },
+  {
+    "name": "Agent-Skills-for-Context-Engineering",
+    "paths": [
+      "skills/context-degradation/**",
+      "skills/memory-systems/**"
+    ],
+    "repo": "https://github.com/muratcankoylan/Agent-Skills-for-Context-Engineering",
+    "pinned_ref": "9ff0c99108b3",
+    "licence_spdx": "MIT",
+    "licence_files": [
+      {
+        "path": "skills/context-degradation/LICENSE",
+        "sha256": "65bc33b0759a48b980962833b12bcb820404da9f5256bff39c00e89471bcf209"
+      },
+      {
+        "path": "skills/memory-systems/LICENSE",
+        "sha256": "65bc33b0759a48b980962833b12bcb820404da9f5256bff39c00e89471bcf209"
+      }
+    ],
+    "mode": "verbatim",
+    "patch": null
+  },
+  {
+    "name": "Three.js",
+    "paths": [
+      "assets/vendor/three/**"
+    ],
+    "repo": "https://github.com/mrdoob/three.js",
+    "pinned_ref": "r170",
+    "licence_spdx": "MIT",
+    "licence_files": [
+      {
+        "path": "assets/vendor/three/LICENSE",
+        "sha256": "4c40a1ef62450b857c3b2aaf294936304cd552d965fbcd9d32d4c5bcf4ba4454"
+      }
+    ],
+    "mode": "verbatim",
+    "patch": null
+  },
+  {
+    "name": "Archivo & Martian Mono Variable Fonts",
+    "paths": [
+      "assets/vendor/fonts/**"
+    ],
+    "repo": "https://fontsource.org",
+    "pinned_ref": "5.3.0",
+    "licence_spdx": "OFL-1.1",
+    "licence_files": [
+      {
+        "path": "assets/vendor/fonts/OFL.txt",
+        "sha256": "c2235f8f23fc0209b9148fa10c2a5a12c4a981e50593dec6bb0b9a849d8a0f50"
+      }
+    ],
+    "mode": "verbatim",
     "patch": null
   }
 ]

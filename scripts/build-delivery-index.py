@@ -106,7 +106,8 @@ def count_md(root, segments):
             # PROMPT-DEFENSE.md is the preamble every agent includes: none of them is
             # a delivered command or agent.
             if name.endswith('.md') and name not in ('INDEX.md', 'README.md',
-                                                     'PROMPT-DEFENSE.md'):
+                                                     'PROMPT-DEFENSE.md',
+                                                     'THIRD-PARTY.md'):
                 seen.add(str((dirpath / name).resolve()))
     return len(seen)
 
@@ -213,7 +214,7 @@ def install(adapter, bundles, mode='widest', timeout=900):
     # Both the per-tool overrides and the platform config roots have to go, or the
     # throwaway HOME is not authoritative: a CI runner that exports XDG_CONFIG_HOME
     # makes the VS Code adapter look for its profile in the runner's real config
-    # directory, find nothing, and report 342 commands where macOS reports 388. The
+    # directory, find nothing, and report 342 commands where macOS reports 389. The
     # generated index is committed, so it has to measure the same on every platform.
     for var in env_override_vars():
         env.pop(var, None)

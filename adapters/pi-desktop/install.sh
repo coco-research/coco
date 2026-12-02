@@ -60,7 +60,7 @@ while [[ $# -gt 0 ]]; do
   shift
 done
 
-# Bundles are the default. The framework advertises 229 skills and 388 commands and a
+# Bundles are the default. The framework advertises 231 skills and 389 commands and a
 # plain install used to deliver 70 and 38, because every bundle sat behind a flag nobody
 # knew to pass. --core-only is the opt-out; --systems still names an explicit subset.
 if [[ "$CORE_ONLY" -eq 1 ]]; then
@@ -329,7 +329,7 @@ def agent_sources():
             if not path.endswith(".md") or not os.path.isfile(path):
                 continue
             stem = os.path.basename(path)[:-3]
-            if stem in ("README", "INDEX", "PROMPT-DEFENSE", "_index"):
+            if stem in ("README", "INDEX", "PROMPT-DEFENSE", "THIRD-PARTY", "_index"):
                 continue
             out.append((stem, path))
     return out

@@ -2,7 +2,7 @@
 
 Auto-generated. Run `python3 scripts/build-index.py` to refresh.
 
-**Total: 229 skills** — 77 core, 152 across 8 bundles.
+**Total: 231 skills** — 79 core, 152 across 8 bundles.
 
 ## Design (15)
 
@@ -109,11 +109,13 @@ Auto-generated. Run `python3 scripts/build-index.py` to refresh.
 | [pmstudio-comms](stakeholder-comms/SKILL.md) | Generate templated stakeholder communications from project context. Use when someone asks to "write a go-live email", "create a status update", "onboard someone |
 | [task-prd-creator](task-prd-creator/SKILL.md) | Use when the user says I want to add X, implement Y, create a task for Z, or plan this feature. Writes a task file plus a PRD under .agent/, links them, and wai |
 
-## Unspecified (2)
+## Unspecified (4)
 
 | Skill | Description |
 |-------|-------------|
+| [context-degradation](context-degradation/SKILL.md) | This skill should be used for diagnosing and mitigating context degradation: lost-in-middle failures, context poisoning, context clash, context confusion, atten |
 | [humanizer](humanizer/SKILL.md) | Rewrite AI-sounding text so it reads like the writer without changing what it says. Use when editing or reviewing prose for AI tells: not-X-but-Y contrasts, one |
+| [memory-systems](memory-systems/SKILL.md) | This skill should be used for persistent semantic memory in agent systems: cross-session knowledge retention, entity tracking, temporal validity, graph or vecto |
 | [officecli](officecli/SKILL.md) | Create, analyze, proofread, and modify Office documents (.docx, .xlsx, .pptx) using the officecli CLI tool. Use when the user wants to create, inspect, check fo |
 
 ## Bundle: brain (6 skills)
@@ -302,7 +304,7 @@ Auto-generated. Run `python3 scripts/build-index.py` to refresh.
 | [finance-super-intelligence](../systems/superintelligence/finance/SKILL.md) | Your finance brain trust and decision partner. Named personas across 7 cells: valuation/corporate finance, investing, accounting/FP&A, macro, fintech, behaviora |
 | [gtm-super-intelligence](../systems/superintelligence/gtm/SKILL.md) | Sales, GTM & Marketing Super Intelligence Team. Named real-world personas across 7 cells. Built local-first (LM Studio) and validator-gated. Illustrative compos |
 | [healthcare-life-sciences-super-intelligence](../systems/superintelligence/healthcare-life-sciences/SKILL.md) | Your healthcare and life sciences brain trust. 25 named personas across 7 cells covering drug discovery, medtech, biotech strategy, health policy, genomics, cli |
-| [legal-ip-super-intelligence](../systems/superintelligence/legal-ip/SKILL.md) | Your legal, IP, and regulatory brain trust. 31 named personas across 7 cells covering patent strategy, tech licensing, regulatory litigation, AI governance, ope |
+| [legal-ip-super-intelligence](../systems/superintelligence/legal-ip/SKILL.md) | Your legal, IP, and regulatory brain trust. 29 named personas across 7 cells covering patent strategy, tech licensing, regulatory litigation, AI governance, ope |
 | [product-design-super-intelligence](../systems/superintelligence/product-design/SKILL.md) | Your product + design brain trust and decision partner. Named personas across 8 cells spanning product strategy, discovery/research, growth/metrics, design foun |
 | [risk-compliance-super-intelligence](../systems/superintelligence/risk-compliance/SKILL.md) | Risk & Compliance (GRC) Super Intelligence Team. Named real-world personas across 7 cells. Built local-first (LM Studio) and validator-gated. Illustrative compo |
 | [strategy-super-intelligence](../systems/superintelligence/strategy/SKILL.md) | Strategy Super Intelligence Team. Named real-world personas across 7 cells. Built local-first (LM Studio) and validator-gated. Illustrative composites; see DISC |

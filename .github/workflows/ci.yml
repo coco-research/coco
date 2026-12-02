@@ -51,7 +51,7 @@ jobs:
 
       - name: Adapter install.sh syntax check
         run: |
-          for f in adapters/*/install.sh install.sh bin/coco-bootstrap.sh skills/prd-generator/scripts/generate_prd.sh skills/brainstorming/scripts/stop-server.sh tests/check-security-surface.sh tests/check-officecli-install.sh tests/check-install-manifest.sh tests/check-install-safety.sh tests/check-uninstall.sh tests/check-codex-agents-md-paths.sh tests/lib/install-home.sh tests/check-si-front-doors.sh; do
+          for f in adapters/*/install.sh install.sh bin/coco-bootstrap.sh skills/prd-generator/scripts/generate_prd.sh skills/brainstorming/scripts/stop-server.sh tests/check-security-surface.sh tests/check-officecli-install.sh tests/check-install-manifest.sh tests/check-install-safety.sh tests/check-uninstall.sh tests/check-codex-agents-md-paths.sh tests/lib/install-home.sh tests/check-si-front-doors.sh tests/check-cli-update-latest-tag.sh; do
             bash -n "$f" || { echo "Syntax error in $f"; exit 1; }
           done
           echo "All install scripts pass syntax check."
@@ -70,6 +70,9 @@ jobs:
 
       - name: Validate the Claude Code install safety checks
         run: bash tests/check-install-safety.sh
+
+      - name: Vendored agents are linked; THIRD-PARTY.md and licences are not
+        run: bash tests/check-agents-third-party.sh
 
       - name: Install --workflow (links, printed hook lines, no settings write)
         run: bash tests/check-install-workflow.sh
@@ -130,8 +133,14 @@ jobs:
       - name: Validate roster front-door frontmatter
         run: bash tests/check-roster-frontmatter.sh
 
+      - name: Context-engineering skills (name == folder, offline example scripts run)
+        run: bash tests/check-context-skills.sh
+
       - name: Validate the CLI closing hint
         run: bash tests/check-cli-closing-hint.sh
+
+      - name: Validate coco update resolves the latest semver release tag
+        run: bash tests/check-cli-update-latest-tag.sh
 
       - name: Validate no hardcoded adapter list drifts from adapters/
         run: bash tests/check-adapter-drift.sh
@@ -206,14 +215,29 @@ jobs:
       - name: Verify shipped asset counts match generated truth
         run: bash tests/check-asset-counts.sh
 
+      - name: Skills-count tripwire regression cases
+        run: bash tests/test-check-asset-counts-149.sh
+
       - name: Verify homepage product rows match data/products.json
         run: python3 tests/check-site-products.py
+      - name: Shared product-page renderer helpers are tested
+        run: python3 tests/test-render-product-shared.py
+      - name: Product-page renderer is tested
+        run: python3 tests/test-render-product-pages.py
+      - name: Aloo Mannu page and spec are tested
+        run: python3 tests/test-aloomannu-page.py
+      - name: Generated product pages match the renderer
+        run: python3 scripts/render-product-pages.py --check
       - name: Persona attribution wording is in every generated SI command
         run: |
           python3 tests/check-persona-attribution.py
           python3 tests/check-persona-attribution.py --self-test
       - name: Persona checker fires on every planted defect
         run: bash tests/check-personas-test.sh
+      - name: Every published count place matches docs/asset-counts.json
+        run: |
+          python3 tests/check-count-sync.py
+          python3 tests/check-count-sync.py --self-test
 
       - name: Verify the delivery index matches what the adapters install
         run: |
@@ -371,6 +395,8 @@ jobs:
         run: bash tests/check-routing-descriptions.sh
       - name: Skill improve-round core tests
         run: python3 -m unittest tests/test_skill_improve.py
+      - name: /coco improve keeps a good change and rejects an overfit one
+        run: bash tests/check-coco-improve.sh
 
       - name: Unattended RSI turn runner
         run: bash tests/check-rsi-runner.sh
@@ -387,6 +413,9 @@ jobs:
       - name: Router embedding fallback (LM Studio, then Ollama)
         run: python3 tests/check-router-embed-fallback.py
 
+      - name: Skill scan summarizer self-test
+        run: python3 tests/check-skill-scan-summarize.py
+
       - name: Code verification skill grader
         run: python3 -m unittest tests/test_skill_grader_codeverify.py
 
@@ -394,12 +423,9 @@ jobs:
     # Router regression gate (router eval audit step 3). Reruns evals/routing/score.py
     # in auto mode on the heldout split and fails if top-1 or delegate precision drops
     # below the newest file in evals/routing/runs/ (or the pinned model digest changed).
-    # Runs on the self-hosted Mac (no GitHub-hosted minutes) against an Ollama that is
-    # already there. Nothing is downloaded or pulled; if Ollama or the model is missing
-    # the job fails on main and prints a skip (exit 0) on PRs. No paid API, no key, loopback only.
-    # Fork PRs never get the self-hosted runner.
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: [self-hosted, macOS, ARM64, local]
+    # Runs on a GitHub-hosted Ubuntu runner with Ollama pinned to v0.33.2 by sha256
+    # and the model digest pinned by the gate. Loopback only, no key, no paid API.
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
       COCO_EMBED_URL: http://127.0.0.1:11434/v1/embeddings
@@ -408,7 +434,41 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # No actions/setup-python here: it is broken on this runner (see self-hosted-probe.yml).
+      - name: Cache Ollama engine and model
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.ollama/models
+            ~/.cache/ollama-dl/ollama-linux-amd64.tar.zst
+          key: ollama-0.33.2-nomic-embed-text-latest
+
+      - name: Install and start pinned Ollama
+        run: |
+          set -euo pipefail
+          TARBALL="$HOME/.cache/ollama-dl/ollama-linux-amd64.tar.zst"
+          mkdir -p "$HOME/.cache/ollama-dl"
+          if [ ! -f "$TARBALL" ]; then
+            curl -fsSL -o "$TARBALL" \
+              https://github.com/ollama/ollama/releases/download/v0.33.2/ollama-linux-amd64.tar.zst
+          fi
+          echo "9785247dea264d9072f09f6c9c0eb4b8e666892826a3d8388eba3e8fb9ed1db9  $TARBALL" | sha256sum -c -
+          sudo tar --zstd -C /usr -xf "$TARBALL"
+          nohup ollama serve </dev/null >/tmp/ollama-serve.log 2>&1 &
+          ready=0
+          for _ in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:11434/api/version; then
+              echo ""
+              ready=1
+              break
+            fi
+            sleep 1
+          done
+          if [ "$ready" -ne 1 ]; then
+            cat /tmp/ollama-serve.log >&2 || true
+            exit 1
+          fi
+          ollama pull nomic-embed-text
+
       - name: Gate self-test
         run: python3 evals/routing/check_regression.py --self-test
 
@@ -423,3 +483,12 @@ jobs:
       - name: Router regression gate
         if: steps.probe.outputs.ok == '1'
         run: python3 evals/routing/check_regression.py --write "$RUNNER_TEMP/router-run.json"
+
+      - name: Upload router-run artifact
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: router-run
+          path: ${{ runner.temp }}/router-run.json
+          retention-days: 14
+          if-no-files-found: warn

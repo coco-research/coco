@@ -4,7 +4,7 @@
     "meta_description": "493 expert personas across 13 departments, 231 skills, and 389 commands inside Claude Code, Cursor, Codex, and 13 more coding tools.",
     "og_image": "https://cocoresearch.org/assets/img/og-coco-si.png",
     "og_image_alt": "Coco Super Intelligence — Coco Research",
-    "version": "2.4.0",
+    "version": "2.5.0",
     "app_category": "DeveloperApplication",
     "license_url": "https://github.com/coco-research/coco#licence",
     "code_repository": "https://github.com/coco-research/coco",
@@ -29,7 +29,7 @@
       "kind": "command",
       "label": "npx cocosuperintelligence",
       "href": "#try",
-      "note": "One command. Open-core, v2.4.0."
+      "note": "One command. Open-core, v2.5.0."
     },
     "does": [
       [
@@ -57,11 +57,11 @@
     "status": [
       [
         "Stage",
-        "Available now, v2.4.0, on npm (21 tagged releases)"
+        "Available now, v2.5.0, on npm (22 tagged releases)"
       ],
       [
         "Released",
-        "26 Nov 2026"
+        "2 Dec 2026"
       ],
       [
         "Licence",
@@ -83,7 +83,7 @@
     "specs": [
       [
         "Version",
-        "2.4.0 (21 GitHub releases)"
+        "2.5.0 (22 GitHub releases)"
       ],
       [
         "Skills",
@@ -111,9 +111,9 @@
       ]
     ],
     "progress": {
-      "count": "21 tagged releases shipped (latest: v2.4.0)",
-      "now": 21,
-      "max": 21,
+      "count": "22 tagged releases shipped (latest: v2.5.0)",
+      "now": 22,
+      "max": 22,
       "pct": 100,
       "aria_label": "Coco Super Intelligence release progress"
     },
@@ -137,8 +137,8 @@
         "https://www.npmjs.com/package/cocosuperintelligence"
       ],
       [
-        "Release v2.4.0",
-        "https://github.com/coco-research/coco/releases/tag/v2.4.0"
+        "Release v2.5.0",
+        "https://github.com/coco-research/coco/releases/tag/v2.5.0"
       ],
       [
         "All tagged releases",
@@ -167,9 +167,9 @@
     },
     "try": {
       "heading": "Install in one step",
-      "lead": "Run one command in a terminal. It clones the pinned v2.4.0 release tag into ./coco and wires your coding agent locally.",
+      "lead": "Run one command in a terminal. It clones the pinned v2.5.0 release tag into ./coco and wires your coding agent locally.",
       "install": {
-        "label": "Install Coco Super Intelligence (v2.4.0)",
+        "label": "Install Coco Super Intelligence (v2.5.0)",
         "cmd": "npx cocosuperintelligence"
       },
       "buttons": [
@@ -179,8 +179,8 @@
           "ghost"
         ],
         [
-          "GitHub release v2.4.0",
-          "https://github.com/coco-research/coco/releases/tag/v2.4.0",
+          "GitHub release v2.5.0",
+          "https://github.com/coco-research/coco/releases/tag/v2.5.0",
           "ghost"
         ]
       ],

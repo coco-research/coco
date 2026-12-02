@@ -100,6 +100,9 @@ jobs:
       - name: Adapter MCP server merge idempotency, backups, and user-entry preservation
         run: bash tests/check-c4-mcp-adapters.sh
 
+      - name: Shared ~/.agents/skills opt-in linker (marker, idempotency, user folders kept)
+        run: bash tests/check-agents-skills.sh
+
       - name: coco-workflow gate cases (forgery, happy path, workflow hygiene)
         run: bash tests/check-coco-gate.sh
 
@@ -232,12 +235,15 @@ jobs:
         run: |
           python3 tests/check-persona-attribution.py
           python3 tests/check-persona-attribution.py --self-test
-      - name: Persona checker fires on every planted defect
-        run: bash tests/check-personas-test.sh
+      - name: Persona checker and batch gate fire on planted defects
+        run: |
+          bash tests/check-personas-test.sh
+          bash tests/check-persona-batch-check.sh
       - name: Every published count place matches docs/asset-counts.json
         run: |
           python3 tests/check-count-sync.py
           python3 tests/check-count-sync.py --self-test
+          python3 tests/check-sync-counts-skills.py
 
       - name: Verify the delivery index matches what the adapters install
         run: |

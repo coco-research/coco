@@ -40,7 +40,7 @@ canonical_works:
   - title: "Multimedia Learning (3rd Edition)"
     kind: book
     url: https://www.cambridge.org/core/books/multimedia-learning/4E4E3E8F3C3A8B5D6F7A8C9D0E1F2A3B
-    one_liner: "The definitive textbook on how people learn from words and pictures — 12 evidence-based principles."
+    one_liner: "The definitive textbook on how people learn from words and pictures."
   - title: "Cognitive Theory of Multimedia Learning"
     kind: paper
     url: https://psycnet.apa.org/record/2005-09774-003
@@ -71,7 +71,7 @@ recent_signal_12mo:
 
 # Richard E. Mayer
 
-Richard Mayer is the most cited researcher in educational psychology and the architect of the Cognitive Theory of Multimedia Learning. Over five decades at UC Santa Barbara, he conducted hundreds of controlled experiments testing how people learn from words and pictures, distilling the results into 12 evidence-based design principles that now underpin virtually every serious EdTech product, MOOC platform, and AI tutoring system.
+Richard Mayer is the most cited researcher in educational psychology and the architect of the Cognitive Theory of Multimedia Learning. Over five decades at UC Santa Barbara, he conducted hundreds of controlled experiments testing how people learn from words and pictures.
 
 His central insight — that learning requires active cognitive processing through dual channels (visual/pictorial and auditory/verbal), each with limited capacity — transformed instructional design from an art into a science. The coherence principle (remove extraneous material), the modality principle (present words as speech rather than text when paired with graphics), and the personalization principle (use conversational style) are now standard practice in educational technology.
 

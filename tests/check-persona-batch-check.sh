@@ -93,6 +93,29 @@ make_temp_repo() {
   cp README.md package.json "$dst/"
   cp agents/README.md "$dst/agents/"
   cp -R systems "$dst/systems"
+  local places rel
+  if ! places=$("$REAL_PYTHON3" - <<'PY'
+import importlib.util, sys
+spec = importlib.util.spec_from_file_location("sync_counts", "scripts/sync-counts.py")
+if spec is None or spec.loader is None:
+    sys.exit(1)
+mod = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(mod)
+paths = sorted({p[0] for p in mod.PLACES})
+if not paths or any(not p for p in paths):
+    sys.exit(1)
+print("\n".join(paths))
+PY
+  ); then
+    echo "FAIL: could not load PLACES from scripts/sync-counts.py" >&2
+    exit 1
+  fi
+  [ -n "$places" ] || { echo "FAIL: empty PLACES list" >&2; exit 1; }
+  while IFS= read -r rel; do
+    [ -f "$rel" ] || { echo "FAIL: missing PLACES source file: $rel" >&2; exit 1; }
+    mkdir -p -- "$dst/$(dirname "$rel")" || exit 1
+    cp -- "$rel" "$dst/$rel" || exit 1
+  done <<< "$places"
 }
 
 # Pick two existing files from a clean department dynamically.

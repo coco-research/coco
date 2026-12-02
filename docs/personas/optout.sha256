@@ -1,0 +1,5 @@
+# Opted-out persona hashes (see docs/personas/TAKEDOWN.md).
+# Each row is the sha256 (hex, lowercase) of the case-folded, space-collapsed
+# real_name, using the same norm() (" ".join(real_name.casefold().split()))
+# that scripts/check-personas.py uses, one per line.
+# No names in this file, ever.

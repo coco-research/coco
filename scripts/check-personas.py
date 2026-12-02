@@ -35,10 +35,9 @@ templates/attribution.md and the real persona files):
                     other persona file on the board, in any department (except the
                     grandfathered two-team seats in TWO_TEAM_SEATS)
   (j) opted-out     the sha256 of the case-folded, space-collapsed real_name is not
-                    in docs/personas/optout.sha256. A missing file is an empty
-                    list, a comment-only file is an explicit empty list, and a
-                    malformed row stops the run (exit 2) naming its line number,
-                    never its text.
+                    in docs/personas/optout.sha256. A comment-only file is an
+                    explicit empty list; a missing file or a malformed row stops
+                    the run (exit 2), naming a bad row's line number, never its text.
   (k) private-detail  no line looks like a phone number, a street address (a number,
                     Capitalized or ALL CAPS name words, then St, Ave, Rd, ... in any
                     case) or a personal (non-work) email address; the decoded text of
@@ -376,18 +375,19 @@ def held_slugs(board: Path, cache: dict) -> set:
 
 
 def load_optout() -> set:
-    """Opt-out hashes. Missing file: empty list (the Step 2 gate is where its presence gets enforced).
-    Empty or comment-only file: an explicit empty list. A row that is not a hash: exit 2."""
+    """Opt-out hashes. Missing file: exit 2 (fail closed). Empty or comment-only file:
+    an explicit empty list. A row that is not a lowercase sha256 hex line: exit 2."""
     try:
         text = read_file(OPTOUT, roots=(OPTOUT.parent,))
     except FileNotFoundError:
-        return set()
+        print(f"{OPTOUT}: missing opt-out list", file=sys.stderr)
+        sys.exit(2)
     except (OSError, UnicodeDecodeError) as e:
         print(f"{OPTOUT}: cannot read: {e}", file=sys.stderr)
         sys.exit(2)
     rows = set()
     for n, raw in enumerate(text.splitlines(), 1):
-        row = raw.strip().lower()
+        row = raw.strip()
         if not row or row.startswith("#"):
             continue
         if not re.fullmatch(r"[0-9a-f]{64}", row):  # a malformed line would silently match no one: fail closed

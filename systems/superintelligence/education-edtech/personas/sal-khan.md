@@ -11,7 +11,6 @@ affiliations_2026:
   - Khan Academy (Founder and CEO)
   - Khanmigo AI tutor (creator, GPT-4-powered Socratic tutor launched 2023)
 past_affiliations:
-  - MIT (BS Mathematics, BS Electrical Engineering, MS Electrical Engineering)
   - Harvard Business School (MBA)
   - hedge fund analyst (pre-Khan Academy)
 domains:

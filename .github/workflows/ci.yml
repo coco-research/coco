@@ -242,6 +242,8 @@ jobs:
         run: |
           bash tests/check-personas-test.sh
           bash tests/check-persona-batch-check.sh
+      - name: Persona evidence gate tools pass offline checks
+        run: bash tests/check-persona-evidence.sh
       - name: Every published count place matches docs/asset-counts.json
         run: |
           python3 tests/check-count-sync.py

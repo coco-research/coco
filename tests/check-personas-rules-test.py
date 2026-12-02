@@ -145,7 +145,7 @@ for case, tag, want in (("tagged [extrapolated] passes", " [extrapolated]", []),
     code, out, _ = run({"q": ("q", "Quote Example", "", body)}, ["q"])
     expect(code == (1 if want else 0) and [l.split(": ", 1)[1][1] for l in out] == want, f"(e) a quote {case}", "\n".join(out))
 
-# (j) opted-out: the hash of the normalized real_name; a missing list is empty; a bad list stops.
+# (j) opted-out: the hash of the normalized real_name; a missing or bad list stops with exit 2.
 code, out, _ = run({"o": ("o", "  opted   OUT person", "", "")}, ["o"], OPTED)
 expect(code == 1 and out == [f"{GTM}o.md: (j) opted-out: this person asked not to be included (docs/personas/TAKEDOWN.md)"],
        "(j) fires on a case and space variant of an opted-out name", "\n".join(out))
@@ -154,7 +154,8 @@ expect(code == 0 and out == [], "(j) an empty list opts no one out", "\n".join(o
 with tempfile.TemporaryDirectory(prefix="check-personas-") as t:
     board(Path(t), {"o": ("o", "Opted Out Person", "", "")}, optout=None)
     p = subprocess.run([sys.executable, "scripts/check-personas.py", GTM + "o.md"], cwd=t, capture_output=True, text=True)
-    expect(p.returncode == 0 and p.stdout == "", "(j) a missing optout.sha256 counts as an empty list", p.stdout + p.stderr)
+    expect(p.returncode == 2 and p.stdout == "" and len(p.stderr.strip().splitlines()) == 1,
+           "(j) a missing optout.sha256 stops with exit 2", p.stdout + p.stderr)
 code, out, err = run({"o": ("o", "Opted Out Person", "", "")}, ["o"], "Opted Out Person\n")
 expect(code == 2 and "not a sha256 hex line" in err, "(j) a plain-text line in optout.sha256 stops with exit 2", err)
 # A malformed row may be a plain name: the message carries the line number, never the row.

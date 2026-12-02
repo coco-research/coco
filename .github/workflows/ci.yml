@@ -241,6 +241,7 @@ jobs:
         run: |
           python3 tests/check-count-sync.py
           python3 tests/check-count-sync.py --self-test
+          python3 tests/check-sync-counts-skills.py
 
       - name: Verify the delivery index matches what the adapters install
         run: |

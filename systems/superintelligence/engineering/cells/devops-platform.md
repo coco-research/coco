@@ -7,7 +7,7 @@ last_updated: 2026-05-30
 
 # Cell: DevOps and Platform Engineering
 
-DevOps and Platform Engineering — DevOps movement, internal developer platforms.
+CI/CD pipelines, containers, Kubernetes, progressive delivery, deployment rollbacks, and developer platforms.
 
 ## Personas (6)
 

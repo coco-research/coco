@@ -7,7 +7,7 @@ last_updated: 2026-05-30
 
 # Cell: Architecture, Testing, and Craft
 
-Architecture, Testing, and Craft — software architecture, DDD, testing discipline.
+Software modularity, API boundaries, distributed fault testing, refactoring, and engineering craft.
 
 ## Personas (8)
 

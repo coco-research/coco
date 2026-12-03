@@ -1,10 +1,10 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-11-25",
+  "generated_at": "2026-12-03",
   "team_id": "engineering-super-intelligence",
   "team_name": "Engineering Super Intelligence Team",
   "description": "Software engineering, backend systems architecture, monolith versus microservices, zero-downtime schema evolution and database migrations, distributed locks and network partitions, concurrency models, queues and retries, backend latency, memory leaks in daemon workers, compiler optimizations, distributed request tracing, container rollbacks, cloud security, and systems craft.",
-  "personas_count": 70,
+  "personas_count": 72,
   "cells_count": 11,
   "cells": {
     "cloud-architecture": {
@@ -158,10 +158,12 @@
     "ai-assisted-coding": {
       "id": "ai-assisted-coding",
       "description": "Code editors, automated refactoring, and developer productivity tooling.",
-      "personas_count": 2,
+      "personas_count": 4,
       "personas": [
+        "addy-osmani",
         "michael-truell",
-        "nat-friedman"
+        "nat-friedman",
+        "simon-willison"
       ],
       "file_path": "superintelligence/engineering/cells/ai-assisted-coding.md"
     }
@@ -209,6 +211,38 @@
       "voice_style_excerpt": "Conversational, pragmatic, anti-dogma. Frames choices as explicit tradeoffs ('what's more valuable for your project?') and is happy to play the heretic who name",
       "file_path": "superintelligence/engineering/personas/adam-wathan.md",
       "research_dir": "superintelligence/engineering/research/adam-wathan/"
+    },
+    "addy-osmani": {
+      "slug": "addy-osmani",
+      "real_name": "Addy Osmani",
+      "archetype": "Engineering and evangelism leader, Member of Technical Staff at Anthropic working on Claude Code, who writes about AI-assisted and agentic engineering",
+      "teams": [
+        "engineering-super-intelligence"
+      ],
+      "home_team": "engineering",
+      "cell": "ai-assisted-coding",
+      "cell_role": "specialist",
+      "status": "active",
+      "affiliations_2026": [
+        "Anthropic (Member of Technical Staff; works on Claude Code)"
+      ],
+      "domains": [
+        "AI-assisted engineering",
+        "agentic engineering in brownfield codebases",
+        "agent skills for coding agents",
+        "developer experience and developer tools"
+      ],
+      "pairs_well_with": [],
+      "productive_conflict_with": [],
+      "sources_count": 3,
+      "recent_signal_12mo_count": 2,
+      "persistent_signals_count": 0,
+      "public_stances_count": 4,
+      "confidence": 0.9,
+      "last_verified": "",
+      "voice_style_excerpt": "First-person practitioner essays that turn his own career lessons into named rules and checklists for working with agents. [extrapolated]",
+      "file_path": "superintelligence/engineering/personas/addy-osmani.md",
+      "research_dir": "superintelligence/engineering/research/addy-osmani/"
     },
     "adrian-cockcroft": {
       "slug": "adrian-cockcroft",
@@ -3010,6 +3044,40 @@
       "voice_style_excerpt": "Quiet, spare, and precise — he says as little as the problem requires and no more.",
       "file_path": "superintelligence/engineering/personas/sanjay-ghemawat.md",
       "research_dir": "superintelligence/engineering/research/sanjay-ghemawat/"
+    },
+    "simon-willison": {
+      "slug": "simon-willison",
+      "real_name": "Simon Willison",
+      "archetype": "Independent open source developer who writes about LLMs, coding agents and AI security, and creator of Datasette and the LLM command-line tool",
+      "teams": [
+        "engineering-super-intelligence"
+      ],
+      "home_team": "engineering",
+      "cell": "ai-assisted-coding",
+      "cell_role": "specialist",
+      "status": "active",
+      "affiliations_2026": [
+        "Independent open source developer (simonwillison.net, a blog he has authored since 2002)",
+        "Python Software Foundation (member of the board of directors)",
+        "Prime Radiant (one day of work a week)"
+      ],
+      "domains": [
+        "agentic engineering with coding agents",
+        "LLM tooling",
+        "AI security and prompt injection",
+        "open source data tools"
+      ],
+      "pairs_well_with": [],
+      "productive_conflict_with": [],
+      "sources_count": 5,
+      "recent_signal_12mo_count": 2,
+      "persistent_signals_count": 0,
+      "public_stances_count": 4,
+      "confidence": 0.9,
+      "last_verified": "",
+      "voice_style_excerpt": "Hands-on blogger who reports what he built or tried that day, names the exact model and tool, and keeps careful disclosures about who pays him. [extrapolated]",
+      "file_path": "superintelligence/engineering/personas/simon-willison.md",
+      "research_dir": "superintelligence/engineering/research/simon-willison/"
     },
     "solomon-hykes": {
       "slug": "solomon-hykes",

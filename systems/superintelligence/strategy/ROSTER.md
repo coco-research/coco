@@ -1,8 +1,8 @@
 # Strategy Super Intelligence Team — Roster
 
-**Status:** generated from `registry.json` on 2026-09-03 by `build_roster_md.py` — regenerate, do not hand-edit.
+**Status:** generated from `registry.json` on 2026-12-03 by `build_roster_md.py` — regenerate, do not hand-edit.
 **Team ID:** `strategy-super-intelligence`
-**Native personas:** 29 across 7 cells. **Cross-listed:** 2 (no new research).
+**Native personas:** 30 across 7 cells. **Cross-listed:** 2 (no new research).
 **Quality bar:** ≥8 source URLs, ≥3 recent signals, every `public_stance` carries an `evidence_url`. Full English prose.
 
 ---
@@ -10,7 +10,7 @@
 ## Cells and personas
 
 ### 1. competitive-strategy-advantage (6)
-Competitive strategy, sources of durable advantage, positioning, industry structure.
+Cost leadership versus specialized niche positioning, incumbent defense, and durable competitive advantage.
 
 | Slug | Name | Anchor |
 |---|---|---|
@@ -22,7 +22,7 @@ Competitive strategy, sources of durable advantage, positioning, industry struct
 | `roger-martin` | Roger L. Martin | Professor Emeritus, Rotman School of Management, University of Toronto |
 
 ### 2. growth-innovation (6)
-Growth strategy, disruption, new-market creation, innovation frameworks.
+Geographic expansion, market entry, service bundling, and disruptive innovation.
 
 | Slug | Name | Anchor |
 |---|---|---|
@@ -34,7 +34,7 @@ Growth strategy, disruption, new-market creation, innovation frameworks.
 | `clayton-christensen` | Clayton Christensen |  — *cross-listed* |
 
 ### 3. corporate-portfolio-strategy (4)
-Corporate-level strategy, portfolio, core/adjacency, where-to-play at the group level.
+Portfolio resource allocation, core and adjacent investments, acquisition strategy, and strategic focus.
 
 | Slug | Name | Anchor |
 |---|---|---|
@@ -44,7 +44,7 @@ Corporate-level strategy, portfolio, core/adjacency, where-to-play at the group 
 | `michael-mankins` | Michael C. Mankins | Bain & Company:partner |
 
 ### 4. strategy-execution-org (4)
-Turning strategy into action: choices, simple rules, execution, org alignment.
+Where-to-play and how-to-win choices, direct versus distributor channel strategy, and organizational alignment.
 
 | Slug | Name | Anchor |
 |---|---|---|
@@ -54,7 +54,7 @@ Turning strategy into action: choices, simple rules, execution, org alignment.
 | `jeroen-kraaijenbrink` | Jeroen Kraaijenbrink | Faculty, University of Amsterdam Business School (strategy) |
 
 ### 5. game-theory-decision (4)
-Game theory, competitive dynamics, co-opetition, strategic decision structure.
+Game theory, co-opetition, competitor responses, and strategic pricing-model dynamics.
 
 | Slug | Name | Anchor |
 |---|---|---|
@@ -63,17 +63,18 @@ Game theory, competitive dynamics, co-opetition, strategic decision structure.
 | `barry-nalebuff` | Barry J. Nalebuff | Milton Steinbach Professor of Management, Yale School of Management |
 | `bruce-henderson` | Bruce Doolin Henderson | Boston Consulting Group (founder, 1963; namesake of the BCG Henderson Institute) |
 
-### 6. behavioral-strategy-bias (3)
-Behavioral strategy, debiasing big decisions, narrative/halo traps.
+### 6. behavioral-strategy-bias (4)
+Strategic decision debiasing, outside-view forecasting, and executive judgment.
 
 | Slug | Name | Anchor |
 |---|---|---|
 | `dan-lovallo` | Dan Lovallo | Professor of Business Strategy, University of Sydney Business School (Discipline of Intern |
 | `olivier-sibony` | Olivier Sibony | HEC Paris:Professor of Strategy (Education Track) |
 | `phil-rosenzweig` | Phil Rosenzweig | IMD (Lausanne) — Professor Emeritus of Strategy and International Management |
+| `philip-tetlock` | Philip Tetlock | University of Pennsylvania (Leonore Annenberg University Professor) |
 
 ### 7. platform-ecosystem-strategy (4)
-Platform, network-effect, ecosystem, and aggregation strategy.
+Two-sided marketplaces, network effects, multi-homing, and ecosystem strategy.
 
 | Slug | Name | Anchor |
 |---|---|---|

@@ -2,12 +2,12 @@
 cell_id: mlops-ml-systems
 team: data-analytics-super-intelligence
 personas_count: 4
-last_updated: 2026-06-01
+last_updated: 2026-12-03
 ---
 
 # Cell: Mlops Ml Systems
 
-Productionizing ML, ML system design, applied-ML engineering, eval.
+Predictive model deployment, offline-to-online skew, feature drift, and production ML evaluation.
 
 ## Personas (4)
 
@@ -21,7 +21,7 @@ Productionizing ML, ML system design, applied-ML engineering, eval.
 ## When to summon the whole cell
 
 - "What does the Mlops Ml Systems lens say about this?"
-- "Productionizing ML, ML system design, applied-ML engineering, eval" — where does this decision touch that?
+- "Predictive model deployment, offline-to-online skew, feature drift, and production ML evaluation" — where does this decision touch that?
 - "Who in Mlops Ml Systems would push back hardest, and why?"
 
 ## Productive tensions inside the cell

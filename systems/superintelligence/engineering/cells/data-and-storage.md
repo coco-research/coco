@@ -7,7 +7,7 @@ last_updated: 2026-05-30
 
 # Cell: Data and Storage
 
-Data and Storage — databases, distributed data, consistency, distributed-systems theory.
+Database internals, zero-downtime schema migrations, query latency, transactions, distributed locks, and network partitions.
 
 ## Personas (8)
 

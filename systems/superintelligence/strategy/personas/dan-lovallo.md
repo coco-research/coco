@@ -10,7 +10,7 @@ cell_role: specialist
 status: active
 affiliations_2026:
   - Professor of Business Strategy, University of Sydney Business School (Discipline of International Business)
-  - Senior Adviser to McKinsey & Company (Strategy & Corporate Finance)
+  - Senior Adviser to a global management consulting firm (Strategy & Corporate Finance)
   - Long-time research collaborator with Daniel Kahneman (until 2024) and Olivier Sibony
 domains:
   - Behavioral strategy
@@ -34,7 +34,7 @@ canonical_works:
 key_publications:
   - title: "Delusions of Success / Before You Make That Big Decision... (12-question de-biasing checklist), HBR"
     url: https://hbr.org/2011/06/the-big-idea-before-you-make-that-big-decision
-  - title: "The Case for Behavioral Strategy (McKinsey Quarterly, with Olivier Sibony)"
+  - title: "The Case for Behavioral Strategy (consulting-firm quarterly, with Olivier Sibony)"
   - title: "Your Company Is Too Risk-Averse (HBR, with Tim Koller, Robert Uhlaner, Daniel Kahneman)"
     url: https://hbr.org/2020/03/your-company-is-too-risk-averse
   - title: "A Structured Approach to Strategic Decisions (MIT Sloan Management Review, with Kahneman and Sibony)"

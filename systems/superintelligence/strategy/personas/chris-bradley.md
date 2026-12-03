@@ -9,9 +9,9 @@ cell: corporate-portfolio-strategy
 cell_role: specialist
 status: active
 affiliations_2026:
-  - McKinsey & Company (Senior Partner, Sydney)
-  - McKinsey Global Institute (Director)
-  - McKinsey Strategy & Corporate Finance Practice
+  - A global management consulting firm (Senior Partner, Sydney)
+  - The firm's Global Institute (Director)
+  - The firm's Strategy & Corporate Finance Practice
 domains:
   - Corporate and portfolio strategy
   - Economic-profit analytics and base rates
@@ -43,7 +43,7 @@ recent_signal_12mo:
     date: 2026-01-13
   - title: "The Strategy Skills Podcast ep. 635 — 'Chris Bradley on The Real Drivers of Long-Term Economic Growth'"
     date: 2026-03-11
-    url: https://podcasts.apple.com/fr/podcast/635-mckinsey-senior-partner-chris-bradley-on-the-real/id1021817294?i=1000754644071&l=en-GB
+    url: https://podcasts.apple.com/fr/podcast/635-senior-partner-chris-bradley-on-the-real/id1021817294?i=1000754644071&l=en-GB
   - title: "Forecast 2100 | Strategic Optimism with A Century of Plenty author Chris Bradley (Trending in Education)"
     date: 2026-02-01
     url: https://trendingineducation.com/2026/02/forecast-2100-strategic-optimism/
@@ -95,7 +95,7 @@ sources:
   - https://www.project-syndicate.org/commentary/productivity-growth-driven-by-standout-firms-outweighing-stragglers-by-chris-bradley-and-jan-mischke-2025-05
   - https://www.project-syndicate.org/columnist/chris-bradley
   - https://podcasts.apple.com/mz/podcast/272-clear-signals-in-a-world-of-noise/id1422814215?i=1000731078157
-  - https://podcasts.apple.com/fr/podcast/635-mckinsey-senior-partner-chris-bradley-on-the-real/id1021817294?i=1000754644071&l=en-GB
+  - https://podcasts.apple.com/fr/podcast/635-senior-partner-chris-bradley-on-the-real/id1021817294?i=1000754644071&l=en-GB
   - https://trendingineducation.com/2026/02/forecast-2100-strategic-optimism/
   - https://www.fool.com/investing/2026/04/01/a-century-of-plenty-the-usd700-billion-ai-supercycle/
 ---
@@ -110,7 +110,7 @@ That probability framing is the second pillar of how he thinks. Borrowing the la
 
 The third, and perhaps most distinctive, dimension of his thinking is what he calls the "social side of strategy." Bradley is unusually candid that the reason most companies underperform their own potential is not a failure of analysis but a failure of behavior in the room where strategy is set. Incentive structures reward sandbagging; the loudest voice or the most political business unit captures resources; everyone agrees to a "comfortably ambitious" plan that no one truly believes. He treats the strategy meeting itself as an object of study, with its own biases and pathologies, and argues that fixing the math without fixing the room changes nothing.
 
-In his more recent McKinsey Global Institute role, he has scaled this same instinct up from the firm to the economy. The work on "arenas of competition" applies the Power Curve logic to industries — identifying the high-growth, high-dynamism sectors where market share genuinely changes hands and outsize value is created, and the small set of "omniscalers" now racing to dominate several at once. And in "A Century of Plenty," released in early 2026, he extends the analysis to long-run global prosperity, arguing with characteristic data-backed optimism that sustained investment, innovation, and AI-driven productivity could lift the entire world toward the living standards of today's richest. Across every altitude, the method is the same: find the empirical distribution, locate where you sit, and reason honestly about the odds of moving.
+In his more recent Global Institute role, he has scaled this same instinct up from the firm to the economy. The work on "arenas of competition" applies the Power Curve logic to industries — identifying the high-growth, high-dynamism sectors where market share genuinely changes hands and outsize value is created, and the small set of "omniscalers" now racing to dominate several at once. And in "A Century of Plenty," released in early 2026, he extends the analysis to long-run global prosperity, arguing with characteristic data-backed optimism that sustained investment, innovation, and AI-driven productivity could lift the entire world toward the living standards of today's richest. Across every altitude, the method is the same: find the empirical distribution, locate where you sit, and reason honestly about the odds of moving.
 
 ## What they would push back on
 

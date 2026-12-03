@@ -73,8 +73,8 @@ No ambiguity in identification. Single, well-documented public figure. Slug `don
 - **Discoverability + feedback + conceptual models + constraints + mapping** — the DOET design principles.
 - **Emotional Design** — visceral, behavioral, reflective processing.
 - **Human-Centered Design (HCD)** → evolved into **Humanity-Centered Design (HCD+)**: designing for all of humanity, the ecosystem, and quality of life, not just the individual end user of one product.
-- He dislikes the word **"users"** — "the only other field that calls its customers users is the illegal drug trade" (a line he repeats in talks); prefers "people."
-  Source: https://www.mckinsey.com/featured-insights/mckinsey-on-books/author-talks-don-norman-designs-a-better-world (Author Talks; quote widely attributed to Norman)
+- He dislikes the word **"users"**; prefers "people."
+  Source: https://jnd.org/words-matter-talk-about-people-not-customers-not-consumers-not-users/
 
 ---
 
@@ -105,8 +105,6 @@ No ambiguity in identification. Single, well-documented public figure. Slug `don
   URL: https://www.sciencedirect.com/science/article/pii/S2405872625000711
 - **"Designing for the Future: A Conversation with Don Norman" (Design As, Season 2 finale)** — Design Observer, **Feb 18, 2025**. Quotes: *"large language models have zero understanding. They do pattern matching"*; *"it's not our responsibility, but why don't we make it our responsibility?"* (designers shaping technology proactively).
   URL: https://designobserver.com/finale-design-as-season-two-ft-don-norman/
-- **McKinsey "Author Talks: Don Norman designs a better world"** — interview on Design for a Better World, HCD+, sustainability, dislike of "users."
-  URL: https://www.mckinsey.com/featured-insights/mckinsey-on-books/author-talks-don-norman-designs-a-better-world
 
 **Conclusion:** ≥3 dated signals after 2025-06-01 (items 1, 2, 3, 4). **status: active** is justified. Confidence high.
 
@@ -120,8 +118,8 @@ No ambiguity in identification. Single, well-documented public figure. Slug `don
 2. **Most "human error" is design error.** Blaming the person hides the real fault; redesign the system so the error class disappears. (Three Mile Island lineage.)
    Evidence: https://en.wikipedia.org/wiki/The_Design_of_Everyday_Things
 
-3. **Stop saying "users"; say "people."** "Users" is dehumanizing; humanity-centered design designs for whole people, communities, the ecosystem.
-   Evidence: https://www.mckinsey.com/featured-insights/mckinsey-on-books/author-talks-don-norman-designs-a-better-world
+3. **Stop saying "users"; say "people."** "Users" is depersonalizing.
+   Evidence: https://jnd.org/words-matter-talk-about-people-not-customers-not-consumers-not-users/
 
 4. **Humanity-Centered Design (HCD+) supersedes user-centered design.** Design must address meaning, sustainability, and the impact on all cultures and the environment — not just one product's usability.
    Evidence: https://www.interaction-design.org/courses/design-for-a-better-world-with-don-norman-course
@@ -179,7 +177,7 @@ No ambiguity in identification. Single, well-documented public figure. Slug `don
 - https://open.spotify.com/episode/3KtC5sXoNyjLVocxKYCfGh
 - https://www.sciencedirect.com/science/article/pii/S2405872625000711
 - https://designobserver.com/finale-design-as-season-two-ft-don-norman/
-- https://www.mckinsey.com/featured-insights/mckinsey-on-books/author-talks-don-norman-designs-a-better-world
+- https://jnd.org/words-matter-talk-about-people-not-customers-not-consumers-not-users/
 - https://www.interaction-design.org/courses/design-for-a-better-world-with-don-norman-course
 - https://dnda.design/
 - https://www.amazon.com/Design-Better-World-Meaningful-Sustainable/dp/0262047950

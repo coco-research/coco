@@ -305,7 +305,7 @@ Auto-generated. Run `python3 scripts/build-index.py` to refresh.
 | Skill | Description |
 |-------|-------------|
 | [ai-super-intelligence](../systems/superintelligence/ai/SKILL.md) | Your AI research and engineering brain trust. 59 named personas across 8 cells covering frontier labs, applied product, model architecture, reasoning/RL/agents, |
-| [climate-energy-super-intelligence](../systems/superintelligence/climate-energy/SKILL.md) | Your climate and energy brain trust. 25 named personas across 7 cells covering energy transition, carbon markets, climate modeling, sustainability, grid infrast |
+| [climate-energy-super-intelligence](../systems/superintelligence/climate-energy/SKILL.md) | Your climate and energy brain trust. 30 named personas across 7 cells covering energy transition, carbon markets, climate modeling, sustainability, grid infrast |
 | [data-analytics-super-intelligence](../systems/superintelligence/data-analytics/SKILL.md) | Data & Analytics Super Intelligence Team. Named real-world personas across 7 cells. Built local-first (LM Studio) and validator-gated. Illustrative composites;  |
 | [education-edtech-super-intelligence](../systems/superintelligence/education-edtech/SKILL.md) | Your education and edtech brain trust. 25 named personas across 7 cells covering learning science, curriculum design, AI tutoring, higher-ed strategy, edtech pl |
 | [engineering-super-intelligence](../systems/superintelligence/engineering/SKILL.md) | Your software-engineering brain trust. Named personas across 11 cells covering cloud architecture, reliability/SRE/observability, data and storage, security, Fi |

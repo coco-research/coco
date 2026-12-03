@@ -1,28 +1,30 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-09-04",
+  "generated_at": "2026-12-02",
   "team_id": "climate-energy-super-intelligence",
   "team_name": "Climate & Energy Super Intelligence Team",
   "description": "Climate science, clean energy transition, electric power grids, battery storage, heat pumps and electrification, industrial decarbonization, methane and emissions mitigation, carbon removal and carbon markets, lifecycle assessment, circular materials and waste reduction, ESG reporting, and environmental regulation.",
-  "personas_count": 25,
+  "personas_count": 30,
   "cells_count": 7,
   "cells": {
     "carbon-markets-climate-finance": {
       "id": "carbon-markets-climate-finance",
       "description": "Carbon markets, offset integrity, durable carbon removal, and climate transition finance.",
-      "personas_count": 3,
+      "personas_count": 4,
       "personas": [
         "charlotte-streck",
         "christiana-figueres",
-        "henry-derwent"
+        "henry-derwent",
+        "robert-stavins"
       ],
       "file_path": "superintelligence/climate-energy/cells/carbon-markets-climate-finance.md"
     },
     "climate-modeling-science": {
       "id": "climate-modeling-science",
       "description": "Climate modeling, atmospheric physics, emissions pathways, and warming attribution.",
-      "personas_count": 4,
+      "personas_count": 5,
       "personas": [
+        "friederike-otto",
         "gavin-schmidt",
         "joeri-rogelj",
         "katharine-hayhoe",
@@ -46,19 +48,21 @@
     "environmental-policy-regulation": {
       "id": "environmental-policy-regulation",
       "description": "Environmental regulation, methane abatement, water and land use, and emissions standards.",
-      "personas_count": 3,
+      "personas_count": 4,
       "personas": [
         "gina-mccarthy",
         "johan-rockstrom",
-        "mary-robinson"
+        "mary-robinson",
+        "michael-greenstone"
       ],
       "file_path": "superintelligence/climate-energy/cells/environmental-policy-regulation.md"
     },
     "esg-corporate-sustainability": {
       "id": "esg-corporate-sustainability",
       "description": "Corporate sustainability reporting, greenhouse gas inventories, Scope 1-3 accounting, and ESG materiality.",
-      "personas_count": 3,
+      "personas_count": 4,
       "personas": [
+        "alex-edmans",
         "george-serafeim",
         "robert-eccles",
         "tensie-whelan"
@@ -80,16 +84,23 @@
     "sustainability-tech-circularity": {
       "id": "sustainability-tech-circularity",
       "description": "Circular economy, sustainable materials, industrial recycling, waste reduction, and lifecycle impact.",
-      "personas_count": 3,
+      "personas_count": 4,
       "personas": [
         "ellen-macarthur",
         "janine-benyus",
+        "julian-allwood",
         "william-mcdonough"
       ],
       "file_path": "superintelligence/climate-energy/cells/sustainability-tech-circularity.md"
     }
   },
   "personas": {
+    "alex-edmans": {
+      "slug": "alex-edmans",
+      "real_name": "Alex Edmans",
+      "cell": "esg-corporate-sustainability",
+      "file_path": "superintelligence/climate-energy/personas/alex-edmans.md"
+    },
     "amory-lovins": {
       "slug": "amory-lovins",
       "real_name": "Amory B. Lovins",
@@ -119,6 +130,12 @@
       "real_name": "Fatih Birol",
       "cell": "energy-transition-renewables",
       "file_path": "superintelligence/climate-energy/personas/fatih-birol.md"
+    },
+    "friederike-otto": {
+      "slug": "friederike-otto",
+      "real_name": "Friederike Otto",
+      "cell": "climate-modeling-science",
+      "file_path": "superintelligence/climate-energy/personas/friederike-otto.md"
     },
     "gavin-schmidt": {
       "slug": "gavin-schmidt",
@@ -174,6 +191,12 @@
       "cell": "environmental-policy-regulation",
       "file_path": "superintelligence/climate-energy/personas/johan-rockstrom.md"
     },
+    "julian-allwood": {
+      "slug": "julian-allwood",
+      "real_name": "Julian Allwood",
+      "cell": "sustainability-tech-circularity",
+      "file_path": "superintelligence/climate-energy/personas/julian-allwood.md"
+    },
     "katharine-hayhoe": {
       "slug": "katharine-hayhoe",
       "real_name": "Katharine Hayhoe",
@@ -198,6 +221,12 @@
       "cell": "grid-infrastructure-storage",
       "file_path": "superintelligence/climate-energy/personas/mateo-jaramillo.md"
     },
+    "michael-greenstone": {
+      "slug": "michael-greenstone",
+      "real_name": "Michael Greenstone",
+      "cell": "environmental-policy-regulation",
+      "file_path": "superintelligence/climate-energy/personas/michael-greenstone.md"
+    },
     "michael-liebreigh": {
       "slug": "michael-liebreigh",
       "real_name": "Michael Liebreich",
@@ -221,6 +250,12 @@
       "real_name": "Robert G. Eccles",
       "cell": "esg-corporate-sustainability",
       "file_path": "superintelligence/climate-energy/personas/robert-eccles.md"
+    },
+    "robert-stavins": {
+      "slug": "robert-stavins",
+      "real_name": "Robert N. Stavins",
+      "cell": "carbon-markets-climate-finance",
+      "file_path": "superintelligence/climate-energy/personas/robert-stavins.md"
     },
     "tensie-whelan": {
       "slug": "tensie-whelan",

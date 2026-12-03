@@ -17,10 +17,10 @@
   },
   "rules": 15,
   "personas": {
-    "total": 502,
+    "total": 507,
     "by_department": {
       "ai": 59,
-      "climate-energy": 25,
+      "climate-energy": 30,
       "data-analytics": 29,
       "education-edtech": 29,
       "engineering": 70,

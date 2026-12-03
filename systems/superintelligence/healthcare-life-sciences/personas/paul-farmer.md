@@ -9,7 +9,7 @@ archetype: Physician-anthropologist who proved world-class care is deliverable a
 status: archetype
 affiliations_2026: []
 past_affiliations:
-  - Partners In Health (Co-founder, 1987-2022)
+  - Partners In Health (Co-founder)
   - Harvard Medical School (Professor, Global Health and Social Medicine)
   - Brigham and Women's Hospital (Chief, Division of Global Health Equity)
   - UN Deputy Special Envoy for Ebola (2014-2015)

@@ -4,17 +4,18 @@
   "team_id": "climate-energy-super-intelligence",
   "team_name": "Climate & Energy Super Intelligence Team",
   "description": "Climate science, clean energy transition, electric power grids, battery storage, heat pumps and electrification, industrial decarbonization, methane and emissions mitigation, carbon removal and carbon markets, lifecycle assessment, circular materials and waste reduction, ESG reporting, and environmental regulation.",
-  "personas_count": 30,
+  "personas_count": 34,
   "cells_count": 7,
   "cells": {
     "carbon-markets-climate-finance": {
       "id": "carbon-markets-climate-finance",
       "description": "Carbon markets, offset integrity, durable carbon removal, and climate transition finance.",
-      "personas_count": 4,
+      "personas_count": 5,
       "personas": [
         "charlotte-streck",
         "christiana-figueres",
         "henry-derwent",
+        "nicholas-stern",
         "robert-stavins"
       ],
       "file_path": "superintelligence/climate-energy/cells/carbon-markets-climate-finance.md"
@@ -48,10 +49,11 @@
     "environmental-policy-regulation": {
       "id": "environmental-policy-regulation",
       "description": "Environmental regulation, methane abatement, water and land use, and emissions standards.",
-      "personas_count": 4,
+      "personas_count": 5,
       "personas": [
         "gina-mccarthy",
         "johan-rockstrom",
+        "leah-stokes",
         "mary-robinson",
         "michael-greenstone"
       ],
@@ -60,10 +62,11 @@
     "esg-corporate-sustainability": {
       "id": "esg-corporate-sustainability",
       "description": "Corporate sustainability reporting, greenhouse gas inventories, Scope 1-3 accounting, and ESG materiality.",
-      "personas_count": 4,
+      "personas_count": 5,
       "personas": [
         "alex-edmans",
         "george-serafeim",
+        "rebecca-henderson",
         "robert-eccles",
         "tensie-whelan"
       ],
@@ -84,11 +87,12 @@
     "sustainability-tech-circularity": {
       "id": "sustainability-tech-circularity",
       "description": "Circular economy, sustainable materials, industrial recycling, waste reduction, and lifecycle impact.",
-      "personas_count": 4,
+      "personas_count": 5,
       "personas": [
         "ellen-macarthur",
         "janine-benyus",
         "julian-allwood",
+        "roland-geyer",
         "william-mcdonough"
       ],
       "file_path": "superintelligence/climate-energy/cells/sustainability-tech-circularity.md"
@@ -209,6 +213,12 @@
       "cell": "energy-transition-renewables",
       "file_path": "superintelligence/climate-energy/personas/kelly-gallagher.md"
     },
+    "leah-stokes": {
+      "slug": "leah-stokes",
+      "real_name": "Leah Stokes",
+      "cell": "environmental-policy-regulation",
+      "file_path": "superintelligence/climate-energy/personas/leah-stokes.md"
+    },
     "mary-robinson": {
       "slug": "mary-robinson",
       "real_name": "Mary Robinson",
@@ -239,11 +249,23 @@
       "cell": "climate-modeling-science",
       "file_path": "superintelligence/climate-energy/personas/michael-mann.md"
     },
+    "nicholas-stern": {
+      "slug": "nicholas-stern",
+      "real_name": "Nicholas Stern",
+      "cell": "carbon-markets-climate-finance",
+      "file_path": "superintelligence/climate-energy/personas/nicholas-stern.md"
+    },
     "ramez-naam": {
       "slug": "ramez-naam",
       "real_name": "Ramez Naam",
       "cell": "grid-infrastructure-storage",
       "file_path": "superintelligence/climate-energy/personas/ramez-naam.md"
+    },
+    "rebecca-henderson": {
+      "slug": "rebecca-henderson",
+      "real_name": "Rebecca Henderson",
+      "cell": "esg-corporate-sustainability",
+      "file_path": "superintelligence/climate-energy/personas/rebecca-henderson.md"
     },
     "robert-eccles": {
       "slug": "robert-eccles",
@@ -256,6 +278,12 @@
       "real_name": "Robert N. Stavins",
       "cell": "carbon-markets-climate-finance",
       "file_path": "superintelligence/climate-energy/personas/robert-stavins.md"
+    },
+    "roland-geyer": {
+      "slug": "roland-geyer",
+      "real_name": "Roland Geyer",
+      "cell": "sustainability-tech-circularity",
+      "file_path": "superintelligence/climate-energy/personas/roland-geyer.md"
     },
     "tensie-whelan": {
       "slug": "tensie-whelan",

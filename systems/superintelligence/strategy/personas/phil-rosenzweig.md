@@ -32,14 +32,14 @@ key_publications:
   - "The Halo Effect ... and the Eight Other Business Delusions That Deceive Managers, Free Press / Simon & Schuster, 2007"
   - "Left Brain, Right Stuff: How Leaders Make Winning Decisions, PublicAffairs / Profile, 2014"
   - "'What Makes Strategic Decisions Different', Harvard Business Review, November 2013"
-  - "'The halo effect, and other managerial delusions', McKinsey Quarterly, 2007"
+  - "'The halo effect, and other managerial delusions', consulting-firm quarterly, 2007"
   - "'Misunderstanding the Nature of Company Performance: The Halo Effect and Other Business Delusions', California Management Review, 2007 (Accenture Award, Best Article 2007)"
 recent_signal_12mo: []
 persistent_signals:
   - title: "The Halo Effect — enduring thesis that company performance contaminates judgments of strategy, leadership, culture, and people"
     date: "2007-02-06"
     url: "https://en.wikipedia.org/wiki/The_Halo_Effect_(book)"
-  - title: "McKinsey Quarterly: 'The halo effect, and other managerial delusions' — his argument carried into the mainstream consulting canon"
+  - title: "Consulting-firm quarterly: 'The halo effect, and other managerial delusions' — his argument carried into the mainstream consulting canon"
     date: "2007-01-01"
   - title: "HBR: 'What Makes Strategic Decisions Different' — the two-dimensional framework (can you influence the outcome? are you competing?) that bounds when debiasing advice applies"
     date: "2013-11-01"

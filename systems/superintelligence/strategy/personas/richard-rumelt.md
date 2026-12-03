@@ -33,7 +33,7 @@ key_publications:
     url: https://www.amazon.com/Good-Strategy-Bad-Difference-Matters/dp/0307886239
   - title: "The Crux: How Leaders Become Strategists"
     url: https://www.amazon.com/Crux-How-Leaders-Become-Strategists/dp/1541701240
-  - title: "Strategy's strategist: An interview with Richard Rumelt (McKinsey Quarterly)"
+  - title: "Strategy's strategist: An interview with Richard Rumelt (consulting-firm quarterly)"
 recent_signal_12mo:
   - title: "Becoming a Strategist (Part 3) — practical disciplines for learning strategy"
     date: 2025-07-26

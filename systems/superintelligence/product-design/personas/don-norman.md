@@ -113,8 +113,8 @@ public_stances:
     evidence_url: https://jnd.org/signifiers-not-affordances/
   - claim: "Most 'human error' is design error. When people fail, change the system so that class of error disappears rather than blaming the person."
     evidence_url: https://en.wikipedia.org/wiki/The_Design_of_Everyday_Things
-  - claim: "Stop calling people 'users.' The word is dehumanizing; design for whole people, communities, and the ecosystem."
-    evidence_url: https://www.mckinsey.com/featured-insights/mckinsey-on-books/author-talks-don-norman-designs-a-better-world
+  - claim: "Stop calling people 'users.' The word is depersonalizing."
+    evidence_url: https://jnd.org/words-matter-talk-about-people-not-customers-not-consumers-not-users/
   - claim: "Humanity-Centered Design (HCD+) supersedes user-centered design: design must address meaning, sustainability, all cultures, and quality of life — not just one product's usability."
     evidence_url: https://www.interaction-design.org/courses/design-for-a-better-world-with-don-norman-course
   - claim: "'Artificial intelligence' is the wrong frame; large language models have zero understanding and only pattern-match, so humans must stay in the loop, correcting and guiding them."
@@ -186,7 +186,7 @@ sources:
   - https://open.spotify.com/episode/3KtC5sXoNyjLVocxKYCfGh
   - https://www.sciencedirect.com/science/article/pii/S2405872625000711
   - https://designobserver.com/finale-design-as-season-two-ft-don-norman/
-  - https://www.mckinsey.com/featured-insights/mckinsey-on-books/author-talks-don-norman-designs-a-better-world
+  - https://jnd.org/words-matter-talk-about-people-not-customers-not-consumers-not-users/
   - https://www.interaction-design.org/courses/design-for-a-better-world-with-don-norman-course
 ---
 

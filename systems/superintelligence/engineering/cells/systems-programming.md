@@ -7,7 +7,7 @@ last_updated: 2026-05-30
 
 # Cell: Systems Programming
 
-Systems Programming — low-level, OS, performance, systems craft.
+Operating systems, server concurrency, async I/O, worker processes, memory leaks, profiling, and low-level performance.
 
 ## Personas (7)
 

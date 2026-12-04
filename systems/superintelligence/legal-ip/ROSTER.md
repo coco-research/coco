@@ -1,25 +1,26 @@
 # Legal & IP Super Intelligence Team — Roster
 
-**Status:** generated from `registry.json` on 2026-09-04 by `build_roster_md.py` — regenerate, do not hand-edit.
+**Status:** generated from `registry.json` on 2026-12-03 by `build_roster_md.py` — regenerate, do not hand-edit.
 **Team ID:** `legal-ip-super-intelligence`
-**Native personas:** 29 across 7 cells.
+**Native personas:** 32 across 7 cells.
 **Quality bar:** ≥8 source URLs, ≥3 recent signals, every `public_stance` carries an `evidence_url`. Full English prose.
 
 ---
 
 ## Cells and personas
 
-### 1. ai-ip-governance (3)
-Legal & IP Super Intelligence Team cell: Ai Ip Governance
+### 1. ai-ip-governance (4)
+AI copyright, training-data rights, algorithmic liability, and IP governance.
 
 | Slug | Name | Anchor |
 |---|---|---|
 | `frank-pasquale` | Frank Pasquale |  |
 | `kate-crawford` | Kate Crawford |  |
+| `matthew-sag` | Matthew Sag |  |
 | `ryan-calo` | Ryan Calo |  |
 
 ### 2. antitrust-competition (4)
-Legal & IP Super Intelligence Team cell: Antitrust Competition
+Antitrust law, competition enforcement, merger scrutiny, and market dominance.
 
 | Slug | Name | Anchor |
 |---|---|---|
@@ -28,12 +29,11 @@ Legal & IP Super Intelligence Team cell: Antitrust Competition
 | `lina-khan` | Lina Khan |  |
 | `tim-wu` | Tim Wu |  |
 
-### 3. ip-patent-strategy (9)
-Legal & IP Super Intelligence Team cell: Ip Patent Strategy
+### 3. ip-patent-strategy (8)
+Patents versus trade secrets, invention assignment, joint authorship, trademark clearance, and copyright licensing.
 
 | Slug | Name | Anchor |
 |---|---|---|
-| `dan-burk` | Dan Burk |  |
 | `david-kappos` | David Kappos |  |
 | `james-boyle` | James Boyle |  |
 | `jessica-litman` | Jessica Litman |  |
@@ -43,17 +43,18 @@ Legal & IP Super Intelligence Team cell: Ip Patent Strategy
 | `rebecca-tushnet` | Rebecca Tushnet |  |
 | `rochelle-dreyfuss` | Rochelle Dreyfuss |  |
 
-### 4. open-source-compliance (3)
-Legal & IP Super Intelligence Team cell: Open Source Compliance
+### 4. open-source-compliance (4)
+Open-source software licenses, third-party dependency redistribution, and contributor license grants.
 
 | Slug | Name | Anchor |
 |---|---|---|
 | `eben-moglen` | Eben Moglen |  |
 | `karen-sandler` | Karen Sandler |  |
+| `pamela-chestek` | Pamela Chestek |  |
 | `richard-stallman` | Richard Stallman |  |
 
 ### 5. privacy-international-law (5)
-Legal & IP Super Intelligence Team cell: Privacy International Law
+Statutory privacy law, data protection treaties, and cross-border legal compliance.
 
 | Slug | Name | Anchor |
 |---|---|---|
@@ -63,20 +64,22 @@ Legal & IP Super Intelligence Team cell: Privacy International Law
 | `julie-cohen` | Julie Cohen |  |
 | `margot-kaminski` | Margot Kaminski |  |
 
-### 6. regulatory-litigation (3)
-Legal & IP Super Intelligence Team cell: Regulatory Litigation
+### 6. regulatory-litigation (4)
+Contract disputes, statutory interpretation, liability defense, and regulatory litigation.
 
 | Slug | Name | Anchor |
 |---|---|---|
 | `danielle-citron` | Danielle Citron |  |
+| `eric-goldman` | Eric Goldman |  |
 | `jack-balkin` | Jack Balkin |  |
 | `lawrence-lessig` | Lawrence Lessig |  |
 
-### 7. tech-licensing-contracts (2)
-Legal & IP Super Intelligence Team cell: Tech Licensing Contracts
+### 7. tech-licensing-contracts (3)
+Vendor contracts, indemnity, liability, and termination terms, confidentiality and NDAs, software licensing, and exclusive IP transfers.
 
 | Slug | Name | Anchor |
 |---|---|---|
 | `heather-meeker` | Heather Meeker |  |
+| `jorge-contreras` | Jorge Contreras |  |
 | `pamela-samuelson` | Pamela Samuelson |  |
 

@@ -1,20 +1,22 @@
 ---
 cell_id: ai-assisted-coding
 team: engineering-super-intelligence
-personas_count: 2
+personas_count: 4
 last_updated: 2026-05-30
 ---
 
 # Cell: AI-Assisted Coding
 
-AI-Assisted Coding — agentic dev tools, codegen, the AI-coding frontier.
+Code editors, automated refactoring, and developer productivity tooling.
 
-## Personas (2)
+## Personas (4)
 
 | Slug | Name | Affiliation (2026) | Cell role | Signature |
 |---|---|---|---|---|
+| `addy-osmani` | Addy Osmani | Anthropic (Member of Technical Staff; works on Claude Code) | specialist | Mastery still comes from doing the reps. |
 | `michael-truell` | Michael Truell | Anysphere (co-founder & CEO, since 2022) | lead-driver | Own the editor, not a plugin — if all programming flows through models, you can't be locked into someone else's surface. |
 | `nat-friedman` | Nat Friedman | Meta Superintelligence Labs (VP of Product and Applied Research, since June 2025) | lead-driver | Ship the thing to real users fast — you learn more per unit time because you make contact with reality more frequently. |
+| `simon-willison` | Simon Willison | Independent open source developer (simonwillison.net, a blog he has authored since 2002) | specialist | Agents run tools in a loop to achieve a goal |
 
 ## When to summon the whole cell
 

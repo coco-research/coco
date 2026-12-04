@@ -2,12 +2,12 @@
 cell_id: data-visualization
 team: data-analytics-super-intelligence
 personas_count: 4
-last_updated: 2026-06-01
+last_updated: 2026-12-03
 ---
 
 # Cell: Data Visualization
 
-Visualization theory, dataviz craft, communicating with data.
+Analytical charts, statistical graphics, visual integrity, and quantitative storytelling.
 
 ## Personas (4)
 
@@ -21,7 +21,7 @@ Visualization theory, dataviz craft, communicating with data.
 ## When to summon the whole cell
 
 - "What does the Data Visualization lens say about this?"
-- "Visualization theory, dataviz craft, communicating with data" — where does this decision touch that?
+- "Analytical charts, statistical graphics, visual integrity, and quantitative storytelling" — where does this decision touch that?
 - "Who in Data Visualization would push back hardest, and why?"
 
 ## Productive tensions inside the cell

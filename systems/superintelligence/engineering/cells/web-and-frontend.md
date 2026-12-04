@@ -7,7 +7,7 @@ last_updated: 2026-05-30
 
 # Cell: Web and Frontend
 
-Web and Frontend — frontend frameworks, web platform, UI engineering.
+Frontend engineering, browser rendering, CSS frameworks, web standards, and build tooling.
 
 ## Personas (6)
 

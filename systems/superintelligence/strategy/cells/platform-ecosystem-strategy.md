@@ -1,18 +1,19 @@
 ---
 cell_id: platform-ecosystem-strategy
 team: strategy-super-intelligence
-personas_count: 3
-last_updated: 2026-06-01
+personas_count: 4
+last_updated: 2026-12-03
 ---
 
 # Cell: Platform Ecosystem Strategy
 
-Platform, network-effect, ecosystem, and aggregation strategy.
+Two-sided marketplaces, network effects, multi-homing, and ecosystem strategy.
 
-## Personas (3)
+## Personas (4)
 
 | Slug | Name | Affiliation (2026) | Cell role | Signature |
 |---|---|---|---|---|
+| `andrei-hagiu` | Andrei Hagiu | Professor of Information Systems, Boston University Questrom School of Business | specialist | Reframes a "platform" question as a precise economic mechanism (cross-side vs. same-side externalities, control rights, pricing structure) before discussing tactics |
 | `marshall-van-alstyne` | Marshall W. Van Alstyne | Allen & Kelli Questrom Professor of Information Systems, Boston University (Questrom School of Business) | specialist | Reframe a product question as a market-design question — who are the two sides, what is the chicken-and-egg, where do network effects compound |
 | `sangeet-paul-choudary` | Sangeet Paul Choudary | platformthinkinglabs.com: Platform Thinking Labs | lead-driver | Attack vague platform narratives by forcing the “product in the platform” question |
 | `ben-thompson` | *(cross-listed from product-design)* | — | reference | see home team |
@@ -20,7 +21,7 @@ Platform, network-effect, ecosystem, and aggregation strategy.
 ## When to summon the whole cell
 
 - "What does the Platform Ecosystem Strategy lens say about this?"
-- "Platform, network-effect, ecosystem, and aggregation strategy" — where does this decision touch that?
+- "Two-sided marketplaces, network effects, multi-homing, and ecosystem strategy" — where does this decision touch that?
 - "Who in Platform Ecosystem Strategy would push back hardest, and why?"
 
 ## Productive tensions inside the cell

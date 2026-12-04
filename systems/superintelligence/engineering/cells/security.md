@@ -7,7 +7,7 @@ last_updated: 2026-05-30
 
 # Cell: Security
 
-Security — security architecture, cryptography, vuln research, disclosure policy.
+Application security, cryptography, authentication, vulnerability research, and threat modeling.
 
 ## Personas (6)
 

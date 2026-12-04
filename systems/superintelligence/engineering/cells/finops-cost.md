@@ -7,7 +7,7 @@ last_updated: 2026-05-30
 
 # Cell: FinOps and Cost
 
-FinOps and Cost — cloud cost engineering and FinOps practice.
+Cloud cost engineering, compute utilization, infrastructure spend, and FinOps.
 
 ## Personas (4)
 

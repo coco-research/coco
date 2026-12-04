@@ -7,7 +7,7 @@ last_updated: 2026-05-30
 
 # Cell: Languages and Runtimes
 
-Languages and Runtimes — language design, type systems, compilers, runtimes.
+Programming languages, type systems, compiler optimizations, numerical semantics, and runtime internals.
 
 ## Personas (8)
 

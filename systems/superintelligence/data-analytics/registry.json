@@ -1,12 +1,12 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-11-25",
+  "generated_at": "2026-12-03",
   "team_id": "data-analytics-super-intelligence",
   "team_name": "Data & Analytics Super Intelligence Team",
   "description": "Statistical analysis, A/B experimentation, causal inference, quasi-experimental methods, selection bias, uncertainty estimation, KPI and metric definitions, churn and predictive modeling, offline-to-online model evaluation, missing-data imputation, SQL transformations, event-stream data pipelines, warehouses, data quality monitoring, and analytical visualization.",
-  "native_personas_count": 29,
+  "native_personas_count": 30,
   "cross_listed_count": 0,
-  "personas_count": 29,
+  "personas_count": 30,
   "cells_count": 7,
   "cells": {
     "data-engineering-architecture": {
@@ -25,10 +25,11 @@
     "analytics-engineering-modern-stack": {
       "id": "analytics-engineering-modern-stack",
       "description": "SQL analytics, dbt, semantic metrics layers, active-account KPIs, conversion funnels, and BI reporting.",
-      "personas_count": 3,
+      "personas_count": 4,
       "personas": [
         "benn-stancil",
         "erik-bernhardsson",
+        "jordan-tigani",
         "tristan-handy"
       ],
       "file_path": "superintelligence/data-analytics/cells/analytics-engineering-modern-stack.md"
@@ -850,6 +851,39 @@
       "voice_style_excerpt": "Plainspoken, irreverent, and self-deprecating ('recovering data scientist'). Punctures hype with dry humor, then circles back to a sober point about fundamental",
       "file_path": "superintelligence/data-analytics/personas/joe-reis.md",
       "research_dir": "superintelligence/data-analytics/research/joe-reis/",
+      "build_method": "local-llm"
+    },
+    "jordan-tigani": {
+      "slug": "jordan-tigani",
+      "real_name": "Jordan Tigani",
+      "archetype": "Founder and CEO of MotherDuck and founding engineer on Google BigQuery, who writes about how AI agents change the data team and the modern data stack",
+      "teams": [
+        "data-analytics-super-intelligence"
+      ],
+      "home_team": "data-analytics-super-intelligence",
+      "cell": "analytics-engineering-modern-stack",
+      "cell_role": "specialist",
+      "status": "active",
+      "affiliations_2026": [
+        "MotherDuck (Founder and CEO)"
+      ],
+      "domains": [
+        "the modern data stack",
+        "analytics engineering with AI agents",
+        "DuckDB and MotherDuck",
+        "data context and evals for analytics agents"
+      ],
+      "pairs_well_with": [],
+      "productive_conflict_with": [],
+      "sources_count": 4,
+      "recent_signal_12mo_count": 2,
+      "persistent_signals_count": 0,
+      "public_stances_count": 4,
+      "confidence": 0.9,
+      "last_verified": "",
+      "voice_style_excerpt": "Long-form founder essays that mix wry asides and quotations with step-by-step reasoning about what in the data stack will and will not change. [extrapolated]",
+      "file_path": "superintelligence/data-analytics/personas/jordan-tigani.md",
+      "research_dir": "superintelligence/data-analytics/research/jordan-tigani/",
       "build_method": "local-llm"
     },
     "judea-pearl": {

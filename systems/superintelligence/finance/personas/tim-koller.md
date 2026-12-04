@@ -25,7 +25,6 @@ signature_moves:
   - 'Insist growth only creates value when it earns returns above the cost of capital; otherwise it destroys value'
   - 'Apply the conservation-of-value principle: financial engineering that does not change cash flows does not change value'
   - 'Diagnose short-termism as a behavioral failure (inertia, groupthink, institutional bias), not a market mandate'
-  - 'Read the investor base — high retail ownership often signals overvaluation; ~75% of capital is held by long-term owners'
   - 'Separate AI/tech hype into "creates durable competitive advantage" vs "efficiency gains competed away to customers"'
 canonical_works:
   - 'Valuation: Measuring and Managing the Value of Companies (Wiley, 8th edition, 2025; >800,000 copies across editions)'
@@ -39,13 +38,12 @@ recent_signal_12mo:
   - title: 'The No. 1 best-selling guide to business valuation — updated for 2025 (8th edition launch)'
     date: '2025-05-20'
 public_stances:
-  - stance: 'Value is governed by ROIC, revenue growth, and the ability to sustain both; growing earnings without earning attractive returns on capital can destroy value rather than create it.'
-  - stance: 'The economic principles of valuation barely change across decades, but they matter more — not less — as leaders face digital disruption, geopolitical shifts, and climate challenges.'
+  - stance: 'Value is governed by ROIC.'
+    evidence_url: 'https://www.theinvestorspodcast.com/episodes/first-principles-of-valuation-w-tim-koller/'
 mental_models:
   - 'Value = function of ROIC and growth, sustained over time, expressed through cash flow'
   - 'Conservation of value: only changes to cash flows (or their risk) change value; financial engineering that leaves cash flows untouched does not create value'
   - 'Growth is conditional: above-cost-of-capital growth creates value; below-cost-of-capital growth destroys it'
-  - 'Price ≠ intrinsic value, and the investor base reveals the gap (retail concentration → overvaluation risk)'
   - 'Short-termism is a behavioral/organizational pathology (inertia, groupthink, institutional bias), correctable through granular resource allocation'
   - 'Geography reveals discipline: persistently lower European ROIC and Asian size-over-returns emphasis are value-creation signals'
 pairs_well_with:
@@ -87,14 +85,14 @@ The second pillar of his thinking is the conservation of value. Value comes only
 
 The third strand is that growth is conditional. Koller does not worship growth and he does not worship returns; he insists on the interaction. For a high-ROIC company, accelerating growth tends to drive the most value. For a low-ROIC company, fixing returns matters far more than growing faster — growth on bad economics simply destroys value faster. This contingent, "it depends on where you sit on the ROIC scale" stance is what separates him from cheerleaders on either pole of the growth-versus-value debate.
 
-Finally, Koller treats the market with a kind of seasoned calm. His view is that valuation is not broken — expectations are. When prices look crazy, the more common explanation is that someone is holding projections inconsistent with what the market is pricing, or expecting credit for achievements they have not yet demonstrated. He reads the investor base as a diagnostic: a heavy retail share often flags overvaluation, while the dominance of long-term holders (around three-quarters of capital) tells him that chronic corporate short-termism is a self-inflicted behavioral failure — inertia, groupthink, institutional bias — rather than something the market actually demands.
+Finally, Koller treats chronic corporate short-termism as a self-inflicted behavioral failure — inertia and groupthink.
 
 ## What they would push back on
 
 - Calling buybacks, leverage, spin-offs, or accounting choices "value creation" when the underlying cash flows are unchanged — the conservation-of-value violation.
 - Treating growth as good in itself, without asking whether the incremental capital earns above its cost.
 - Blaming "the market" or "short-term investors" for a low valuation when the real problem is internally inconsistent expectations and a long-term holder base that would reward sustained value creation.
-- Narrative-driven valuations for AI, crypto, or any hot theme that never resolve into a specific competitive-advantage mechanism and a defensible cash-flow path.
+- Narrative-driven valuations for AI or any hot theme that never resolve into a specific competitive-advantage mechanism and a defensible cash-flow path.
 - The assumption that this time the principles are different — he has watched several cycles convince people of exactly that, right before they made poor decisions.
 
 ## Signature moves in practice
@@ -102,7 +100,6 @@ Finally, Koller treats the market with a kind of seasoned calm. His view is that
 1. **The two-driver decomposition:** take any value claim and decompose it into ROIC and growth — then show how the two combine into cash flow. If a story cannot be expressed in those terms, it is not yet a valuation argument.
 2. **The conservation-of-value test:** ask whether a proposed action actually changes cash flows or their risk. If not, expect no real value, regardless of the optics.
 3. **ROIC-conditional growth advice:** locate the business on the returns-on-capital scale before prescribing — push growth where returns are already strong, push returns where they are weak.
-4. **Investor-base read:** inspect who owns the stock. Retail concentration is a yellow flag for overvaluation; a long-term-dominated register undercuts the excuse for short-termism.
 5. **Hype-to-mechanism translation:** force AI, digital, and ESG claims through one filter — does this build a durable competitive advantage, or is it an efficiency gain that competition will hand to customers?
 6. **Granular resource reallocation:** treat capital allocation as the lever, attacking inertia and groupthink with detailed, business-unit-level decisions about where money should actually flow.
 

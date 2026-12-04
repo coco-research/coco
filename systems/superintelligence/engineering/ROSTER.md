@@ -2,7 +2,7 @@
 
 **Status:** Phase 4B — roster locked 2026-05-30, build in progress.
 **Team ID:** `engineering-super-intelligence`
-**Native personas:** 70 across 11 cells. **Cross-listed from AI:** 9 (no new research).
+**Native personas:** 72 across 11 cells. **Cross-listed from AI:** 9 (no new research).
 **Quality bar:** matches AI team — ≥8 source URLs, ≥3 recent signals (post-2025-05-28), every `public_stance` carries an `evidence_url`. Full English prose (never caveman). Exemplar: `superintelligence/ai/personas/andrej-karpathy.md`.
 
 Patch applied 2026-05-30 (from `/ultra-think` on the roster): added Lamport, Lattner, Torvalds, Liskov, Perlman; reclassified Ghemawat as `archetype`; split the former `devops-platform-ai-coding` mega-cell into `devops-platform` + `ai-assisted-coding`. Liskov→craft and Perlman→cloud-architecture also break two previously all-male cells.
@@ -139,13 +139,15 @@ DevOps movement, platform engineering, internal developer platforms.
 | `matthew-skelton` | Matthew Skelton | Team Topologies |
 | `solomon-hykes` | Solomon Hykes | Docker; Dagger |
 
-### 11. ai-assisted-coding (2 native + 2 cross-listed)
+### 11. ai-assisted-coding (4 native + 2 cross-listed)
 The AI-coding frontier — agentic dev tools, codegen.
 
 | Slug | Name | Anchor |
 |---|---|---|
 | `michael-truell` | Michael Truell | Cursor / Anysphere CEO |
 | `nat-friedman` | Nat Friedman | ex-GitHub CEO (Copilot era); investor |
+| `addy-osmani` | Addy Osmani | Anthropic (Member of Technical Staff; works on Claude Code) |
+| `simon-willison` | Simon Willison | Independent open source developer (simonwillison.net) |
 | `andrej-karpathy` | Andrej Karpathy | **cross-listed from AI** — "vibe coding," software 2.0 |
 | `sasha-rush` | Sasha Rush | **cross-listed from AI** — codegen eval, LLM systems |
 

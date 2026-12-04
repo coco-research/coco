@@ -77,6 +77,9 @@ def main() -> None:
         except Exception as exc:
             print(f"WARN: skipping {path.name}: {exc}", file=sys.stderr)
             continue
+        if not isinstance(fm, dict) or not fm.get("slug"):
+            print(f"WARN: skipping {path.name}: no slug in frontmatter", file=sys.stderr)
+            continue
         if fm.get("status") == "held":  # held out until it can be sourced: not in the registry, so not in ROSTER/SKILL/cells
             continue
         slug = fm["slug"]; cell = fm.get("cell")

@@ -1,8 +1,8 @@
 # Data & Analytics Super Intelligence Team — Roster
 
-**Status:** generated from `registry.json` on 2026-09-03 by `build_roster_md.py` — regenerate, do not hand-edit.
+**Status:** generated from `registry.json` on 2026-12-03 by `build_roster_md.py` — regenerate, do not hand-edit.
 **Team ID:** `data-analytics-super-intelligence`
-**Native personas:** 29 across 7 cells.
+**Native personas:** 30 across 7 cells.
 **Quality bar:** ≥8 source URLs, ≥3 recent signals, every `public_stance` carries an `evidence_url`. Full English prose.
 
 ---
@@ -10,7 +10,7 @@
 ## Cells and personas
 
 ### 1. data-engineering-architecture (5)
-Pipelines, warehouses, lakehouse, data mesh, modeling, orchestration.
+Reproducible ETL/ELT pipelines, event-stream integration, data warehouses, lakehouses, and dimensional modeling.
 
 | Slug | Name | Anchor |
 |---|---|---|
@@ -20,17 +20,18 @@ Pipelines, warehouses, lakehouse, data mesh, modeling, orchestration.
 | `ralph-kimball` | Ralph Kimball | Kimball Group (founder; consultancy dissolved December 2015, body of work remains canonica |
 | `zhamak-dehghani` | Zhamak Dehghani | Founder and CEO, Nextdata (data-mesh-native platform; creator of Nextdata OS) |
 
-### 2. analytics-engineering-modern-stack (3)
-dbt-era analytics engineering, the modern data stack, metrics layers.
+### 2. analytics-engineering-modern-stack (4)
+SQL analytics, dbt, semantic metrics layers, active-account KPIs, conversion funnels, and BI reporting.
 
 | Slug | Name | Anchor |
 |---|---|---|
 | `benn-stancil` | Benn Stancil | ThoughtSpot Field CTO: yes |
 | `erik-bernhardsson` | Erik Bernhardsson | Modal Labs — co-founder and CEO (AI/data serverless cloud) |
+| `jordan-tigani` | Jordan Tigani | MotherDuck (Founder and CEO) |
 | `tristan-handy` | Tristan Handy | President, Fivetran (post dbt Labs + Fivetran merger, completed June 2026) |
 
 ### 3. mlops-ml-systems (4)
-Productionizing ML, ML system design, applied-ML engineering, eval.
+Predictive model deployment, offline-to-online skew, feature drift, and production ML evaluation.
 
 | Slug | Name | Anchor |
 |---|---|---|
@@ -40,7 +41,7 @@ Productionizing ML, ML system design, applied-ML engineering, eval.
 | `shreya-shankar` | Shreya Shankar | UC Berkeley EECS (PhD, Data Systems and Foundations group; advised by Aditya Parameswaran) |
 
 ### 4. data-science-statistics (5)
-Statistical practice, data-science tooling, decision intelligence.
+Applied statistics, Bayesian inference, uncertainty estimation, missing-value imputation, churn modeling, and exploratory analysis.
 
 | Slug | Name | Anchor |
 |---|---|---|
@@ -51,7 +52,7 @@ Statistical practice, data-science tooling, decision intelligence.
 | `wes-mckinney` | Wes McKinney | Principal Architect, Posit PBC (formerly RStudio) |
 
 ### 5. data-visualization (4)
-Visualization theory, dataviz craft, communicating with data.
+Analytical charts, statistical graphics, visual integrity, and quantitative storytelling.
 
 | Slug | Name | Anchor |
 |---|---|---|
@@ -61,7 +62,7 @@ Visualization theory, dataviz craft, communicating with data.
 | `mike-bostock` | Mike Bostock | Observable, Inc. — Founder (co-founded with Melody Meckfessel, who is CEO) |
 
 ### 6. data-governance-quality (4)
-Data quality, observability, governance, contracts, leadership.
+Data quality testing, schema contracts, metric anomaly triage, lineage, and dataset reliability.
 
 | Slug | Name | Anchor |
 |---|---|---|
@@ -71,7 +72,7 @@ Data quality, observability, governance, contracts, leadership.
 | `tom-redman` | Thomas C. Redman | Founder and President, Data Quality Solutions |
 
 ### 7. experimentation-causal-inference (4)
-A/B testing, controlled experiments, causal inference.
+Randomized experiments, cluster randomization, statistical significance, causal inference, and selection bias.
 
 | Slug | Name | Anchor |
 |---|---|---|

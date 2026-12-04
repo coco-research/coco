@@ -7,7 +7,7 @@ last_updated: 2026-05-30
 
 # Cell: Cloud Architecture
 
-Cloud Architecture — cloud-scale system design, infra primitives, build-vs-managed lens.
+Distributed systems, monolith versus services, queues, retries, backpressure, and cloud infrastructure.
 
 ## Personas (8)
 

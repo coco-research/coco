@@ -2,12 +2,12 @@
 cell_id: strategy-execution-org
 team: strategy-super-intelligence
 personas_count: 4
-last_updated: 2026-06-01
+last_updated: 2026-12-03
 ---
 
 # Cell: Strategy Execution Org
 
-Turning strategy into action: choices, simple rules, execution, org alignment.
+Where-to-play and how-to-win choices, direct versus distributor channel strategy, and organizational alignment.
 
 ## Personas (4)
 
@@ -21,7 +21,7 @@ Turning strategy into action: choices, simple rules, execution, org alignment.
 ## When to summon the whole cell
 
 - "What does the Strategy Execution Org lens say about this?"
-- "Turning strategy into action: choices, simple rules, execution, org alignment" — where does this decision touch that?
+- "Where-to-play and how-to-win choices, direct versus distributor channel strategy, and organizational alignment" — where does this decision touch that?
 - "Who in Strategy Execution Org would push back hardest, and why?"
 
 ## Productive tensions inside the cell

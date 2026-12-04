@@ -2,12 +2,12 @@
 cell_id: growth-innovation
 team: strategy-super-intelligence
 personas_count: 6
-last_updated: 2026-06-01
+last_updated: 2026-12-03
 ---
 
 # Cell: Growth Innovation
 
-Growth strategy, disruption, new-market creation, innovation frameworks.
+Geographic expansion, market entry, service bundling, and disruptive innovation.
 
 ## Personas (6)
 
@@ -23,7 +23,7 @@ Growth strategy, disruption, new-market creation, innovation frameworks.
 ## When to summon the whole cell
 
 - "What does the Growth Innovation lens say about this?"
-- "Growth strategy, disruption, new-market creation, innovation frameworks" — where does this decision touch that?
+- "Geographic expansion, market entry, service bundling, and disruptive innovation" — where does this decision touch that?
 - "Who in Growth Innovation would push back hardest, and why?"
 
 ## Productive tensions inside the cell

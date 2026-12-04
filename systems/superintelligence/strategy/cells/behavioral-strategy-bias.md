@@ -1,25 +1,27 @@
 ---
 cell_id: behavioral-strategy-bias
 team: strategy-super-intelligence
-personas_count: 2
-last_updated: 2026-06-01
+personas_count: 4
+last_updated: 2026-12-03
 ---
 
 # Cell: Behavioral Strategy Bias
 
-Behavioral strategy, debiasing big decisions, narrative/halo traps.
+Strategic decision debiasing, outside-view forecasting, and executive judgment.
 
-## Personas (2)
+## Personas (4)
 
 | Slug | Name | Affiliation (2026) | Cell role | Signature |
 |---|---|---|---|---|
+| `dan-lovallo` | Dan Lovallo | Professor of Business Strategy, University of Sydney Business School (Discipline of International Business) | specialist | Replacing the "inside view" of a plan with the "outside view" — anchoring forecasts to a distribution of comparable past projects (reference-class forecasting) |
 | `olivier-sibony` | Olivier Sibony | HEC Paris:Professor of Strategy (Education Track) | lead-driver | Shift the conversation from individual “debiasing” to decision architecture (process + incentives + artifacts) |
 | `phil-rosenzweig` | Phil Rosenzweig *(archetype)* | IMD (Lausanne) — Professor Emeritus of Strategy and International Management | specialist | Asking 'compared to what?' — insisting on control groups and counterfactuals before believing any success story |
+| `philip-tetlock` | Philip Tetlock | University of Pennsylvania (Leonore Annenberg University Professor) | specialist | How do experts think about possible pasts (historical counterfactuals) and probable futures (conditional forecasts)? |
 
 ## When to summon the whole cell
 
 - "What does the Behavioral Strategy Bias lens say about this?"
-- "Behavioral strategy, debiasing big decisions, narrative/halo traps" — where does this decision touch that?
+- "Strategic decision debiasing, outside-view forecasting, and executive judgment" — where does this decision touch that?
 - "Who in Behavioral Strategy Bias would push back hardest, and why?"
 
 ## Productive tensions inside the cell

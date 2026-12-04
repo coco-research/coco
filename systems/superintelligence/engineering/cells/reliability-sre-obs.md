@@ -7,7 +7,7 @@ last_updated: 2026-05-30
 
 # Cell: Reliability, SRE, and Observability
 
-Reliability, SRE, and Observability — SRE practice, incident response, resilience.
+Site reliability engineering, SLOs, distributed request tracing, observability stacks, chaos testing, and incident response.
 
 ## Personas (7)
 

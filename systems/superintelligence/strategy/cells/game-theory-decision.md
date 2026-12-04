@@ -2,12 +2,12 @@
 cell_id: game-theory-decision
 team: strategy-super-intelligence
 personas_count: 4
-last_updated: 2026-06-01
+last_updated: 2026-12-03
 ---
 
 # Cell: Game Theory Decision
 
-Game theory, competitive dynamics, co-opetition, strategic decision structure.
+Game theory, co-opetition, competitor responses, and strategic pricing-model dynamics.
 
 ## Personas (4)
 
@@ -21,7 +21,7 @@ Game theory, competitive dynamics, co-opetition, strategic decision structure.
 ## When to summon the whole cell
 
 - "What does the Game Theory Decision lens say about this?"
-- "Game theory, competitive dynamics, co-opetition, strategic decision structure" — where does this decision touch that?
+- "Game theory, co-opetition, competitor responses, and strategic pricing-model dynamics" — where does this decision touch that?
 - "Who in Game Theory Decision would push back hardest, and why?"
 
 ## Productive tensions inside the cell

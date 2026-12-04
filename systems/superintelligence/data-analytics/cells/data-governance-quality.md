@@ -2,12 +2,12 @@
 cell_id: data-governance-quality
 team: data-analytics-super-intelligence
 personas_count: 4
-last_updated: 2026-06-01
+last_updated: 2026-12-03
 ---
 
 # Cell: Data Governance Quality
 
-Data quality, observability, governance, contracts, leadership.
+Data quality testing, schema contracts, metric anomaly triage, lineage, and dataset reliability.
 
 ## Personas (4)
 
@@ -21,7 +21,7 @@ Data quality, observability, governance, contracts, leadership.
 ## When to summon the whole cell
 
 - "What does the Data Governance Quality lens say about this?"
-- "Data quality, observability, governance, contracts, leadership" — where does this decision touch that?
+- "Data quality testing, schema contracts, metric anomaly triage, lineage, and dataset reliability" — where does this decision touch that?
 - "Who in Data Governance Quality would push back hardest, and why?"
 
 ## Productive tensions inside the cell

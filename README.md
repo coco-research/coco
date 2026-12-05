@@ -17,7 +17,7 @@ Open-core ([Apache-2.0 core](LICENSE) · [proprietary Super Intelligence](system
 [![npm](https://img.shields.io/npm/v/cocosuperintelligence?labelColor=0a0a0a&color=5b6169&style=flat-square)](https://www.npmjs.com/package/cocosuperintelligence)
 [![Skills](https://img.shields.io/badge/skills-239-5b6169?labelColor=0a0a0a&style=flat-square)](skills/INDEX.md)
 [![Commands](https://img.shields.io/badge/commands-389-5b6169?labelColor=0a0a0a&style=flat-square)](commands/INDEX.md)
-[![Personas](https://img.shields.io/badge/personas-519-5b6169?labelColor=0a0a0a&style=flat-square)](systems/superintelligence/README.md)
+[![Personas](https://img.shields.io/badge/personas-519-5b6169?labelColor=0a0a0a&style=flat-square)](docs/personas/INDEX.md)
 [![CI](https://img.shields.io/github/actions/workflow/status/coco-research/coco/ci.yml?branch=main&style=flat-square&label=CI&labelColor=0a0a0a&color=5b6169)](https://github.com/coco-research/coco/actions/workflows/ci.yml)
 
 <br>
@@ -25,7 +25,7 @@ Open-core ([Apache-2.0 core](LICENSE) · [proprietary Super Intelligence](system
 <p>
 &nbsp;&nbsp;<a href="#quick-start"><kbd> &nbsp; Install &nbsp; </kbd></a>&nbsp;&nbsp;
 <a href="#the-board"><kbd> &nbsp; The Board &nbsp; </kbd></a>&nbsp;&nbsp;
-<a href="#personas"><kbd> &nbsp; Personas &nbsp; </kbd></a>&nbsp;&nbsp;
+<a href="docs/personas/INDEX.md"><kbd> &nbsp; Personas &nbsp; </kbd></a>&nbsp;&nbsp;
 <a href="#skills"><kbd> &nbsp; Skills &nbsp; </kbd></a>&nbsp;&nbsp;
 <a href="#commands"><kbd> &nbsp; Commands &nbsp; </kbd></a>&nbsp;&nbsp;
 <a href="#system-bundles"><kbd> &nbsp; Systems &nbsp; </kbd></a>&nbsp;&nbsp;

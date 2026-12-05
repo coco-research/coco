@@ -11,13 +11,14 @@ Run from repo root:
   python3 tests/check-hero-banner.py
   python3 tests/check-hero-banner.py --self-test
 """
+import contextlib
 import hashlib
+import io
 import json
 import os
 import re
 import shutil
 import struct
-import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -58,6 +59,13 @@ def check_root(root: Path) -> list[str]:
         errors.append(
             f"docs/readme/hero-counts.json text={meta.get('text')!r} != {want_text!r}"
         )
+    for dim_key, want_dim in (("width", 1600), ("height", 900)):
+        dim_val = meta.get(dim_key)
+        if type(dim_val) is not int or dim_val != want_dim:
+            errors.append(
+                f"docs/readme/hero-counts.json {dim_key}={dim_val!r} != {want_dim}; "
+                "re-run: node docs/readme/render-hero.mjs"
+            )
 
     raw = png_path.read_bytes()
     if raw[:8] != b"\x89PNG\r\n\x1a\n" or len(raw) < 26:
@@ -144,6 +152,31 @@ def self_test() -> int:
             "\n".join(errs),
         )
         png.write_bytes(orig_png)
+
+        # Manifest without width -> main() fails cleanly (exit 1, no traceback)
+        mp = tmp / "docs" / "readme" / "hero-counts.json"
+        orig_meta = mp.read_text(encoding="utf-8")
+        mdata = json.loads(orig_meta)
+        mdata.pop("width", None)
+        mp.write_text(json.dumps(mdata, indent=2) + "\n", encoding="utf-8")
+        buf = io.StringIO()
+        prev_env = os.environ.get("COCO_HERO_ROOT")
+        os.environ["COCO_HERO_ROOT"] = str(tmp)
+        try:
+            with contextlib.redirect_stdout(buf):
+                rc = main([])
+        finally:
+            if prev_env is None:
+                os.environ.pop("COCO_HERO_ROOT", None)
+            else:
+                os.environ["COCO_HERO_ROOT"] = prev_env
+        out = buf.getvalue()
+        expect(
+            rc == 1 and "width=" in out and "Traceback" not in out,
+            "manifest without width fails cleanly in main() with no traceback",
+            f"rc={rc}\n{out}",
+        )
+        mp.write_text(orig_meta, encoding="utf-8")
 
     print("self-test:", "all cases pass" if not failures else f"{failures} case(s) failed")
     return 1 if failures else 0

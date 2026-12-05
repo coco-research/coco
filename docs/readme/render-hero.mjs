@@ -301,13 +301,14 @@ try {
     deviceScaleFactor: 1,
     mobile: false,
   })
-  await cdp(sock, 'Page.navigate', { url: pathToFileURL(htmlFile).href })
+  const fileUrl = pathToFileURL(htmlFile).href
+  await cdp(sock, 'Page.navigate', { url: fileUrl })
 
   let ready = false
+  const readyExpr = `location.href === ${JSON.stringify(fileUrl)} && document.readyState === "complete" && !!document.querySelector(".counts .num")`
   for (let i = 0; i < 50; i++) {
     try {
-      const state = await evaluate(sock, 'document.readyState')
-      if (state === 'complete') { ready = true; break }
+      if (await evaluate(sock, readyExpr)) { ready = true; break }
     } catch { /* context swapped on nav */ }
     await sleep(100)
   }

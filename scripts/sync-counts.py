@@ -56,7 +56,7 @@ PLACES = [
     ('README.md', r'\*\*(\d+) expert personas\*\*, organized across (\d+) specialized departments:', (P, D)),
     ('README.md', r'The (\d+)-persona roster was compiled', (P,)),
     ('README.md', r'The \*\*(\d+)-persona advisory board\*\*', (P,)),
-    ('README.md', r'CoCo ships \*\*(\d+) skills\*\* \((\d+) core \+ (\d+) across bundles\)', ('skills', 'skills_core', 'skills_bundle')),
+    ('README.md', r'Co[Cc]o ships \*\*(\d+) skills\*\* \((\d+) core \+ (\d+) across bundles\)', ('skills', 'skills_core', 'skills_bundle')),
     ('README.md', r'Full catalog — every one of the (\d+) skills', ('skills',)),
     ('README.md', r'A default Claude Code install delivers \*\*(\d+) skills, \d+ commands and \d+ agents\*\*[^.]*\. The repository holds (\d+) skills;', ('delivered_skills', 'skills')),
     ('README.md', r'<h3>(\d+)</h3><sub>Skills</sub><br><small>(\d+) Core \+ (\d+) Bundle · (\d+) install by default</small>', ('skills', 'skills_core', 'skills_bundle', 'delivered_skills')),

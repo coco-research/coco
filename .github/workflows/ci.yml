@@ -218,6 +218,11 @@ jobs:
       - name: Verify shipped asset counts match generated truth
         run: bash tests/check-asset-counts.sh
 
+      - name: Verify README hero banner counts stay in sync
+        run: |
+          python3 tests/check-hero-banner.py
+          python3 tests/check-hero-banner.py --self-test
+
       - name: Verify held SI personas stay unregistered in team registries
         run: python3 tests/check-registry-held.py
 

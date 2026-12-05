@@ -303,7 +303,7 @@ link_agents() {
   for agent in "$dir"/*.md; do
     [[ -f "$agent" ]] || continue
     name=$(basename "$agent")
-    [[ "$name" == "INDEX.md" || "$name" == "README.md" ]] && continue
+    [[ "$name" == "INDEX.md" || "$name" == "README.md" || "$name" == "THIRD-PARTY.md" ]] && continue
     link_dir "$agent" "$TARGET_HOME/agents/$name"
   done
 }

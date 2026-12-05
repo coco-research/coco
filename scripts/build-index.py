@@ -4,9 +4,10 @@
 Generates:
   skills/INDEX.md                    — full skill catalog (core, grouped by domain,
                                        then one section per bundle)
-  commands/INDEX.md                  — full command catalog
+  commands/INDEX.md                  — full command catalog (shipped + generated /SI-*)
   agents/INDEX.md                    — agent catalog
   systems/INDEX.md                   — system bundle catalog
+  docs/personas/INDEX.md             — Super Intelligence persona departments index
   docs/by-domain/<domain>.md         — domain-filtered skill listings
 
 Run from repo root:
@@ -271,6 +272,83 @@ def _skill_table(rows):
     return ['| Skill | Description |', '|-------|-------------|'] + rows
 
 
+def _load_delivered_counts():
+    p = ROOT / 'docs' / 'delivered-counts.json'
+    if p.is_file() and _shipped(p):
+        return json.loads(p.read_text(encoding='utf-8'))
+    return None
+
+
+def _default_bundles():
+    script = ROOT / 'scripts' / 'installable-bundles.sh'
+    if not (script.is_file() and _shipped(script)):
+        return []
+    out = subprocess.check_output(['bash', str(script), '--one-per-line'], text=True)
+    return out.split()
+
+
+def _si_surface():
+    """Read live Super Intelligence teams, prefixes, and command verb lists from disk."""
+    import importlib.util
+
+    meta_path = ROOT / 'systems' / 'superintelligence' / 'registry.json'
+    meta_teams = {}
+    if meta_path.is_file() and _shipped(meta_path):
+        raw = json.loads(meta_path.read_text(encoding='utf-8')).get('teams', {})
+        if isinstance(raw, dict):
+            meta_teams = raw
+
+    gen_path = ROOT / 'systems' / 'superintelligence' / 'ai' / 'scripts' / 'build_commands.py'
+    team_prefixes = {}
+    action_verbs, identity_verbs, roster_verbs, maint_verbs = [], [], [], []
+    if gen_path.is_file() and _shipped(gen_path):
+        spec = importlib.util.spec_from_file_location('si_build_commands', gen_path)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        action_verbs = [v['title'] for v in mod.ACTION_VERBS.values()]
+        identity_verbs = [v['title'] for v in mod.IDENTITY_VERBS.values()]
+        roster_verbs = [v['title'] for v in mod.ROSTER_VERBS.values()]
+        maint_verbs = [v['title'] for v in mod.MAINTENANCE_VERBS.values()]
+        for short, cfg in mod.TEAMS.items():
+            tid = cfg.get('team_id')
+            if tid:
+                team_prefixes[tid] = short
+
+    meta_gen = ROOT / 'systems' / 'superintelligence' / 'scripts' / 'build_meta_commands.py'
+    meta_verbs = []
+    if meta_gen.is_file() and _shipped(meta_gen):
+        spec = importlib.util.spec_from_file_location('si_build_meta_commands', meta_gen)
+        mmod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mmod)
+        meta_verbs = list(mmod.VERBS.keys())
+
+    per_team = 2 + len(action_verbs) + len(identity_verbs) + len(roster_verbs) + len(maint_verbs)
+    meta_count = 2 + len(meta_verbs)
+    built_teams = []
+    for slug, info in sorted(meta_teams.items()):
+        if not (isinstance(info, dict) and info.get('built')):
+            continue
+        tid = info.get('team_id', '')
+        built_teams.append({
+            'slug': slug,
+            'name': info.get('name', slug),
+            'cells': int(info.get('cells', 0)),
+            'prefix': team_prefixes.get(tid, slug),
+        })
+
+    return {
+        'teams': built_teams,
+        'action_verbs': action_verbs,
+        'identity_verbs': identity_verbs,
+        'roster_verbs': roster_verbs,
+        'maint_verbs': maint_verbs,
+        'meta_verbs': meta_verbs,
+        'per_team': per_team,
+        'meta_count': meta_count,
+        'generated_total': len(built_teams) * per_team + meta_count,
+    }
+
+
 def write_skills_index(skills):
     out = ROOT / 'skills' / 'INDEX.md'
     core = [s for s in skills if 'bundle' not in s]
@@ -282,10 +360,23 @@ def write_skills_index(skills):
         if 'bundle' in s:
             by_bundle[s['bundle']].append(s)
 
+    delivered = _load_delivered_counts()
+    deliv_note = ''
+    if delivered and 'skills' in delivered:
+        deliv_note = (
+            f' A default Claude Code install delivers **{delivered["skills"]}** of these skills '
+            f'(see [`docs/delivered-counts.json`](../docs/delivered-counts.json) and '
+            f'[`adapters/INDEX.md`](../adapters/INDEX.md)).'
+        )
+
     lines = ['# Skills Index', '',
              'Auto-generated. Run `python3 scripts/build-index.py` to refresh.', '',
              f'**Total: {len(skills)} skills** — {len(core)} core, '
-             f'{len(skills) - len(core)} across {len(by_bundle)} bundles.', '']
+             f'{len(skills) - len(core)} across {len(by_bundle)} bundles.{deliv_note}', '',
+             'Related indexes: [Commands](../commands/INDEX.md) · '
+             '[Personas](../docs/personas/INDEX.md) · '
+             '[Systems](../systems/INDEX.md) · '
+             '[Agents](../agents/INDEX.md)', '']
 
     def rows(items):
         built = []
@@ -307,23 +398,79 @@ def write_skills_index(skills):
     print(f'Wrote {out.relative_to(ROOT)}')
 
 
-def write_commands_index(commands):
+def write_commands_index(commands, si=None):
     out = ROOT / 'commands' / 'INDEX.md'
+    si = si or _si_surface()
     by_ns = defaultdict(list)
     for c in commands:
         by_ns[c['namespace']].append(c)
 
+    generated = si['generated_total']
+    total_public = len(commands) + generated
+    nav_parts = [f'[`/{ns}` ({len(by_ns[ns])})](#{ns})' for ns in sorted(by_ns)]
+    nav_parts.append(f'[`/SI-*` ({generated})](#generated-si-commands)')
+
     lines = ['# Commands Index', '',
              'Auto-generated. Run `python3 scripts/build-index.py` to refresh.', '',
-             f'**Total: {len(commands)} commands across {len(by_ns)} namespaces.**', '']
+             f'**Total: {total_public} customer-facing commands** — '
+             f'**{len(commands)} shipped** across {len(by_ns)} namespaces '
+             f'+ **{generated} generated `/SI-*` commands** built locally at install time.', '',
+             'Namespaces: ' + ' · '.join(nav_parts), '',
+             'Related indexes: [Skills](../skills/INDEX.md) · '
+             '[Personas](../docs/personas/INDEX.md) · '
+             '[Systems](../systems/INDEX.md) · '
+             '[Adapters](../adapters/INDEX.md)', '']
 
     for ns in sorted(by_ns):
-        lines += [f'## {ns}', '', '| Slash | Description |', '|-------|-------------|']
+        lines += [f'## {ns}', '']
+        if ns == 'team':
+            lines += [
+                '`/team` is part of the core install and needs no flag. '
+                'See [`systems/team/`](../systems/team/) for the pipeline design.',
+                '',
+            ]
+        lines += ['| Slash | Description |', '|-------|-------------|']
         for c in sorted(by_ns[ns], key=lambda x: x['name']):
             link = f'[`{c["slash"]}`]({ns}/{c["name"]}.md)'
             desc = c['desc'].replace('\n', ' ').replace('|', '\\|')[:160]
             lines.append(f'| {link} | {desc} |')
         lines.append('')
+
+    n_teams = len(si['teams'])
+    per_team_total = n_teams * si['per_team']
+    lines += [
+        '## Generated SI commands',
+        '',
+        f'At install time, the Super Intelligence generators write **{generated} slash commands** '
+        f'locally on your machine from [`systems/superintelligence/registry.json`](../systems/superintelligence/registry.json) '
+        '(nothing is uploaded):',
+        '',
+        f'- **Cross-team meta commands ({si["meta_count"]}):** `/SI` (dispatcher), `/SI-Orchestrate`, '
+        f'plus {len(si["meta_verbs"])} cross-team action verbs generated by '
+        '[`build_meta_commands.py`](../systems/superintelligence/scripts/build_meta_commands.py): '
+        + ', '.join(f'`/SI-{v}`' for v in si['meta_verbs']) + '.',
+        f'- **Per-team commands ({per_team_total} = {n_teams} teams × {si["per_team"]}):** '
+        'for each team prefix below, [`build_commands.py`](../systems/superintelligence/ai/scripts/build_commands.py) '
+        f'generates the dispatcher (`/SI-<Prefix>`), `-Orchestrate`, {len(si["action_verbs"])} action verbs '
+        '(' + ', '.join(f'`-{v}`' for v in si['action_verbs']) + '), '
+        f'{len(si["identity_verbs"])} identity verbs '
+        '(' + ', '.join(f'`-{v}`' for v in si['identity_verbs']) + '), '
+        f'{len(si["roster_verbs"])} roster verb '
+        '(' + ', '.join(f'`-{v}`' for v in si['roster_verbs']) + '), and '
+        f'{len(si["maint_verbs"])} maintenance verbs '
+        '(' + ', '.join(f'`-{v}`' for v in si['maint_verbs']) + ').',
+        '- **Debate mode:** append `--debate` to run reacting rounds with named dissent.',
+        '',
+        '| Department | Prefix | Commands | Skill |',
+        '|------------|--------|---------:|-------|',
+    ]
+    for t in sorted(si['teams'], key=lambda x: x['slug']):
+        skill_rel = f'../systems/superintelligence/{t["slug"]}/SKILL.md'
+        lines.append(
+            f'| {t["name"]} | `/SI-{t["prefix"]}-*` | {si["per_team"]} | '
+            f'[`{t["slug"]}`]({skill_rel}) |'
+        )
+    lines += ['', 'Department persona counts and disclaimer: [`docs/personas/INDEX.md`](../docs/personas/INDEX.md).', '']
 
     out.write_text('\n'.join(lines))
     print(f'Wrote {out.relative_to(ROOT)}')
@@ -385,6 +532,7 @@ def write_systems_index(skills, agents):
     written, which left bundles the least legible part of the repository.
     """
     out = ROOT / 'systems' / 'INDEX.md'
+    defaults = set(_default_bundles())
     skills_by_bundle = defaultdict(int)
     for s in skills:
         if 'bundle' in s:
@@ -403,9 +551,32 @@ def write_systems_index(skills, agents):
                           if p.is_dir() and _shipped_dir(p)):
             n_cmds = len([c for c in list(d.glob('commands/*.md'))
                           + list(d.glob('commands/*/*.md')) if _shipped(c)])
+            pack_path = d / 'pack.json'
+            summary = ''
+            explicit_only = False
+            if pack_path.is_file() and _shipped(pack_path):
+                pdata = json.loads(pack_path.read_text(encoding='utf-8'))
+                summary = str(pdata.get('summary') or '').replace('|', '\\|')
+                explicit_only = bool(pdata.get('explicit_only'))
+            if base == 'adapters':
+                mode = 'adapter'
+            elif d.name in defaults:
+                mode = 'default'
+            elif explicit_only:
+                mode = f'opt-in (`--systems {d.name}`)'
+            elif skills_by_bundle.get(d.name, 0) == 0 and agents_by_bundle.get(d.name, 0) == 0 and n_cmds == 0:
+                mode = 'docs only'
+            else:
+                mode = f'opt-in (`--systems {d.name}`)'
+            readme_rel = None
+            if (d / 'README.md').is_file() and _shipped(d / 'README.md'):
+                readme_rel = link_from('systems', (d / 'README.md').relative_to(ROOT))
             containers.append({
                 'base': base,
                 'name': d.name,
+                'mode': mode,
+                'summary': summary,
+                'readme': readme_rel,
                 'skills': skills_by_bundle.get(d.name, 0),
                 'agents': agents_by_bundle.get(d.name, 0),
                 'commands': n_cmds,
@@ -413,16 +584,24 @@ def write_systems_index(skills, agents):
                           if f.is_file() and _ships(f) and _shipped(f)),
             })
 
+    default_list = ', '.join(f'`{b}`' for b in sorted(defaults))
     lines = ['# System Bundles Index', '',
              'Auto-generated. Run `python3 scripts/build-index.py` to refresh.', '',
-             'Bundles under `systems/` are opt-in via `install.sh --systems <name>`. '
-             'Directories under `adapters/` ship with their adapter instead and are not '
-             'selectable with that flag.', '',
-             '| Bundle | Location | Skills | Agents | Commands | Files |',
-             '|--------|----------|-------:|-------:|---------:|------:|']
+             f'**{len(defaults)} bundles install by default** ({default_list}). '
+             'Pass `--core-only` to skip all bundles, or `--systems <list>` to select an explicit subset '
+             '(including opt-in bundles such as `reverse-skill`). `/team` is part of core and needs no flag. '
+             'Directories under `adapters/` ship with their adapter instead and are not selectable with `--systems`.', '',
+             'Related indexes: [Skills](../skills/INDEX.md) · '
+             '[Commands](../commands/INDEX.md) · '
+             '[Personas](../docs/personas/INDEX.md) · '
+             '[Adapters](../adapters/INDEX.md)', '',
+             '| Bundle | Location | Install | Skills | Agents | Commands | Files | Summary |',
+             '|--------|----------|---------|-------:|-------:|---------:|------:|---------|']
     for c in containers:
-        lines.append(f'| {c["name"]} | `{c["base"]}/{c["name"]}/` | {c["skills"]} '
-                     f'| {c["agents"]} | {c["commands"]} | {c["files"]} |')
+        loc_text = f'`{c["base"]}/{c["name"]}/`'
+        loc = f'[{loc_text}]({c["readme"]})' if c['readme'] else loc_text
+        lines.append(f'| {c["name"]} | {loc} | {c["mode"]} | {c["skills"]} '
+                     f'| {c["agents"]} | {c["commands"]} | {c["files"]} | {c["summary"]} |')
     lines.append('')
 
     # Only flag inert entries under systems/. An adapter with no bundle skills is
@@ -432,10 +611,76 @@ def write_systems_index(skills, agents):
              if c['base'] == 'systems'
              and c['skills'] == 0 and c['agents'] == 0 and c['commands'] == 0]
     if inert:
-        lines += ['> **Advertised as a bundle but installs no artifacts:** '
+        lines += ['> **Documentation-only directories under `systems/`:** '
                   + ', '.join(f'`{n}`' for n in inert)
-                  + '. These directories hold documentation only, so passing them to '
+                  + '. These directories hold design notes and documentation only, so passing them to '
                     '`--systems` has no effect.', '']
+
+    out.write_text('\n'.join(lines))
+    print(f'Wrote {out.relative_to(ROOT)}')
+
+
+def write_personas_index(personas, si=None):
+    """Generate docs/personas/INDEX.md from git-tracked persona files and registry.json."""
+    out = ROOT / 'docs' / 'personas' / 'INDEX.md'
+    out.parent.mkdir(parents=True, exist_ok=True)
+    si = si or _si_surface()
+
+    total_personas = sum(personas.values())
+    total_depts = len(personas)
+    by_slug = {t['slug']: t for t in si['teams']}
+    total_cells = sum(by_slug.get(slug, {}).get('cells', 0) for slug in personas)
+
+    lines = [
+        '# Personas Index',
+        '',
+        'Auto-generated. Run `python3 scripts/build-index.py` to refresh.',
+        '',
+        f'**Total: {total_personas} personas across {total_depts} departments ({total_cells} expertise cells)** '
+        f'and **{si["generated_total"]} generated `/SI-*` commands**.',
+        '',
+        '> Personas are modeled on the public writing of named experts and are not those people\'s '
+        'views or endorsement. See [`systems/superintelligence/DISCLAIMER.md`](../../systems/superintelligence/DISCLAIMER.md). '
+        'To request removal or correction of a persona, see [`TAKEDOWN.md`](TAKEDOWN.md).',
+        '',
+        'Related indexes: [Skills](../../skills/INDEX.md) · '
+        '[Commands](../../commands/INDEX.md) · '
+        '[Systems](../../systems/INDEX.md) · '
+        '[Super Intelligence overview](../../systems/superintelligence/README.md)',
+        '',
+        '## Departments',
+        '',
+        '| Department | Command prefix | Personas | Cells | Skill | Roster |',
+        '|------------|----------------|---------:|------:|-------|--------|',
+    ]
+
+    ordered = sorted(personas.items(), key=lambda kv: (-kv[1], kv[0]))
+    for slug, count in ordered:
+        info = by_slug.get(slug, {})
+        name = info.get('name', slug)
+        prefix = f'`/SI-{info["prefix"]}-*`' if 'prefix' in info else '—'
+        cells = info.get('cells', 0)
+        skill_p = ROOT / 'systems' / 'superintelligence' / slug / 'SKILL.md'
+        roster_p = ROOT / 'systems' / 'superintelligence' / slug / 'ROSTER.md'
+        skill_cell = f'[`SKILL.md`]({link_from("docs/personas", skill_p.relative_to(ROOT))})' if skill_p.is_file() and _shipped(skill_p) else '—'
+        roster_cell = f'[`ROSTER.md`]({link_from("docs/personas", roster_p.relative_to(ROOT))})' if roster_p.is_file() and _shipped(roster_p) else '—'
+        lines.append(f'| {name} | {prefix} | {count} | {cells} | {skill_cell} | {roster_cell} |')
+
+    lines += [
+        '',
+        '## How panels are assembled',
+        '',
+        '- **Stage A (team routing):** [`meta_select.py`](../../systems/superintelligence/scripts/meta_select.py) '
+        'scores a prompt against team and cell descriptions in [`registry.json`](../../systems/superintelligence/registry.json) '
+        'using local embeddings with automatic keyword fallback.',
+        '- **Stage B (persona seating):** the orchestrator seats 16–32 personas weighted 0.40 domain fit, '
+        '0.30 cell coverage, and 0.30 productive conflict.',
+        '- **Debate mode (`--debate`):** runs reacting rounds along declared productive-conflict pairs and '
+        'returns a decision matrix with cited stances and named dissent.',
+        '',
+        'Full `/SI-*` command surface: [`commands/INDEX.md`](../../commands/INDEX.md#generated-si-commands).',
+        '',
+    ]
 
     out.write_text('\n'.join(lines))
     print(f'Wrote {out.relative_to(ROOT)}')
@@ -564,11 +809,13 @@ def main():
     agents = collect_agents()
     personas = collect_personas()
     adapters = collect_adapters()
+    si = _si_surface()
 
     write_skills_index(skills)
-    write_commands_index(commands)
+    write_commands_index(commands, si)
     write_agents_index(agents)
     write_systems_index(skills, agents)
+    write_personas_index(personas, si)
     write_by_domain_views(skills)
     write_asset_counts(skills, commands, agents, personas, adapters)
     print(f'\nDone. Skills: {len(skills)} · Commands: {len(commands)} · '

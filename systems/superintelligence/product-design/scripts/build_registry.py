@@ -117,8 +117,7 @@ def build_persona_index(persona_files):
             "public_stances_count": length_of(fm.get("public_stances")),
             "confidence": fm.get("confidence"),
             "last_verified": str(fm.get("last_verified", "")),
-            "voice_style_excerpt": (fm.get("voice_style", "") or "").strip().splitlines()[0][:160]
-            if fm.get("voice_style") else "",
+            "voice_style_excerpt": next(iter((fm.get("voice_style") or "").strip().splitlines()), "")[:160],
             "file_path": f"superintelligence/product-design/personas/{path.name}",
             "research_dir": f"superintelligence/product-design/research/{slug}/",
         }

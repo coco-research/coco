@@ -1,0 +1,51 @@
+{
+  "schema": 1,
+  "counts": {
+    "personas": 519,
+    "departments": 13,
+    "skills": 239,
+    "commands": 389,
+    "agents": 41,
+    "by_department": {
+      "ai": 59,
+      "climate-energy": 34,
+      "data-analytics": 30,
+      "education-edtech": 29,
+      "engineering": 72,
+      "finance": 47,
+      "gtm": 23,
+      "healthcare-life-sciences": 30,
+      "legal-ip": 33,
+      "product-design": 56,
+      "risk-compliance": 30,
+      "strategy": 30,
+      "trading": 46
+    }
+  },
+  "images": [
+    {
+      "file": "docs/readme/frontdoor-hero-light.png",
+      "width": 1600,
+      "height": 880,
+      "sha256": "5535c7d91804a3163cc1b2c006c8000ac10d8cdf4fca0f2ee34efa9fe7ab42f5"
+    },
+    {
+      "file": "docs/readme/frontdoor-hero-dark.png",
+      "width": 1600,
+      "height": 880,
+      "sha256": "b4205f1527480f96f3067da2f3a84926c90f72614b65a9ab44a50ea50d38d7c1"
+    },
+    {
+      "file": "docs/readme/frontdoor-board-light.png",
+      "width": 1600,
+      "height": 1258,
+      "sha256": "0d78ad0d6dad6da7dd134ddcc335ce8096361a7474173ae14fc95958aac49a69"
+    },
+    {
+      "file": "docs/readme/frontdoor-board-dark.png",
+      "width": 1600,
+      "height": 1258,
+      "sha256": "fc00540e5551cec8e38e92b57489953145381ac8261bef134b41235f02c4acc4"
+    }
+  ]
+}

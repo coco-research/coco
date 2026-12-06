@@ -82,9 +82,12 @@ def check_root(root: Path) -> list[str]:
         )
 
     readme = readme_path.read_text(encoding="utf-8")
-    m = re.search(r'<img\s+[^>]*src="docs/readme/hero-dark\.png"[^>]*>', readme)
+    # The README hero is this banner or the front-door hero from
+    # docs/readme/render-frontdoor.mjs (checked by tests/check-frontdoor-images.py).
+    m = re.search(r'<img\s+[^>]*src="docs/readme/(?:hero-dark|frontdoor-hero-light)\.png"[^>]*>', readme)
     if not m:
-        errors.append('README.md does not reference <img src="docs/readme/hero-dark.png">')
+        errors.append('README.md does not reference <img src="docs/readme/hero-dark.png"> '
+                      'or <img src="docs/readme/frontdoor-hero-light.png">')
     else:
         tag = m.group(0)
         am = re.search(r'alt="([^"]*)"', tag)
@@ -191,6 +194,19 @@ def main(argv: list[str]) -> int:
         for e in errs:
             print("FAIL:", e)
         return 1
+    if (root / "docs" / "readme" / "frontdoor-counts.json").is_file():
+        # CI runs this file, so it also runs the front-door image check.
+        import importlib.util
+        spec = importlib.util.spec_from_file_location(
+            "check_frontdoor_images", Path(__file__).with_name("check-frontdoor-images.py"))
+        frontdoor = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(frontdoor)
+        ferrs = frontdoor.check_root(root)
+        for e in ferrs:
+            print("FAIL:", e)
+        if ferrs:
+            return 1
+        print("PASS: front-door images match docs/asset-counts.json (tests/check-frontdoor-images.py)")
     meta = json.loads((root / "docs" / "readme" / "hero-counts.json").read_text(encoding="utf-8"))
     print(f"PASS: hero-dark.png ({meta['width']}x{meta['height']}, sha256={meta['sha256'][:12]}) "
           f"matches docs/asset-counts.json ({meta['text']})")

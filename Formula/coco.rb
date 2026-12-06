@@ -14,13 +14,13 @@
 class Coco < Formula
   desc "Open-core AI workflow framework — skills, agents, commands, multi-agent orchestration"
   homepage "https://github.com/coco-research/coco"
-  url "https://github.com/coco-research/coco/archive/refs/tags/v2.1.0.tar.gz"
-  sha256 "1efbc07ce7f47c6ed72b12763f85f275f5b2f4a370741cfe74563f4406d99475"
+  url "https://github.com/coco-research/coco/archive/refs/tags/v2.6.0.tar.gz"
+  sha256 "36250192a5bc7e44a0b6b904d394a3ea33447405d6285b3fa072ddffd3975884"
   # Open-core on that tarball: Apache-2.0 core + proprietary Super Intelligence
   # (see LICENSE and systems/superintelligence/LICENSE). Not a single SPDX
   # identifier. Releases before 2026-11-05 (v1.10.0 and earlier) remain under MIT.
   license :cannot_represent
-  version "2.1.0"
+  version "2.6.0"
 
   depends_on "git"
   depends_on "bash"

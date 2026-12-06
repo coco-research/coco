@@ -46,6 +46,7 @@ P, D, PUB = 'personas', 'departments', 'data/product-pages-public.json'
 
 # (file, pattern, one key per capture group)
 PLACES = [
+    ('README.md', r'Summon an advisory board of (\d+) world-class minds', (P,)),
     ('README.md', r'(\d+) personas across (\d+) departments, \*\*(\d+) skills\*\*\[\^installed\]', (P, D, 'skills')),
     ('README.md', r'badge/personas-(\d+)-', (P,)),
     ('README.md', r'shields\.io/badge/skills-(\d+)-', ('skills',)),

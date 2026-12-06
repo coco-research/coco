@@ -228,8 +228,8 @@ function heroHtml(t) {
     <div class="upper">
       <div>
         <div class="brand">${mark(44)}<span class="label">COCO SUPER INTELLIGENCE</span></div>
-        <h1 data-fit><span>Summon an advisory board</span><span>of <span class="num" style="display:inline">${counts.personas}</span> world-class minds.</span></h1>
-        <p class="sub">Ask a hard question inside your coding agent. A routed panel debates it and returns a decision with named dissent.</p>
+        <h1 data-fit><span>Your next hard call,</span><span>argued by a panel.</span></h1>
+        <p class="sub">Ask inside your coding agent. A panel routed from ${counts.departments} departments debates it and returns one recommendation with named dissent.</p>
       </div>
       <div class="card">
         <div class="cmd mono">/SI-Decide</div>

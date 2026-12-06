@@ -1,6 +1,6 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/readme/frontdoor-hero-dark.png">
-  <img src="docs/readme/frontdoor-hero-light.png" width="100%" alt="Coco Super Intelligence. Summon an advisory board of 519 world-class minds. 519 PERSONAS | 239 SKILLS | 389 COMMANDS, 13 departments, 41 agents. A real /SI-Decide run on a REST-to-GraphQL question returned a conditional no with two named dissenters.">
+  <img src="docs/readme/frontdoor-hero-light.png" width="100%" alt="Coco Super Intelligence. Your next hard call, argued by a panel. 519 PERSONAS | 239 SKILLS | 389 COMMANDS, 13 departments, 41 agents. A real /SI-Decide run on a REST-to-GraphQL question returned a conditional no with two named dissenters.">
 </picture>
 
 # Summon an advisory board of 519 world-class minds

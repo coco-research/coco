@@ -1,0 +1,29 @@
+# Positioning Note: Coco Super Intelligence
+
+> Snapshot base: `coco-research/coco` `main` (`v2.5.0`, `519` personas / `13` departments / `98` cells, `239` skills [`201` default on Claude Code], `389` commands [`47` shipped + `342` `/SI-*`], `41` subagents, `15` rules, `16` install adapters, `19` MCP harness connectors).
+
+## 1. Who It Is For
+
+- **Senior engineers, tech leads, and solo builders** who already work inside Claude Code, Cursor, Codex, VS Code, or another MCP-capable coding agent and need structured second opinions on architectural, security, product, or GTM tradeoffs without leaving their terminal.
+- **Small product and engineering teams** who want repeatable planning, TDD, code verification, documentation, and release gates that survive `/clear` and work across mixed editors (Claude Code + Cursor + Codex) without forcing everyone onto one proprietary IDE.
+- **Privacy-conscious and enterprise developers** who refuse hosted prompt clouds, unverified `curl | sh` scripts, or mystery telemetry, and require inspectable local Markdown/YAML workflows, atomic rollback installs, and explicit licensing boundaries.
+
+## 2. The One-Line Pitch
+
+**Summon an advisory board of 519 world-class minds inside the AI coding tool you already run — then execute the verdict with 239 skills, 7-gate `/team` delivery pipelines, and disk-persistent state that stays on your machine.**
+
+## 3. Why It Beats the Alternatives (Repo-Backed Facts Only)
+
+| Alternative pattern | Common failure mode | How Coco Super Intelligence beats it (verified in tree) |
+|---|---|---|
+| **Single-model chat / default coding agent** | Averages away tradeoffs into a polite middle ground; forgets plans and decisions on every `/clear`. | **Conflict-routed expert debate + disk state:** `meta_select.py` routes `519` personas across `13` departments and `98` cells using `0.40` domain fit + `0.30` cell coverage + `0.30` productive conflict (`941` declared `productive_conflict_with` links). `--debate` runs up to 4 conflict-pair rounds, traces `2,497` of `2,516` stances to `evidence_url` sources, marks uncited claims `[extrapolated]`, preserves named dissent or honest `SPLIT` verdicts, and persists plans/decisions in `.planning/`, `.goal.md`, Brain SQLite, and M0 SQLite. |
+| **Static "awesome-prompts" repos** | Copy-paste prose snippets that models silently ignore; no verification, no install lifecycle, no cross-tool portability. | **Executable skills + fail-closed mechanical gates:** `239` structured skill folders (`ponytail` anti-overengineering suite, 7-category `code-verification`, commit-pinned `.arch/index.json` drift detection, 16-doc `pmstudio` ops suite, `cli-anything`, `visual-explainer`, `officecli`, `coco-ads`), 37 schema-enforced `/team` roles with `PROMPT-DEFENSE.md`, and `/team:ship`'s **7 hard gates** (worktree TDD `prove_red.py`, blind clean-checkout `verify_independent.py`, `[E<n>]` PR claim-evidence audit, 4 fail-closed Node hooks, plus optional OpenSSH `-Y` `coco-gate` sign-offs). |
+| **Single-IDE extensions or hosted agent frameworks** | Lock workflows to one editor or SaaS runtime; send prompts or configs through third-party infrastructure. | **Portable, local-first, zero-dep MCP:** Installs via **16 native adapters** (`install.sh`) AND ships a zero-dependency, offline, read-only stdio MCP server (`coco mcp` exposing `coco_board`, `coco_persona`, `coco_search`, `coco_skill`) with `coco connect` auto-configuration across **19 AI coding harnesses**. Files and state stay on disk; your coding agent keeps its own model provider; zero telemetry (optional daily GitHub version check disabled via `COCO_NO_UPDATE_CHECK=1`). |
+| **Unpinned dotfiles / `curl \| sh` installers** | Float on `main`, clobber user settings, leave orphaned symlinks behind, or bundle unaudited third-party scripts. | **Hardened install & supply-chain engineering:** `npx cocosuperintelligence` clones a pinned release tag (`v2.5.0`), supports `--dry-run` across all 16 adapters, takes an exclusive `flock` lock and rolls back atomically on Claude Code, refuses to overwrite user files or `settings.json`, detects org managed settings without reading them, sweeps only `"${CLONE}/*"` symlinks on uninstall, locks 25 vendored dependencies in `data/vendor-lock.json`, and strips upstream autostart/obedience tooling from opt-in `reverse-skill`. |
+
+## 4. Front-Door Marketing Architecture
+
+1. **Lead with the unmistakable hook (above the fold):** Pair the owner-cleared headline (*"Summon an advisory board of 519 world-class minds"*) with a compact `1600×620` dark/light **Flat Signal** hero unified with `cocoresearch.org` — showing live counts (`519` personas, `239` skills, `389` commands, `16/19` tools), the convergence debate visual, and `$ npx cocosuperintelligence` in one screen.
+2. **Prove it immediately with real, honest output:** Show the anonymized real `/SI-Decide` debate transcript (dark + light) and local `meta_select.py` capture right after Quick Start — including what it honestly admits (offline keyword fallback, `[extrapolated]` markers, named dissent) to build immediate developer trust.
+3. **Connect the board to daily shipping:** Explain *What Coco Is (and Isn't)* in two sentences, showcase the 13-department live bento board (`519` personas / `98` cells), two GitHub-native Mermaid diagrams (full architecture + `/SI-Decide` flow), a task-oriented workflow table, and structured links into generated index pages (`skills/INDEX.md`, `commands/INDEX.md`, `docs/personas/INDEX.md`, `systems/INDEX.md`, `adapters/INDEX.md`, `docs/INDEX.md`).
+4. **Keep visual assets permanently drift-free:** Every count-bearing README graphic (hero, 3-step loop, 13-department board in both dark and light modes) is rendered deterministically from `docs/asset-counts.json` by `docs/readme/render-hero.mjs` and verified byte-for-byte in CI by `tests/check-hero-banner.py`.

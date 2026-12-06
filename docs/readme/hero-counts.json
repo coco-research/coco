@@ -1,13 +1,66 @@
 {
-  "schema": 1,
+  "schema": 2,
   "image": "docs/readme/hero-dark.png",
   "width": 1600,
-  "height": 900,
-  "sha256": "ab2bcd2eb92cdd0d983cd59969f951f8442b0f6cd1794e1e62e6d5b5e6d65363",
+  "height": 620,
+  "sha256": "e54c19205ffbc7da41ea6989bc03438273fcb92a90ee7ad41420d527fa79db69",
   "counts": {
     "personas": 519,
+    "departments": 13,
+    "cells": 98,
     "skills": 239,
-    "commands": 389
+    "delivered_skills": 201,
+    "commands": 389,
+    "agents": 41,
+    "adapters": 16,
+    "mcp_harnesses": 19
   },
-  "text": "519 PERSONAS | 239 SKILLS | 389 COMMANDS"
+  "by_department": {
+    "ai": 59,
+    "climate-energy": 34,
+    "data-analytics": 30,
+    "education-edtech": 29,
+    "engineering": 72,
+    "finance": 47,
+    "gtm": 23,
+    "healthcare-life-sciences": 30,
+    "legal-ip": 33,
+    "product-design": 56,
+    "risk-compliance": 30,
+    "strategy": 30,
+    "trading": 46
+  },
+  "text": "519 PERSONAS | 239 SKILLS | 389 COMMANDS",
+  "assets": {
+    "docs/readme/hero-dark.png": {
+      "width": 1600,
+      "height": 620,
+      "sha256": "e54c19205ffbc7da41ea6989bc03438273fcb92a90ee7ad41420d527fa79db69"
+    },
+    "docs/readme/hero-light.png": {
+      "width": 1600,
+      "height": 620,
+      "sha256": "a91a3e3b2ebb46774f3b1643f7d160e383f0caa4b231897f189ecf51b3d7a350"
+    },
+    "docs/readme/local-first-dark.png": {
+      "width": 1600,
+      "height": 380,
+      "sha256": "f6828e01cff3f7b4d4f45923f0e5050829238f6cd1bfcd0e9c8d00d93e3ab806"
+    },
+    "docs/readme/local-first-light.png": {
+      "width": 1600,
+      "height": 380,
+      "sha256": "710e0d6b043c307854224a92bd2cc85efa4bb1e2d1ba5c92203daf3a29cc97c3"
+    },
+    "docs/readme/board-strip-dark.png": {
+      "width": 1600,
+      "height": 540,
+      "sha256": "3b9774f44714838ad142b4b2861617ff594984ed2a65a6d5f6e9ae27eadb3a04"
+    },
+    "docs/readme/board-strip-light.png": {
+      "width": 1600,
+      "height": 540,
+      "sha256": "a2917a8bcda20c6ca9cc25e97ba62495d34fc28be47338d62b2a24c41f1bf792"
+    }
+  }
 }

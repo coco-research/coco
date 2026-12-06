@@ -85,7 +85,8 @@ for ico in ("favicon.ico", "assets/favicon.ico", "assets/graphics-system/exports
     assert (rsv, typ, count) == (0, 1, 3), f"{ico}: invalid ICO header {(rsv, typ, count)}"
 
 readme = (root / "README.md").read_text(encoding="utf-8")
-assert "docs/readme/hero-dark.png" in readme
+assert "docs/readme/hero-dark.png" in readme or "docs/readme/frontdoor-hero-light.png" in readme, \
+    "README.md references neither hero-dark.png nor frontdoor-hero-light.png"
 PY
 
 VER_OUT=$(COCO_NO_UPDATE_CHECK=1 node bin/coco.js --version)

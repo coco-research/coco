@@ -4,6 +4,42 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 ---
 
+## [2.6.0](https://github.com/coco-research/coco/compare/v2.5.0...v2.6.0) (2026-12-06)
+
+
+### Features
+
+* **install:** add opt-in --agents-skills shared skill linker ([#494](https://github.com/coco-research/coco/issues/494)) ([6b24548](https://github.com/coco-research/coco/commit/6b24548df75cd98033bc759326a5f71db2052b4d))
+* **personas:** add five climate and energy personas ([#638](https://github.com/coco-research/coco/issues/638)) ([65e4e13](https://github.com/coco-research/coco/commit/65e4e138d00368b5121acc3bf1b1b217a121f9c4))
+* **personas:** add five healthcare and life sciences personas ([#633](https://github.com/coco-research/coco/issues/633)) ([0d0fad8](https://github.com/coco-research/coco/commit/0d0fad8e24553e0aff3b0306b28e65d8771047d5))
+* **personas:** add four climate and energy personas ([#641](https://github.com/coco-research/coco/issues/641)) ([f5b5f5a](https://github.com/coco-research/coco/commit/f5b5f5aa64b9a21e0a1335628e0fe78a1a886d67))
+* **personas:** add four legal and IP personas ([#646](https://github.com/coco-research/coco/issues/646)) ([f7feb25](https://github.com/coco-research/coco/commit/f7feb2544b059ba75c1cb278beb014226a1c041e))
+* **personas:** add four personas across engineering, data and strategy ([#645](https://github.com/coco-research/coco/issues/645)) ([6c0e8fd](https://github.com/coco-research/coco/commit/6c0e8fd3648fc8f9a168ca0390f5b404f77a8105))
+* **personas:** release four held legal and IP personas ([#644](https://github.com/coco-research/coco/issues/644)) ([4e739c0](https://github.com/coco-research/coco/commit/4e739c0e9a1b29af0b74011fc2a4708c6418f49a))
+* **personas:** require the opt-out list and test it ([#622](https://github.com/coco-research/coco/issues/622)) ([2e64e44](https://github.com/coco-research/coco/commit/2e64e44a840b71e953eb14ecb6532018897eafc8))
+* **scripts:** add persona evidence tools (fetch, evidence, quotes, urls) ([#631](https://github.com/coco-research/coco/issues/631)) ([9ed53f8](https://github.com/coco-research/coco/commit/9ed53f8f80367a4daf19088dc68bafce0a1f2f3e))
+* **si:** add four Education & EdTech personas ([#635](https://github.com/coco-research/coco/issues/635)) ([d17a28e](https://github.com/coco-research/coco/commit/d17a28eaddf73b3d0f483585731de884f1259e41))
+* **skills:** vendor Ponytail skills with MIT attribution and NOTICE ([#632](https://github.com/coco-research/coco/issues/632)) ([7fecf28](https://github.com/coco-research/coco/commit/7fecf288200be14b389a7e858341c526d843fff7))
+* **skills:** vendor two spec-driven development skills with MIT attribution ([#619](https://github.com/coco-research/coco/issues/619)) ([57a3c13](https://github.com/coco-research/coco/commit/57a3c1316f80851a521702128531587da7d112c3))
+
+
+### Bug Fixes
+
+* **counts:** sync-counts.py writes skill totals and the skills badge from the count files ([#627](https://github.com/coco-research/coco/issues/627)) ([333bcde](https://github.com/coco-research/coco/commit/333bcde485f102ce5a33773dc9f4e26d2b3713f7))
+* **personas:** label the example transcripts in ai personas ([#565](https://github.com/coco-research/coco/issues/565)) ([82e17ce](https://github.com/coco-research/coco/commit/82e17ce90e5b66ba5bc5d50b11a62d11b8f3186d))
+* **personas:** label the example transcripts in engineering personas ([#564](https://github.com/coco-research/coco/issues/564)) ([de35431](https://github.com/coco-research/coco/commit/de35431b69db86a364b6f7e7bad0d2d39b4024ab))
+* **personas:** label the example transcripts in product-design personas ([#563](https://github.com/coco-research/coco/issues/563)) ([40ec98f](https://github.com/coco-research/coco/commit/40ec98f2fa36a62875f86907650736c1fefeb1c6))
+* **personas:** remove a template age band from one persona ([#642](https://github.com/coco-research/coco/issues/642)) ([1b0aa18](https://github.com/coco-research/coco/commit/1b0aa18cf82e0dc2ed5b354fe65878caa67e9cca))
+* **personas:** remove leftover unsupported sentence from james-popham ([#636](https://github.com/coco-research/coco/issues/636)) ([e19f81e](https://github.com/coco-research/coco/commit/e19f81e1f5b589b1f0a7b437c8f78849e85ffa21))
+* **personas:** remove spans that rested on removed death years ([#639](https://github.com/coco-research/coco/issues/639)) ([dfe919a](https://github.com/coco-research/coco/commit/dfe919ab2d65eec86983e6f01e26e93270832505))
+* **personas:** remove template age bands from 79 personas ([#640](https://github.com/coco-research/coco/issues/640)) ([60e7873](https://github.com/coco-research/coco/commit/60e78736e73b9ddc8e088cf681ab07266197445c))
+* **personas:** remove unsupported birth and death years from three personas ([#637](https://github.com/coco-research/coco/issues/637)) ([8f62f9f](https://github.com/coco-research/coco/commit/8f62f9f0f4d9f921f16257aa01161a327e6fb14c))
+* **personas:** remove unsupported lines from six education personas ([#634](https://github.com/coco-research/coco/issues/634)) ([8e8b464](https://github.com/coco-research/coco/commit/8e8b4646421defa63eb86fa8f01cf8c2090c43b2))
+* **personas:** replace named company references in 21 files ([#643](https://github.com/coco-research/coco/issues/643)) ([f3a4a3e](https://github.com/coco-research/coco/commit/f3a4a3ea7b0ab81e0e298ea04fdf27e547b28c69))
+* **personas:** trim unsupported claims from the Tim Koller persona ([#647](https://github.com/coco-research/coco/issues/647)) ([0a2f523](https://github.com/coco-research/coco/commit/0a2f5230582fdbc47440549747f737cc55f253aa))
+* **release:** rebuild the release PR on every push to main ([#657](https://github.com/coco-research/coco/issues/657)) ([1338967](https://github.com/coco-research/coco/commit/133896759cf3e5f3f82e255237eef6d8b51b9c28))
+* **si:** held personas never route; check-registry-files enforces it for every team ([#628](https://github.com/coco-research/coco/issues/628)) ([#630](https://github.com/coco-research/coco/issues/630)) ([1ec6004](https://github.com/coco-research/coco/commit/1ec6004c9eeb825cbd0d35b0cb85e9d986b218f6))
+
 ## [2.5.0](https://github.com/coco-research/coco/compare/v2.4.0...v2.5.0) (2026-11-29)
 
 

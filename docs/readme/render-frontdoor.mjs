@@ -93,7 +93,10 @@ const departments = Object.entries(counts.by_department).map(([id, n]) => {
   if (!existsSync(regPath)) throw new Error('Missing registry for department ' + id + ': ' + regPath)
   if (!SUMMARIES[id]) throw new Error('No summary for department ' + id + '; add one to SUMMARIES')
   const reg = JSON.parse(readFileSync(regPath, 'utf8'))
-  const name = String(reg.team_name).replace(/ Super Intelligence Team$/, '')
+  if (typeof reg.team_name !== 'string' || !reg.team_name) {
+    throw new Error('Invalid or missing team_name for department ' + id + ': ' + regPath)
+  }
+  const name = reg.team_name.replace(/ Super Intelligence Team$/, '')
   return { id, n, name, summary: SUMMARIES[id] }
 }).sort((a, b) => b.n - a.n || a.name.localeCompare(b.name))
 

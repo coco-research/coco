@@ -198,7 +198,7 @@ jobs:
         run: |
           python3 scripts/build-index.py
           # confirm all expected outputs exist
-          for f in skills/INDEX.md commands/INDEX.md agents/INDEX.md systems/INDEX.md docs/by-domain/pm.md docs/by-domain/engineering.md; do
+          for f in skills/INDEX.md commands/INDEX.md agents/INDEX.md systems/INDEX.md docs/personas/INDEX.md docs/by-domain/pm.md docs/by-domain/engineering.md; do
             test -f "$f" || { echo "Missing: $f"; exit 1; }
           done
           echo "INDEX files generated successfully."
@@ -208,15 +208,20 @@ jobs:
           python3 scripts/build-index.py
           # systems/INDEX.md is generated too and was previously omitted from this gate, so it
           # could drift silently for as long as nobody happened to regenerate and look.
-          if ! git diff --quiet skills/INDEX.md commands/INDEX.md agents/INDEX.md systems/INDEX.md docs/by-domain/; then
+          if ! git diff --quiet skills/INDEX.md commands/INDEX.md agents/INDEX.md systems/INDEX.md docs/personas/INDEX.md docs/by-domain/; then
             echo "INDEX files are out of date. Run: python3 scripts/build-index.py"
-            git diff skills/INDEX.md commands/INDEX.md agents/INDEX.md systems/INDEX.md docs/by-domain/ | head -50
+            git diff skills/INDEX.md commands/INDEX.md agents/INDEX.md systems/INDEX.md docs/personas/INDEX.md docs/by-domain/ | head -50
             exit 1
           fi
           echo "INDEX files up to date."
 
       - name: Verify shipped asset counts match generated truth
         run: bash tests/check-asset-counts.sh
+
+      - name: Verify README hero banner counts stay in sync
+        run: |
+          python3 tests/check-hero-banner.py
+          python3 tests/check-hero-banner.py --self-test
 
       - name: Verify held SI personas stay unregistered in team registries
         run: python3 tests/check-registry-held.py

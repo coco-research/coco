@@ -1,103 +1,128 @@
+<div align="center">
+
+<img src="docs/readme/hero-dark.png" alt="Coco Super Intelligence: 519 PERSONAS | 239 SKILLS | 389 COMMANDS — LOCAL. OPEN-CORE. NO TELEMETRY." width="1600">
+
 # Coco Super Intelligence
 
-519 personas across 13 departments, **239 skills**[^installed] and **389 commands** in the full catalog (coco 2.5.0, 2026-11-29). <!-- x-release-please-version-date -->
+### Agent skills, slash commands, and an advisory board of 519 expert personas — right inside your AI coding session.
 
-Agent skills, slash commands and subagents for Claude Code, Cursor, Codex and other AI coding agents. One command installs them into the tool you already use. Coco's files and state stay on your machine. Your coding agent still uses its own model provider.
+Coco Super Intelligence is a portable workflow layer for Claude Code, Cursor, Codex, and other AI coding tools (16 install adapters). Use repeatable skills, `/team` pipelines, and phased orchestration to plan, build, review, and ship — or convene a routed expert panel when a hard call needs structured debate. The full repository holds 519 personas across 13 departments, **239 skills**[^installed] and **389 commands** in the full catalog (coco 2.5.0, 2026-11-29), with disk-persistent state so plans and decisions survive every `/clear`. <!-- x-release-please-version-date -->
 
-```bash
-npx cocosuperintelligence
-```
+Open-core ([Apache-2.0 core](LICENSE) · [proprietary Super Intelligence](systems/superintelligence/LICENSE)) · files and state stay on your machine, your agent keeps its own model provider · no telemetry (optional daily GitHub version check, disable with `COCO_NO_UPDATE_CHECK=1`)
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/banner-si-dark.png">
-  <source media="(prefers-color-scheme: light)" srcset="assets/banner-si-light.png">
-  <img src="assets/banner-si-dark.png" width="100%" alt="Coco Super Intelligence by Coco Research — expert persona boards, skills, and verified workflows inside the coding agent you already use">
-</picture>
+<br>
 
-[![CI](https://img.shields.io/github/actions/workflow/status/coco-research/coco/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/coco-research/coco/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/coco-research/coco?style=flat-square&color=1234FF)](https://github.com/coco-research/coco/releases)
-[![Skills](https://img.shields.io/badge/skills-239-5F5F58?style=flat-square&labelColor=0B0B0B)](skills/)
-[![Commands](https://img.shields.io/badge/commands-389-5F5F58?style=flat-square&labelColor=0B0B0B)](commands/)
-[![Personas](https://img.shields.io/badge/personas-519-5F5F58?style=flat-square&color=5F5F58&labelColor=0B0B0B)](systems/superintelligence/)
-[![License](https://img.shields.io/badge/license-Apache--2.0-5F5F58?style=flat-square&labelColor=0B0B0B)](LICENSE)
+[![License: Apache-2.0 core](https://img.shields.io/badge/license-Apache--2.0%20core-5b6169?labelColor=0a0a0a&style=flat-square)](LICENSE)
+[![Version](https://img.shields.io/github/v/release/coco-research/coco?label=version&labelColor=0a0a0a&color=5b6169&style=flat-square)](https://github.com/coco-research/coco/releases)
+[![npm](https://img.shields.io/npm/v/cocosuperintelligence?labelColor=0a0a0a&color=5b6169&style=flat-square)](https://www.npmjs.com/package/cocosuperintelligence)
+[![Skills](https://img.shields.io/badge/skills-239-5b6169?labelColor=0a0a0a&style=flat-square)](skills/INDEX.md)
+[![Commands](https://img.shields.io/badge/commands-389-5b6169?labelColor=0a0a0a&style=flat-square)](commands/INDEX.md)
+[![Personas](https://img.shields.io/badge/personas-519-5b6169?labelColor=0a0a0a&style=flat-square)](docs/personas/INDEX.md)
+[![CI](https://img.shields.io/github/actions/workflow/status/coco-research/coco/ci.yml?branch=main&style=flat-square&label=CI&labelColor=0a0a0a&color=5b6169)](https://github.com/coco-research/coco/actions/workflows/ci.yml)
 
-Open-core: the core is [Apache-2.0](LICENSE), and Super Intelligence is [proprietary](systems/superintelligence/LICENSE). Relicensed from MIT to Apache-2.0 from 2026-11-05. Earlier releases remain under MIT. Files stay on your machine. No telemetry. A version check may contact GitHub once a day.
+<br>
 
-## Why it exists
+<p>
+&nbsp;&nbsp;<a href="#quick-start"><kbd> &nbsp; Install &nbsp; </kbd></a>&nbsp;&nbsp;
+<a href="#the-board"><kbd> &nbsp; The Board &nbsp; </kbd></a>&nbsp;&nbsp;
+<a href="docs/personas/INDEX.md"><kbd> &nbsp; Personas &nbsp; </kbd></a>&nbsp;&nbsp;
+<a href="#skills"><kbd> &nbsp; Skills &nbsp; </kbd></a>&nbsp;&nbsp;
+<a href="#commands"><kbd> &nbsp; Commands &nbsp; </kbd></a>&nbsp;&nbsp;
+<a href="#system-bundles"><kbd> &nbsp; Systems &nbsp; </kbd></a>&nbsp;&nbsp;
+<a href="#see-it-run"><kbd> &nbsp; Demos &nbsp; </kbd></a>
+</p>
 
-A hard call in a coding session usually gets one model's opinion, with no name on it and no record of who disagreed. CoCo seats a cross-team board of 519 personas, each modeled on the public writing of a named expert, answering from cited public stances, and returns one pick plus the dissent. They are not those people's views or endorsement. The same install carries the skills and commands that do the work after the verdict, and writes phase state to disk so a cleared chat does not erase the plan. It is not a new model and not a new harness. It installs into the one you already run.
+<br>
 
-## See it
+</div>
+
+<a id="see-it-run"></a>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/readme/si-decide-dark.png">
   <img src="docs/readme/si-decide-light.png" width="100%" alt="Terminal capture of /SI-Decide: Should a 10-person startup move its public REST API to GraphQL this quarter? Sixteen personas, shown as role archetypes from five departments, give positions, react in rounds, and return a conditional no with two named dissenters.">
 </picture>
 
-*Personas are modeled on the public writing of named experts and are not those people's views or endorsement. See the [persona disclaimer](systems/superintelligence/DISCLAIMER.md). To request removal or correction of a persona, see [docs/personas/TAKEDOWN.md](docs/personas/TAKEDOWN.md).*
+*An illustration built from a real `/SI-Decide` run (Claude Sonnet 5.5, 30 September 2026, US$0.41). Persona names are replaced with role archetypes and the output is trimmed for length; no other words are changed. Full output: [`docs/readme/terminal/si-decide-full.md`](docs/readme/terminal/si-decide-full.md). Note what it admits: the embedding router was offline, so it fell back to keywords, and stances applied beyond their source are marked extrapolated. Personas are modeled on the public writing of named experts and are not those people's views or endorsement — see [`systems/superintelligence/DISCLAIMER.md`](systems/superintelligence/DISCLAIMER.md) and [`docs/personas/TAKEDOWN.md`](docs/personas/TAKEDOWN.md).*
 
-An illustration built from a real `/SI-Decide` run (Claude Sonnet 5.5, 30 September 2026, US$0.41). Persona names are replaced with role archetypes and the output is trimmed for length; no other words are changed. The full output, with the same replacements, is in [`docs/readme/terminal/si-decide-full.md`](docs/readme/terminal/si-decide-full.md). Note what it admits: the embedding router was offline, so it fell back to keywords, and stances applied beyond their source are marked *extrapolated*.
+<details>
+<summary><strong>Real local Stage-A routing capture (<code>meta_select.py</code>)</strong></summary>
+
+<br>
 
 <img src="docs/assets/dogfood-si.gif" width="720" alt="Terminal recording of a local meta_select.py Stage-A run. The embedding endpoint was unavailable, so routing takes the keyword-fallback path.">
 
 *A real `meta_select.py` Stage-A run on this machine. The embedding router was offline (`Connection refused`), so this shows the keyword-fallback routing path (`method: keyword`, `degraded: true`), not embed cosine.*
 
+</details>
+
+---
+
+<a id="install"></a>
+
 ## Quick start
 
-Prerequisites: git, bash, Node.js 14 or newer (for `npx`), and python3 (it generates the `/SI-*` commands).
+Coco is not a new model or a new agent harness — it is Markdown and YAML that installs into the AI coding tool you already run. Prerequisites: `git`, `bash`, Node.js 14+ (for `npx`), and `python3` (generates the `/SI-*` commands).
 
-`npx cocosuperintelligence` installs the latest release. It clones the pinned release tag (currently `v2.5.0`, not floating `main`) into `./coco` of the current directory, then runs `install.sh`. Run it from your home folder, so the clone is `~/coco` and not a folder inside another project. On a fresh machine it took about 3 minutes, including the download. <!-- x-release-please-version -->
+Install the latest pinned release (`v2.5.0`) into `./coco` and wire it into your coding tool, then open a session and run your first command: <!-- x-release-please-version -->
 
 ```bash
+# 1. Install from your home folder (clones the pinned release into ~/coco and runs install.sh)
 npx cocosuperintelligence
-```
 
-Open Claude Code and run:
-
-```bash
+# 2. Open Claude Code, Cursor, or Codex and run a command or skill
+/team:plan Build a CLI for AWS cost monitoring
 /SI-Decide "Should a 10-person startup move its public REST API to GraphQL this quarter?"
 ```
 
-Newest main, which is ahead of that pin:
+Measured on main, a default Claude Code install delivers 201 of the 239 skills (the rest are the opt-in security pack and Cursor-only skills), 389 commands and 41 agents ([`docs/delivered-counts.json`](docs/delivered-counts.json)). Per-adapter setup and exact delivered counts live in [`docs/install.md`](docs/install.md) and [`adapters/INDEX.md`](adapters/INDEX.md).
 
-```bash
-git clone https://github.com/coco-research/coco.git ~/coco && bash ~/coco/install.sh
-```
+<details>
+<summary><strong>Other install paths, flags, updates, and uninstall</strong></summary>
 
-Adapter flags and bundle selection: [`docs/install.md`](docs/install.md).
+<br>
 
-After installation, `coco suggest-skills` reads repeated workflows from the local
-learning store and prints up to three suggestions from the past week. Use
-`coco suggest-skills --draft` to write reviewable `SKILL.md` stubs in a new temporary
-folder. It makes no network or model calls and does not install the suggestions.
+- **Interactive pack picker:** In a terminal, `npx cocosuperintelligence` lists the packs (`core`, `gsd`, `brain`, `cognee`, `hyperframes`, `si`, and `m0` ticked; `reverse-skill` unticked) and asks one `[Y/n]`. Pass `--packs gsd,brain` to pick specific packs, `--all` for everything, `--yes` for non-interactive defaults, or `--uninstall --packs gsd` to preview and remove a pack.
+- **From a git clone (newest `main`):**
+  ```bash
+  git clone https://github.com/coco-research/coco.git ~/coco && bash ~/coco/install.sh
+  ```
+  Auto-detects your editor. Override with `--adapter cursor` (16 adapters total), narrow bundles with `--systems gsd,brain`, skip all bundles with `--core-only`, or opt into the security pack with `--systems reverse-skill`.
+- **Remote bootstrap (same pinned release tag, asks `y` before running `install.sh`):**
+  ```bash
+  bash <(curl -fsSL https://raw.githubusercontent.com/coco-research/coco/main/bin/coco-bootstrap.sh)
+  ```
+- **Update:** `npx cocosuperintelligence@latest update` checks out the latest `vX.Y.Z` release tag; a git clone updates with `git pull --ff-only && bash install.sh`. `bash scripts/check-update.sh` checks GitHub at most once a day with no telemetry (`COCO_NO_UPDATE_CHECK=1` turns it off).
+- **Uninstall:** Removes only symlinks whose target is inside this clone. Run from the clone root:
+  ```bash
+  CLONE="$(pwd)"
+  find ~/.claude ~/.cursor ~/.grok ~/.copilot -type l -lname "${CLONE}/*" -delete
+  for app in "Code" "Code - Insiders" "VSCodium" "VSCodium - Insiders"; do for base in "$HOME/Library/Application Support" "${XDG_CONFIG_HOME:-$HOME/.config}"; do [ -d "$base/$app/User" ] && find "$base/$app/User" -type l -lname "${CLONE}/*" -delete; done; done
+  ```
+  Hermes profiles live under `~/.hermes/profiles`; use the same `"${CLONE}/*"` prefix there. Uninstall leaves generated `SI*.md` files and the `<!-- coco:rules-start -->` / `<!-- coco:rules-end -->` rules block in `CLAUDE.md` untouched so you can remove them explicitly.
 
-## What it does
+</details>
 
-- Get one clear pick on a hard call, with the disagreement named and each stance cited.
-- Ask in one line. `/SI-Decide` seats 16-32 of 519 personas across 13 departments. Add `--debate` for reaction rounds.
-- Keep going after `/clear`. Decisions, phase state, and progress stay on disk.
-- Install into Claude Code, Cursor, Codex, VS Code, or another adapter. Your model and your keys stay yours.
-- Carry the verdict into the work: planning, review, verification, PRDs, and a pull request, with gates that have real exit codes.
-- Stay local. CoCo adds no analytics. Set `COCO_NO_UPDATE_CHECK=1` to skip the daily GitHub version check.
+---
 
-## How it works
+## How to use it day to day
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/readme/how-it-works-dark.svg">
-  <img src="docs/readme/how-it-works-light.svg" width="100%" alt="From /SI-Decide through an orchestrator seating 16-32 personas to a decision, with a dashed named-dissent branch off the debate step">
-</picture>
+Most work uses skills, `/team` commands, and phased workflows — then calls an expert panel when a decision has real tradeoffs.
 
-You type a question. The orchestrator scores 519 personas across 13 departments on domain fit, cell coverage, and productive conflict, then seats 16-32. Each seated persona is modeled on the public writing of a named expert, answers from cited public stances, and is not that person's views or endorsement. `--debate` adds reaction rounds before the tally. The decision is one pick, the dissents are named, and a stance check flags anything that does not trace to a source.
+| Task | What to run | What happens |
+|---|---|---|
+| **Draft a PRD** | `"Use the prd-generator skill to write a PRD for a habit-tracking app."` | Invokes `prd-generator` to build a structured specification before writing code. |
+| **Plan, fix, review, or ship with `/team`** | `/team:plan Build a CLI for AWS cost monitoring` | Runs a 4-layer team pipeline (`plan`, `develop`, `fix`, `review`, `verify`, `ship`) with verification gates. |
+| **Run a multi-phase project (GSD)** | `/gsd-new-project` → `/gsd-plan-phase` → `/gsd-execute-phase` | Tracks milestones, phases, and verification in `.planning/` so work survives `/clear`. |
+| **Hold a goal across sessions** | `/coco:goal` | Reads or updates `.goal.md` so the active objective persists across context resets and tools. |
+| **Pressure-test a hard call** | `/SI-Decide "Should we migrate our database to pgvector?"` | `/SI-Decide` seats 16-32 of 519 personas across 13 departments. Add `--debate` for reacting rounds and named dissent. |
+| **Spot repeated workflows** | `coco suggest-skills` (or `coco suggest-skills --draft`) | Reads the local learning store (no network or model calls) and proposes up to three reviewable `SKILL.md` stubs. |
+| **Connect any MCP client** | `coco mcp` | Serves Coco's skills, commands, and agents read-only over local stdio ([`docs/mcp.md`](docs/mcp.md)). |
 
-How the router scores teams: [`systems/superintelligence/README.md`](systems/superintelligence/README.md). What each editor actually receives: [`adapters/INDEX.md`](adapters/INDEX.md).
+<details>
+<summary><strong>MCP client configuration (<code>coco mcp</code>)</strong></summary>
 
-## Status
-
-Released on npm: `npx cocosuperintelligence` installs the latest release ([CHANGELOG](CHANGELOG.md)).
-
-### MCP server (`coco mcp`)
-
-Any MCP client can connect to Coco over stdio without extra dependencies (see [`docs/mcp.md`](docs/mcp.md)):
+<br>
 
 ```json
 {
@@ -110,42 +135,107 @@ Any MCP client can connect to Coco over stdio without extra dependencies (see [`
 }
 ```
 
-Measured on main, a default Claude Code install delivers 201 of the 239 skills (the rest are the opt-in security pack and Cursor-only skills), 389 commands and 41 agents ([`docs/delivered-counts.json`](docs/delivered-counts.json)).
+</details>
 
-Routing, measured once on the held-out descriptions split (104 labelled prompts, `nomic-embed-text`): top-1 accuracy went from 0.596 to 0.712 (62 to 74 of 104), top-4 recall from 0.663 to 0.798, and keyword matching from 0.490 to 0.510 (paired: 14 fixed, 2 broken; one-sided bootstrap `p = 0.0008` over 10,000 resamples with seed 0; sign test `p = 0.0021`); the 0.75 target is not met yet. On the 120-prompt development split (12 of the 13 departments, written without the department names, where team and cell descriptions were tuned), `nomic-embed-text` top-1 went from 0.642 to 0.917 (77 to 110 of 120) and keyword matching from 0.142 to 0.750 (17 to 90 of 120) ([`evals/routing/runs/`](evals/routing/runs/)).
+Full walkthrough: [`docs/getting-started.md`](docs/getting-started.md).
 
-GSD ships its pinned upstream toolkit. The Claude Code installer links it at `~/.claude/get-shit-done` and preserves an existing user installation (see [`systems/gsd/README.md`](systems/gsd/README.md)).
+---
+
+<a id="skills"></a>
+
+## Skills
+
+Coco ships **239 skills** (87 core + 152 across bundles)[^installed]. Each skill is a folder with a `SKILL.md` instruction set, checks, and templates — not a one-line prompt. Browse the full generated index at [`skills/INDEX.md`](skills/INDEX.md).
+
+| Area | Highlight skills | What they do |
+|---|---|---|
+| **Planning & architecture** | `brainstorming`, `writing-plans`, `spec-driven-development`, `arch-index`, `c4-architecture`, `api-design-principles`, `ultra-think` | Explore requirements, write implementation plans, map codebases in `.arch/index.json`, and design APIs or C4 diagrams. |
+| **Build, debug & verify** | `test-driven-development`, `systematic-debugging`, `code-verification`, `generate-tests`, `using-git-worktrees`, `verification-before-completion`, `ponytail` | Enforce TDD, root-cause debugging, isolated worktrees, 7-category static verification, and anti-over-engineering reviews. |
+| **Product & operations** | `prd-generator`, `project-docs`, `pmstudio`, `arb-review`, `dr-plan`, `irp`, `stakeholder-comms`, `change-log` | Generate PRDs, 16-doc project scaffolds, Architecture Review Board decks, DR/IRP playbooks, and stakeholder updates. |
+| **Frontend, design & media** | `frontend-design`, `ui-ux-pro-max`, `tailwind-patterns`, `web-design-guidelines`, `coco-diagram`, `coco-ads`, `visual-explainer` | Build production UIs, audit accessibility, create architecture diagrams, and produce launch videos with HyperFrames. |
+| **AI & automation** | `ai-product`, `openai-agents`, `openai-api`, `browser-automation`, `cli-anything`, `context-budget`, `goal`, `coco-loop` | Build LLM/RAG features, wrap CLIs into agent skills, audit context token budgets, and run governed goal loops. |
 
 <details>
-<summary><strong>Other install paths, updates, uninstall</strong></summary>
+<summary><strong>Full catalog — every one of the 239 skills</strong></summary>
 
-`npx cocosuperintelligence` in a terminal lists the packs (core, gsd, brain, cognee, hyperframes, si and m0 ticked; `reverse-skill` unticked), asks one `[Y/n]`, then installs. `--packs gsd,brain` picks packs, `--all` takes every pack, and `--yes` or a non-interactive shell takes the defaults without a question. `--uninstall --packs gsd` prints the files it will remove first.
+<br>
 
-From a checkout you already have, `bash install.sh` auto-detects the editor. Narrow it with `--adapter cursor` or `--systems gsd,brain`. `--core-only` skips bundles. `reverse-skill` stays opt-in: `--systems reverse-skill`.
+**Core skills (87)**
 
-The remote bootstrap clones the same pinned release tag as `npx` (not floating `main`) to `~/.coco`, prints the commit, and waits for you to type `y` before it runs `install.sh`:
+`agent-lightning` · `agent-self-eval` · `ai-marketing-videos` · `ai-product` · `api-design-principles` · `arb-review` · `arch-index` · `axiom-liquid-glass` · `brainstorming` · `browser-automation` · `c4-architecture` · `change-log` · `cli-anything` · `clone-website` · `coco` · `coco-ads` · `coco-cli` · `coco-diagram` · `coco-loop` · `coco-ship` · `code-verification` · `context-budget` · `context-degradation` · `design-taste-frontend` · `dispatching-parallel-agents` · `doc-sync` · `dr-plan` · `executing-plans` · `expo-api-routes` · `find-skills` · `finishing-a-development-branch` · `frontend-design` · `generate-tests` · `goal` · `humanizer` · `interview-me` · `irp` · `journey-map` · `karpathy-guidelines` · `local-llm` · `maker-mdap` · `media-memory` · `meeting-notes` · `memory-systems` · `nfr-tracker` · `officecli` · `openai-agents` · `openai-api` · `openai-apps-mcp` · `openai-whisper` · `pmstudio` · `ponytail` · `ponytail-audit` · `ponytail-debt` · `ponytail-gain` · `ponytail-help` · `ponytail-review` · `prd-generator` · `prd-mastery` · `project-docs` · `receiving-code-review` · `recovery-plan` · `redesign-existing-projects` · `requesting-code-review` · `scroll-world` · `skill-creator` · `skill-evolution` · `spec-driven-development` · `stakeholder-comms` · `subagent-driven-development` · `swiftui-liquid-glass` · `systematic-debugging` · `tailwind-patterns` · `task-prd-creator` · `test-driven-development` · `ui-ux-pro-max` · `ultra-think` · `using-git-worktrees` · `using-superpowers` · `vercel-react-best-practices` · `verification-before-completion` · `visual-explainer` · `voice-ai` · `web-design-guidelines` · `workflow-routing` · `writing-plans` · `writing-skills`
 
-```bash
-bash <(curl -fsSL https://raw.githubusercontent.com/coco-research/coco/main/bin/coco-bootstrap.sh)
-```
+**GSD bundle (68)** — phased project-orchestration lifecycle (`gsd-new-project`, `gsd-plan-phase`, `gsd-execute-phase`, `gsd-verify-work`, `gsd-autonomous`, `gsd-debug`, `gsd-ui-phase`, `gsd-secure-phase`, `gsd-workstreams`, `gsd-forensics`, `gsd-milestone-summary`, `gsd-map-codebase`, `gsd-profile-user`, and 55 more in [`systems/gsd/skills/`](systems/gsd/skills/)).
 
-`npx cocosuperintelligence@latest update` checks out the latest release tag (resolving the newest `vX.Y.Z` tag on GitHub, even from an older cached CLI). A git clone updates with `git pull --ff-only && bash install.sh`. `bash scripts/check-update.sh` prints the version. The check contacts GitHub at most once a day and sends no telemetry.
+**HyperFrames bundle (20)** — `embedded-captions` · `faceless-explainer` · `figma` · `general-video` · `hyperframes` · `hyperframes-animation` · `hyperframes-cli` · `hyperframes-core` · `hyperframes-creative` · `hyperframes-keyframes` · `hyperframes-registry` · `media-use` · `motion-graphics` · `music-to-video` · `pr-to-video` · `product-launch-video` · `remotion-to-hyperframes` · `slideshow` · `talking-head-recut` · `website-to-video`.
 
-Uninstall removes symlinks whose target is this clone, and only those. Run it from the clone root:
+**Super Intelligence bundle (13)** — one orchestration skill per built department (`ai`, `engineering`, `product-design`, `finance`, `trading`, `risk-compliance`, `strategy`, `data-analytics`, `gtm`, `climate-energy`, `education-edtech`, `healthcare-life-sciences`, `legal-ip`).
 
-```bash
-CLONE="$(pwd)"
-find ~/.claude ~/.cursor ~/.grok ~/.copilot -type l -lname "${CLONE}/*" -delete
-for app in "Code" "Code - Insiders" "VSCodium" "VSCodium - Insiders"; do for base in "$HOME/Library/Application Support" "${XDG_CONFIG_HOME:-$HOME/.config}"; do [ -d "$base/$app/User" ] && find "$base/$app/User" -type l -lname "${CLONE}/*" -delete; done; done
-```
+**Brain bundle (6)** — `brain` · `brain-init` · `brain-rescan` · `brain-update` · `brain-export` · `brain-wiki`.
 
-A contains-match on the folder name would also delete links into a path that merely contains that name (for example `coco-research` when the clone is `coco`). Hermes profiles live under `~/.hermes/profiles`; use the same `"${CLONE}/*"` prefix there. Uninstall does not remove the generated `SI*.md` command files or the rules block between `<!-- coco:rules-start -->` and `<!-- coco:rules-end -->` in `CLAUDE.md`; delete those by hand.
+**M0 bundle (4)** — `m0` · `m0-handoff` · `m0-recall` · `m0-remember`.
+
+**Cognee bundle (3)** — `cognee` · `cognee-recall` · `cognee-store`.
+
+**Not installed by default (38)** — the opt-in `reverse-skill` security pack (33 reverse-engineering and security-testing skills, installed only with `--systems reverse-skill`; see [`systems/reverse-skill/`](systems/reverse-skill/)) plus 5 Cursor-only skills (`create-rule` · `create-skill` · `create-subagent` · `migrate-to-skills` · `update-cursor-settings`).
 
 </details>
 
-## The board
+---
 
-Super Intelligence summons a panel inside the session you already have open. Every contribution is from a persona modeled on the public writing of a named expert and grounded in a cited public source. It is not that person's views or endorsement.
+<a id="commands"></a>
+
+## Commands
+
+Coco delivers **389 customer-facing slash commands** on a default install: **47 shipped commands** across 8 namespaces ([`commands/INDEX.md`](commands/INDEX.md)) plus **342 generated `/SI-*` commands** built locally at install time from the department registries.
+
+### `/team` commands (core, no flag needed)
+
+`/team` routes work across a 4-layer engineering and product pipeline. `/team:ship` runs 6 build stages and 7 structural verification gates. Design adapted from [lak7/devildev](https://github.com/lak7/devildev) (Apache-2.0); no upstream code was copied (see [`CREDITS.md`](CREDITS.md)).
+
+| Command | Purpose |
+|---|---|
+| `/team` | Route a request to the right 4-layer team pipeline (`research`, `develop`, `review`, `verify`, `document`, `ship`). |
+| `/team:plan` | Produce a sequenced roadmap, phase breakdown, and validated implementation plan. |
+| `/team:think` | Generate and stress-test structured options before committing to a direction. |
+| `/team:research` | Run a multi-angle investigation with cited sources. |
+| `/team:develop` | Build or modify code through sharded specialist subagents and review gates. |
+| `/team:fix` | Diagnose a bug or failing test, write a failing regression test, and verify the fix. |
+| `/team:test` | Analyze coverage gaps, write missing tests, and prove the suite runs cleanly. |
+| `/team:review` | Review code, docs, or a diff across 3-5 specialist lenses with cross-review. |
+| `/team:verify` | Re-run gates from a clean state to verify built work against its spec or PRD. |
+| `/team:ship` | Take a task from concept to a reviewed, gate-verified deliverable. |
+
+### Other shipped namespaces and `/SI-*` commands
+
+| Namespace | Count | Commands | Purpose |
+|---|---:|---|---|
+| `team` (extra) | 11 | `/team:arch`, `/team:architecture`, `/team:communicate`, `/team:document`, `/team:evidence`, `/team:feedback`, `/team:present`, `/team:reanalyse`, `/team:roles`, `/team:scrape`, `/team:toolkit` | Architecture maps, PRDs, decks, evidence gates, web research, and role selection. |
+| `coco` | 2 | `/coco:goal`, `/coco:improve` | Track persistent `.goal.md` goals and run scored single-skill improvement rounds. |
+| `eng` | 3 | `/eng:anti-pattern`, `/eng:local-llm`, `/eng:maker-mdap` | Audit swallowed errors, manage local LLM servers, and apply MAKER/MDAP decomposition. |
+| `util` | 9 | `/util:architecture-review`, `/util:context-budget`, `/util:create-architecture-documentation`, `/util:learning-evolve`, `/util:learning-promote`, `/util:learning-status`, `/util:refactor-code`, `/util:self-eval`, `/util:ss` | Architecture audits, token budgets, refactoring, self-evaluation, and local learning instincts. |
+| `design` / `pm` / `officecli` | 3 | `/design:mermaid`, `/pm:sync-init`, `/officecli` | Generate Mermaid diagrams, initialize project-doc sync, and edit Word/Excel/PowerPoint files. |
+| `email` | 9 | `/email`, `/email:read`, `/email:reply`, `/email:save`, `/email:search`, `/email:summary`, `/email:thread`, `/email:today`, `/email:unread` | Read, search, summarize, and draft replies for local Outlook mail. |
+| `/SI-*` (generated) | 342 | `/SI`, `/SI-Orchestrate`, 15 cross-team verbs (such as `/SI-Decide`, `/SI-Tradeoff`, `/SI-Pre-Mortem`, `/SI-Review`, `/SI-Stress-Test`), and 25 per-team commands × 13 teams (such as `/SI-AI-Decide`, `/SI-Eng-Pre-Mortem`, `/SI-GRC-Review`) | Cross-team and single-department expert panels; identity verbs `-Ask`, `-Huddle`, `-Meeting`, `-Read`; `--debate` for reacting rounds. |
+
+<details>
+<summary><strong>Full <code>/SI-*</code> verb list and 13 team prefixes</strong></summary>
+
+<br>
+
+- **15 action verbs** (cross-team `/SI-<Verb>` and per-team `/SI-<Team>-<Verb>`): `Analyse`, `Decide`, `Review`, `Re-Analyse`, `Pre-Mortem`, `Post-Mortem`, `Full-Cycle`, `Tradeoff`, `Plan`, `Design`, `Vote`, `Debug`, `Stress-Test`, `Defend`, `Roast`.
+- **Per-team extras (10 per team):** `<prefix>` dispatcher, `-Orchestrate`, `-Ask`, `-Huddle`, `-Meeting`, `-Read`, `-Recruit`, `-Refresh`, `-Verify`, `-VoiceCheck`.
+- **13 team prefixes:** `AI`, `Eng`, `PD`, `Fin`, `Trade`, `GRC`, `Strat`, `Data`, `GTM`, `Legal`, `Health`, `Edu`, `Climate`. Generated on your machine at install time from [`systems/superintelligence/registry.json`](systems/superintelligence/registry.json); nothing is uploaded.
+
+</details>
+
+---
+
+<a id="the-board"></a>
+<a id="personas"></a>
+
+## Personas
+
+When a decision spans domains, Coco seats a cross-team board of 519 personas, each modeled on the public writing of a named expert, answering from cited public stances, and returns one pick plus named dissent. They are not those people's views or endorsement. See [`systems/superintelligence/DISCLAIMER.md`](systems/superintelligence/DISCLAIMER.md) and [`docs/personas/TAKEDOWN.md`](docs/personas/TAKEDOWN.md).
 
 ```bash
 /SI-Decide "Should we migrate our database to pgvector?"
@@ -163,69 +253,77 @@ Super Intelligence summons a panel inside the session you already have open. Eve
 | **Product & Design** | 56 | Design systems, UX, product strategy, growth loops |
 | **Finance** | 47 | Valuation, corporate finance, macro modeling, fintech infrastructure |
 | **Trading** | 46 | Quant analysis, market microstructure, derivatives pricing, crypto liquidity |
+| **Climate & Energy** | 34 | Decarbonization policy, clean-energy economics, carbon markets, circular economy |
 | **Legal & IP** | 33 | Privacy law, antitrust, patent and copyright policy, digital rights |
 | **Risk & Compliance (GRC)** | 30 | GDPR, HIPAA, SOC 2, security auditing, international regulation |
 | **Strategy** | 30 | Platform economics, business models, competitive analysis |
 | **Data & Analytics** | 30 | Data engineering, pipeline optimization, predictive modeling |
-| **Climate & Energy** | 34 | Decarbonization policy, clean-energy economics, carbon markets, circular economy |
-| **Education & EdTech** | 29 | Learning science, curriculum design, education policy, assessment |
 | **Healthcare & Life Sciences** | 30 | Health economics, genomics, clinical medicine, public health policy |
+| **Education & EdTech** | 29 | Learning science, curriculum design, education policy, assessment |
 | **Sales / GTM / Marketing** | 23 | Product-market fit, sales ops, growth marketing, enterprise GTM |
 
-- **342 generated slash commands.** 17 cross-team commands (`/SI-Decide`, `/SI-Tradeoff`) plus 325 per-team commands (25 verbs × 13 teams, such as `/SI-AI-Decide`). Generated on your machine at install time. Nothing is uploaded.
-- **98 expertise cells.** Departments are split into cells so the router can seat a precise panel. The count is the sum of the `cells` fields in [`systems/superintelligence/registry.json`](systems/superintelligence/registry.json).
-- **Two-stage routing.** Stage A reads the meta-registry and picks the top teams. Stage B loads compact records for those teams only and seats 16-32 people with weights 0.40 domain, 0.30 cell coverage, 0.30 productive conflict, then pairs opposing views. If one team dominates, that team's own orchestrator takes the question.
-- **`--debate`.** The panel argues in reacting rounds, then returns a verdict with named dissent instead of a false consensus.
-
-The 519-persona roster was compiled with a systematic multi-tier workflow. Candidate generation was evaluated across local Qwen (via LM Studio), a hosted small model, and Gemini Flash, but **Claude research agents proved the quality winner** for resolving historical data and citing verifiable signal. Personas are checked by an advisory validation gate (`validate_persona.py`) that enforces five things: every required frontmatter field is present; at least 4 cited URLs resolve live (non-404); every `public_stance` carries an `evidence_url`, so no stance is uncited; at least 2 recent signals within 12 months (or 2 persistent signals for historical archetypes); and any `pairs_well_with` / `productive_conflict_with` slug refers to a real roster member. Two limits are worth stating plainly: the gate confirms that a stance is *cited*, not that a quotation is authentic, and `home_team` is only checked for presence, not validated against the list of real teams. A `NEEDS-TOPUP` verdict is advisory. It does not currently affect which personas a council selects at runtime.
-
-## Skills catalog
-
-CoCo ships **239 skills** (87 core + 152 across bundles)[^installed]. Each one is an instruction set with state, checks, and error handling, not a one-line prompt. A slice:
-
-`ui-ux-pro-max` · `frontend-design` · `brainstorming` · `writing-plans` · `test-driven-development` · `systematic-debugging` · `verification-before-completion` · `prd-generator` · `openai-agents` · `coco-loop` · `coco-ads` · `arch-index`
+- **98 expertise cells** across the 13 registries (`systems/superintelligence/registry.json`) so routing targets narrow sub-domains instead of loading every persona.
+- **Two-stage routing:** Stage A picks top teams via local embeddings (`meta_select.py`) with automatic keyword fallback; Stage B seats 16-32 personas weighted 0.40 domain fit, 0.30 cell coverage, and 0.30 productive conflict.
+- **`--debate`:** Runs reacting rounds routed along declared productive-conflict pairs, returning a decision matrix with attributed dissent rather than false consensus.
 
 <details>
-<summary><strong>▸ Full catalog — every one of the 239 skills</strong></summary>
+<summary><strong>How the roster is compiled, validated, and benchmarked</strong></summary>
 
 <br>
 
-**Core skills (77)**
+The 519-persona roster was compiled with a multi-tier workflow across local Qwen (via LM Studio), a hosted small model, Gemini Flash, and Claude research agents (which proved the quality winner for resolving cited public sources). Personas are checked by an advisory validation gate (`validate_persona.py`) requiring all frontmatter fields, at least 4 live non-404 URLs, an `evidence_url` on every `public_stance`, at least 2 recent signals within 12 months (or 2 persistent signals for historical archetypes), and valid `pairs_well_with` / `productive_conflict_with` slugs. Two limits are stated plainly: the gate checks that a stance is *cited*, not that a quotation is authentic, and `home_team` is checked for presence rather than membership; a `NEEDS-TOPUP` verdict is advisory and does not filter runtime panel selection.
 
-`agent-lightning` · `agent-self-eval` · `ai-marketing-videos` · `ai-product` · `api-design-principles` · `arb-review` · `arch-index` · `axiom-liquid-glass` · `brainstorming` · `browser-automation` · `c4-architecture` · `change-log` · `cli-anything` · `clone-website` · `coco` · `coco-ads` · `coco-cli` · `coco-diagram` · `coco-loop` · `coco-ship` · `code-verification` · `context-budget` · `design-taste-frontend` · `dispatching-parallel-agents` · `doc-sync` · `dr-plan` · `executing-plans` · `expo-api-routes` · `find-skills` · `finishing-a-development-branch` · `frontend-design` · `generate-tests` · `goal` · `humanizer` · `irp` · `journey-map` · `karpathy-guidelines` · `local-llm` · `media-memory` · `meeting-notes` · `nfr-tracker` · `officecli` · `openai-agents` · `openai-api` · `openai-apps-mcp` · `openai-whisper` · `pmstudio` · `prd-generator` · `prd-mastery` · `project-docs` · `receiving-code-review` · `recovery-plan` · `redesign-existing-projects` · `requesting-code-review` · `scroll-world` · `skill-creator` · `skill-evolution` · `stakeholder-comms` · `subagent-driven-development` · `swiftui-liquid-glass` · `systematic-debugging` · `tailwind-patterns` · `task-prd-creator` · `test-driven-development` · `ui-ux-pro-max` · `ultra-think` · `using-git-worktrees` · `using-superpowers` · `vercel-react-best-practices` · `verification-before-completion` · `visual-explainer` · `voice-ai` · `web-design-guidelines` · `workflow-routing` · `writing-plans` · `writing-skills`
-
-**GSD bundle skills (68)** — the full `gsd-*` project-orchestration lifecycle: `gsd-new-project`, `gsd-plan-phase`, `gsd-execute-phase`, `gsd-verify-work`, `gsd-autonomous`, `gsd-debug`, `gsd-ui-phase`, `gsd-secure-phase`, `gsd-workstreams`, `gsd-forensics`, `gsd-milestone-summary`, `gsd-map-codebase`, `gsd-profile-user`, and 55 more (see [`systems/gsd/skills/`](systems/gsd/skills/)).
-
-**Brain bundle skills (6)** — `brain` · `brain-init` · `brain-rescan` · `brain-update` · `brain-export` · `brain-wiki`.
-
-**Super Intelligence bundle (13)** — one orchestration skill per built team (ai, engineering, product-design, finance, trading, risk-compliance, strategy, data-analytics, gtm, climate-energy, education-edtech, healthcare-life-sciences, legal-ip), which generate the 342 `/SI-*` commands at install.
-
-**HyperFrames bundle skills (20)** — `embedded-captions` · `faceless-explainer` · `figma` · `general-video` · `hyperframes` · `hyperframes-animation` · `hyperframes-cli` · `hyperframes-core` · `hyperframes-creative` · `hyperframes-keyframes` · `hyperframes-registry` · `media-use` · `motion-graphics` · `music-to-video` · `pr-to-video` · `product-launch-video` · `remotion-to-hyperframes` · `slideshow` · `talking-head-recut` · `website-to-video`.
-
-**M0 bundle skills (4)** — `m0` · `m0-handoff` · `m0-recall` · `m0-remember`.
-
-**Cognee bundle skills (3)** — `cognee` · `cognee-recall` · `cognee-store`.
-
-**Not installed by default (38):** the `reverse-skill` security pack (33 reverse-engineering and penetration-testing skills, installed only with `--systems reverse-skill`; see [`systems/reverse-skill/`](systems/reverse-skill/)) and 5 Cursor-only skills that ship with the Cursor adapter: `create-rule` · `create-skill` · `create-subagent` · `migrate-to-skills` · `update-cursor-settings`.
+Routing measured once on the held-out descriptions split (104 labelled prompts, `nomic-embed-text`): top-1 accuracy rose from 0.596 to 0.712 (62 to 74 of 104), top-4 recall from 0.663 to 0.798, and keyword matching from 0.490 to 0.510 (paired: 14 fixed, 2 broken; one-sided bootstrap `p = 0.0008` over 10,000 resamples with seed 0; sign test `p = 0.0021`); the 0.75 target is not met yet. On the 120-prompt development split (12 departments, tuned descriptions), `nomic-embed-text` top-1 went from 0.642 to 0.917 and keyword matching from 0.142 to 0.750 ([`evals/routing/runs/`](evals/routing/runs/)).
 
 </details>
 
-## System bundles
+---
 
-Six bundles install by default. `--core-only` skips them. `--systems <list>` installs an explicit subset. `reverse-skill` is not one of the six: it vendors reverse-engineering and penetration-testing methodology under [`systems/reverse-skill/`](systems/reverse-skill/) and installs only with `--systems reverse-skill`. See [`systems/reverse-skill/README.md`](systems/reverse-skill/README.md).
+<a id="how-it-works"></a>
 
-1. **GSD.** An orchestration engine of **68 skills and 24 agents** for phased work on a large codebase. The pinned upstream toolkit is bundled and linked by the Claude Code installer without replacing a user installation; see [`systems/gsd/README.md`](systems/gsd/README.md). Phase state lives in `.planning/`. Workstreams are isolated git checkouts.
-2. **Brain.** A local knowledge-graph engine of **6 skills**. SQLite indexes code entities, decisions, and project terms. The wiki generator writes a page per entity.
-3. **Super Intelligence.** The **519-persona advisory board** and its **342 generated `/SI-*` commands** across 13 teams. This is the board [above](#the-board).
-4. **HyperFrames.** **20 skills** for video and motion, vendored from HeyGen's `hyperframes` under Apache-2.0.
-5. **M0.** **4 skills** for a cross-tool memory thread in one local SQLite file. Python standard library only.
-6. **Cognee.** **3 skills** for a local Cognee graph. They fall back to Brain when `cognee server` is not running.
+## How it works
 
-`/team` is not a bundle. It is part of the core install (`/team ship`, `/team plan`, `/team review`, `/team verify`) and needs no flag. `/team ship` runs 6 development stages and 7 verification gates, and it can declare where files should land, then fail if they did not. The check is structural (paths exist), not a judgement that the code does what the component promised. Design adapted from [lak7/devildev](https://github.com/lak7/devildev) (Apache-2.0); no upstream code was copied. See [`CREDITS.md`](CREDITS.md).
+### Architecture
 
-## Technical specifications
+```mermaid
+flowchart LR
+    A["Coding agent<br/>(Claude Code, Cursor, Codex,<br/>16 adapters)"] --> B["Routed expert panel<br/>(meta_select.py +<br/>registry.json)"]
+    B --> C["Deliberation &amp; decision<br/>(16-32 seated personas,<br/>--debate rounds)"]
+    C --> D["Skills &amp; commands<br/>(239 skills, 47 shipped +<br/>342 /SI-* commands)"]
+    D --> E["Disk-persistent state<br/>(.planning/, .goal.md,<br/>Brain &amp; M0 SQLite)"]
+    E -.->|"Survives /clear"| A
+```
 
-A default Claude Code install delivers **201 skills, 389 commands and 41 agents**, measured by running the installer. The repository holds 239 skills; the difference is the opt-in security pack and Cursor-only skills. The measured row is main.
+### `/SI-Decide` panel flow
+
+```mermaid
+flowchart LR
+    Q["Question<br/>(/SI-Decide prompt)"] --> R["Stage A: Team routing<br/>(meta_select.py:<br/>local embed or keyword)"]
+    R --> P["Stage B: Persona panel<br/>(16-32 seats: 0.40 domain,<br/>0.30 cells, 0.30 conflict)"]
+    P --> D["Reacting rounds<br/>(with --debate:<br/>conflict-pair routing)"]
+    D --> M["Decision matrix<br/>(one verdict, cited stances,<br/>named dissent)"]
+```
+
+You type a question. The orchestrator scores 519 personas across 13 departments on domain fit, cell coverage, and productive conflict, then seats 16-32. Each seated persona is modeled on the public writing of a named expert, answers from cited public stances, and is not that person's views or endorsement. `--debate` adds reaction rounds before the tally, and a stance check flags anything that does not trace to a source.
+
+Architecture detail: [`docs/architecture.md`](docs/architecture.md) · Router internals: [`systems/superintelligence/README.md`](systems/superintelligence/README.md) · Per-editor delivery: [`adapters/INDEX.md`](adapters/INDEX.md).
+
+---
+
+<a id="system-bundles"></a>
+
+## System bundles & specifications
+
+Six bundles install by default (`--core-only` skips them; `--systems <list>` selects an explicit subset; `reverse-skill` stays opt-in via `--systems reverse-skill`). Full inventory: [`systems/INDEX.md`](systems/INDEX.md).
+
+1. **GSD.** **68 skills and 24 agents** for phased execution on large codebases, with phase state in `.planning/` and isolated git workstreams ([`systems/gsd/README.md`](systems/gsd/README.md)).
+2. **Brain.** **6 skills** backed by local SQLite to index project entities, decisions, tasks, and wiki articles.
+3. **Super Intelligence.** The **519-persona advisory board** and its **342 generated `/SI-*` commands** across 13 teams ([above](#personas)).
+4. **HyperFrames.** **20 skills** for video and motion compositions, vendored from HeyGen's `hyperframes` under Apache-2.0.
+5. **M0.** **4 skills** for a cross-tool memory thread in one local SQLite file (Python standard library only).
+6. **Cognee.** **3 skills** for a local Cognee knowledge graph, falling back to Brain when `cognee server` is not running.
+
+A default Claude Code install delivers **201 skills, 389 commands and 41 agents**, measured by running the installer. The repository holds 239 skills; the difference is the opt-in security pack (`reverse-skill`, 33 skills) and 5 Cursor-only skills.
 
 <table align="center">
 <tr>
@@ -238,80 +336,68 @@ A default Claude Code install delivers **201 skills, 389 commands and 41 agents*
 </table>
 
 <div align="center">
-  <sub><strong>Core install:</strong> 166 active assets (87 Skills, 47 Commands, 17 Agents, 15 Rules)</sub><br>
-  <sub><strong>A plain install ships every bundle except the security-testing tooling</strong>, which stays opt-in via <code>--systems reverse-skill</code>.</sub><br>
-  <sub><strong>Orchestration bundles:</strong> <strong>+68 GSD skills</strong> · <strong>+24 GSD agents</strong> · <strong>+20 HyperFrames skills</strong> · <strong>+13 Super Intelligence skills</strong> · <strong>+342 SI commands</strong> · <strong>+6 Brain skills</strong> · <strong>+4 M0 skills</strong> · <strong>+3 Cognee skills</strong> · <strong>3 Workflows</strong></sub>
+  <sub><strong>Core install:</strong> 166 active assets (87 Skills, 47 Commands, 17 Agents, 15 Rules)</sub>
 </div>
+
+<details>
+<summary><strong>Full technical specifications &amp; FAQ</strong></summary>
+
+<br>
 
 <table>
 <tr><td><strong>Spec Version</strong></td><td><a href="https://github.com/coco-research/coco/releases/latest">latest release</a></td></tr>
 <tr><td><strong>License</strong></td><td>Open-core — <a href="LICENSE">Apache-2.0</a> core; Super Intelligence is <a href="systems/superintelligence/LICENSE">proprietary</a>. Relicensed from MIT to Apache-2.0 from 2026-11-05. Earlier releases remain under MIT (<a href="LICENSE-MIT-PRIOR">LICENSE-MIT-PRIOR</a>).</td></tr>
 <tr><td><strong>Total Skills</strong></td><td>239 in the repository (87 Core + 152 Bundle); 201 install by default on Claude Code</td></tr>
 <tr><td><strong>Slash Commands</strong></td><td>389 on a default install — 47 Core (shipped) + 342 Super Intelligence (325 per-team + 17 cross-team, generated at install)</td></tr>
-<tr><td><strong>Specialized Agents</strong></td><td>34 (10 Core + 24 Bundle)</td></tr>
+<tr><td><strong>Specialized Agents</strong></td><td>41 (17 Core + 24 Bundle)</td></tr>
 <tr><td><strong>Expert Personas</strong></td><td>519 across 13 departments and 98 cells</td></tr>
-<tr><td><strong>System Bundles</strong></td><td>6 (GSD, Brain, Cognee, HyperFrames, Super Intelligence, M0) — installed by default. <code>reverse-skill</code>, the security-testing bundle, stays opt-in with <code>--systems reverse-skill</code>. <code>/team</code> is core and needs no flag.</td></tr>
+<tr><td><strong>Adapters</strong></td><td>16 install adapters (<a href="adapters/INDEX.md">adapters/INDEX.md</a>) plus a local stdio MCP server (<a href="docs/mcp.md">docs/mcp.md</a>)</td></tr>
+<tr><td><strong>System Bundles</strong></td><td>6 (GSD, Brain, Cognee, HyperFrames, Super Intelligence, M0) installed by default; <code>reverse-skill</code> is opt-in with <code>--systems reverse-skill</code>. <code>/team</code> is core.</td></tr>
 <tr><td><strong>Cross-IDE Rules</strong></td><td>15 (.mdc files)</td></tr>
 <tr><td><strong>Workflows Defined</strong></td><td>3 (.md pipelines)</td></tr>
-<tr><td><strong>Install Time</strong></td><td>About 3 minutes on a fresh machine, including the download (measured at 189 seconds).</td></tr>
 <tr><td><strong>Telemetry / SaaS</strong></td><td>No telemetry, no hosted service. One optional version check against GitHub per day (<code>COCO_NO_UPDATE_CHECK=1</code> turns it off)</td></tr>
 </table>
 
-<sub>Core install ships 87 skills + 47 commands + 17 agents + 15 rules (166 active assets). A plain <code>bash install.sh</code> delivers 201 skills, 389 commands and 41 agents on Claude Code: every bundle in the default allow-list (GSD, Brain, Cognee, HyperFrames, Super Intelligence, M0) is installed by default. <code>--core-only</code> installs the core set alone, and <code>--systems &lt;list&gt;</code> installs an explicit subset — including <code>reverse-skill</code>, the security-testing bundle, which stays opt-in and is never part of the default set. Super Intelligence slash commands are generated locally at install time from the team registries — no command files are transmitted or stored remotely. <code>adapters/INDEX.md</code> records what each adapter actually delivers, measured by running it.</sub>
+<sub>Core install ships 87 skills + 47 commands + 17 agents + 15 rules (166 active assets). A plain <code>bash install.sh</code> delivers 201 skills, 389 commands and 41 agents on Claude Code: every bundle in the default allow-list (GSD, Brain, Cognee, HyperFrames, Super Intelligence, M0) is installed by default. <code>--core-only</code> installs the core set alone, and <code>--systems &lt;list&gt;</code> installs an explicit subset — including <code>reverse-skill</code>, which stays opt-in. Super Intelligence slash commands are generated locally at install time from the team registries; nothing is transmitted or stored remotely.</sub>
 
-## FAQ
+- **Is Coco an AI model or an agent harness?** Neither. It is Markdown and YAML installed into the coding agent you already use (Claude Code, Cursor, Codex, VS Code, or another supported adapter). Your host runs the model and subagents.
+- **Is my codebase sent anywhere?** Coco's files and state stay on your machine. It adds no telemetry and no hosted service; your coding agent keeps its own model provider and privacy policy. Set `COCO_NO_UPDATE_CHECK=1` to skip the once-a-day GitHub version check.
+- **How do I edit a skill or switch editors?** Edit `skills/<name>/SKILL.md` and re-run `bash install.sh` to refresh symlinks. To add another editor, run `bash install.sh --adapter <name>` (see [`adapters/INDEX.md`](adapters/INDEX.md)).
 
-<details>
-<summary><strong>Is CoCo an AI model or an agent harness?</strong></summary>
-
-Neither. It is Markdown and YAML that installs into the harness you already use (Claude Code, Cursor, Codex CLI, or any AGENTS.md tool). The host runs the model and the agents. CoCo supplies the skills, commands, agents, rules, and the persona board.
 </details>
 
-<details>
-<summary><strong>Is my codebase sent anywhere?</strong></summary>
-
-CoCo's files stay on your machine. It adds no telemetry and no hosted service. Your editor's own privacy policy is unchanged. The CLI checks GitHub for a newer version at most once a day. `COCO_NO_UPDATE_CHECK=1` turns that off.
-</details>
-
-<details>
-<summary><strong>How do I change a skill?</strong></summary>
-
-Edit `skills/&lt;name&gt;/SKILL.md`, then run `bash install.sh` so the symlinks pick up the edit.
-</details>
-
-<details>
-<summary><strong>What if I switch editors?</strong></summary>
-
-Run `bash install.sh --adapter cursor` (or the adapter you want). The skills and workflows come with you. The full list is [`adapters/INDEX.md`](adapters/INDEX.md).
-</details>
+---
 
 ## Credits
 
-CoCo stands on other people's work. The short list:
+Coco builds on open-source work from the community:
 
-- **[obra/superpowers](https://github.com/obra/superpowers)** (Jesse Vincent) for the engineering-discipline skills: brainstorming, debugging, TDD, plans, worktrees, review, verification, skill authoring.
-- **[gsd-build/get-shit-done](https://github.com/gsd-build/get-shit-done)** for the 68-skill / 24-agent GSD bundle.
-- **[heygen-com/hyperframes](https://github.com/heygen-com/hyperframes)** (HeyGen, Inc., Apache-2.0) for the 20-skill video bundle under `systems/hyperframes/`.
-- **[JCodesMore/ai-website-cloner-template](https://github.com/JCodesMore/ai-website-cloner-template)** for the structure behind `clone-website`.
-- **[agents.md](https://agents.md/)** for the vendor-neutral context file the adapters follow.
-- **[nickwinder/synthteam](https://github.com/nickwinder/synthteam)** (Nick Winder) for the debate protocol behind `--debate`.
-- **[latent-spaces/brag](https://github.com/latent-spaces/brag)** (Shunit Haviv) and **[HyperFrames](https://www.npmjs.com/package/hyperframes)** (HeyGen) for the launch-video flow behind `coco-ads`.
-- **[leonxlnx/taste-skill](https://github.com/leonxlnx/taste-skill)** (Leon) for `design-taste-frontend` and `redesign-existing-projects`.
-- **[HKUDS/CLI-Anything](https://github.com/HKUDS/CLI-Anything)** for the method behind `cli-anything`.
-- **[Vercel](https://vercel.com/)**: **[vercel-labs/web-interface-guidelines](https://github.com/vercel-labs/web-interface-guidelines)** for `web-design-guidelines`, and **[vercel-labs/agent-skills](https://github.com/vercel-labs/agent-skills)** for `vercel-react-best-practices` (link-only stub).
+- **[obra/superpowers](https://github.com/obra/superpowers)** (Jesse Vincent) — engineering-discipline skills (brainstorming, debugging, TDD, plans, worktrees, review, verification, skill authoring).
+- **[gsd-build/get-shit-done](https://github.com/gsd-build/get-shit-done)** — the 68-skill / 24-agent GSD orchestration bundle.
+- **[heygen-com/hyperframes](https://github.com/heygen-com/hyperframes)** (HeyGen, Inc., Apache-2.0) — the 20-skill video bundle under `systems/hyperframes/`.
+- **[JCodesMore/ai-website-cloner-template](https://github.com/JCodesMore/ai-website-cloner-template)** — site-cloning structure behind `clone-website`.
+- **[agents.md](https://agents.md/)** — vendor-neutral agent context convention followed by the adapters.
+- **[nickwinder/synthteam](https://github.com/nickwinder/synthteam)** (Nick Winder) — multi-agent debate protocol behind `--debate`.
+- **[latent-spaces/brag](https://github.com/latent-spaces/brag)** (Shunit Haviv) and **[HyperFrames](https://www.npmjs.com/package/hyperframes)** (HeyGen) — launch-video workflow behind `coco-ads`.
+- **[leonxlnx/taste-skill](https://github.com/leonxlnx/taste-skill)** (Leon) — design-taste enforcement behind `design-taste-frontend` and `redesign-existing-projects`.
+- **[HKUDS/CLI-Anything](https://github.com/HKUDS/CLI-Anything)** — CLI-to-skill methodology behind `cli-anything`.
+- **[Vercel](https://vercel.com/)** — **[vercel-labs/web-interface-guidelines](https://github.com/vercel-labs/web-interface-guidelines)** for `web-design-guidelines`, and **[vercel-labs/agent-skills](https://github.com/vercel-labs/agent-skills)** for `vercel-react-best-practices` (link-only stub).
 
-Full attributions, including audio ([ende.app](https://ende.app), [Kenney.nl](https://kenney.nl)), are in [`CREDITS.md`](CREDITS.md). If something influenced CoCo and is missing, that is a bug: [open an issue](https://github.com/coco-research/coco/issues/new/choose).
+Full attributions, including bundled audio ([ende.app](https://ende.app), [Kenney.nl](https://kenney.nl)), live in [`CREDITS.md`](CREDITS.md). If an attribution is missing, [open an issue](https://github.com/coco-research/coco/issues/new/choose).
+
+---
 
 ## Contributing
 
-Coco is open-core: the core is Apache-2.0 and contributions are welcome. The Super Intelligence System (`systems/superintelligence/`) is proprietary. See [`systems/superintelligence/LICENSE`](systems/superintelligence/LICENSE). Relicensed from MIT to Apache-2.0 from 2026-11-05. Earlier releases remain under MIT.
+Coco is open-core: the core is Apache-2.0 and contributions are welcome. The Super Intelligence System (`systems/superintelligence/`) is proprietary — see [`systems/superintelligence/LICENSE`](systems/superintelligence/LICENSE). Relicensed from MIT to Apache-2.0 from 2026-11-05; earlier releases remain under MIT.
 
-- Start with [`CONTRIBUTING.md`](CONTRIBUTING.md).
-- Good first issues: [help wanted / good first issue](https://github.com/coco-research/coco/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22).
-- Bugs and features: [open an issue](https://github.com/coco-research/coco/issues/new/choose).
-- Security: [`SECURITY.md`](SECURITY.md). Conduct: [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md).
+- **Contributor guide:** [`CONTRIBUTING.md`](CONTRIBUTING.md)
+- **Good first issues:** [help wanted / good first issue](https://github.com/coco-research/coco/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22)
+- **Bugs & feature requests:** [open an issue](https://github.com/coco-research/coco/issues/new/choose)
+- **Security & conduct:** [`SECURITY.md`](SECURITY.md) · [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md)
+- **Releases:** [`CHANGELOG.md`](CHANGELOG.md) · [GitHub Releases](https://github.com/coco-research/coco/releases)
 
-Releases are in [`CHANGELOG.md`](CHANGELOG.md) and on the [GitHub Releases](https://github.com/coco-research/coco/releases) page.
+---
 
 ## Licence
 

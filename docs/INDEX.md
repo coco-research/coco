@@ -16,7 +16,7 @@
 
 ## By artifact type
 
-- [Skills](../skills/INDEX.md) — 87 core skills (239 including bundles; 201 install by default on Claude Code)
+- [Skills](../skills/INDEX.md) — 88 core skills (240 including bundles; 202 install by default on Claude Code)
 - [Agents](../agents/INDEX.md) — 17 core subagent definitions (41 with the GSD bundle)
 - [Commands](../commands/INDEX.md) — 47 shipped slash commands across 8 namespaces (389 with the 342 generated `/SI-*` commands)
 - [Personas](personas/INDEX.md) — 519 expert personas across 13 departments (98 cells)

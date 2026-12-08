@@ -1,12 +1,12 @@
 <div align="center">
 
-<img src="docs/readme/hero-dark.png" alt="Coco Super Intelligence: 519 PERSONAS | 239 SKILLS | 389 COMMANDS — LOCAL. OPEN-CORE. NO TELEMETRY." width="1600">
+<img src="docs/readme/hero-dark.png" alt="Coco Super Intelligence: 519 PERSONAS | 240 SKILLS | 389 COMMANDS — LOCAL. OPEN-CORE. NO TELEMETRY." width="1600">
 
 # Coco Super Intelligence
 
 ### Agent skills, slash commands, and an advisory board of 519 expert personas — right inside your AI coding session.
 
-Coco Super Intelligence is a portable workflow layer for Claude Code, Cursor, Codex, and other AI coding tools (16 install adapters). Use repeatable skills, `/team` pipelines, and phased orchestration to plan, build, review, and ship — or convene a routed expert panel when a hard call needs structured debate. The full repository holds 519 personas across 13 departments, **239 skills**[^installed] and **389 commands** in the full catalog (coco 2.6.0, 2026-12-06), with disk-persistent state so plans and decisions survive every `/clear`. <!-- x-release-please-version-date -->
+Coco Super Intelligence is a portable workflow layer for Claude Code, Cursor, Codex, and other AI coding tools (16 install adapters). Use repeatable skills, `/team` pipelines, and phased orchestration to plan, build, review, and ship — or convene a routed expert panel when a hard call needs structured debate. The full repository holds 519 personas across 13 departments, **240 skills**[^installed] and **389 commands** in the full catalog (coco 2.6.0, 2026-12-06), with disk-persistent state so plans and decisions survive every `/clear`. <!-- x-release-please-version-date -->
 
 Open-core ([Apache-2.0 core](LICENSE) · [proprietary Super Intelligence](systems/superintelligence/LICENSE)) · files and state stay on your machine, your agent keeps its own model provider · no telemetry (optional daily GitHub version check, disable with `COCO_NO_UPDATE_CHECK=1`)
 
@@ -15,7 +15,7 @@ Open-core ([Apache-2.0 core](LICENSE) · [proprietary Super Intelligence](system
 [![License: Apache-2.0 core](https://img.shields.io/badge/license-Apache--2.0%20core-5b6169?labelColor=0a0a0a&style=flat-square)](LICENSE)
 [![Version](https://img.shields.io/github/v/release/coco-research/coco?label=version&labelColor=0a0a0a&color=5b6169&style=flat-square)](https://github.com/coco-research/coco/releases)
 [![npm](https://img.shields.io/npm/v/cocosuperintelligence?labelColor=0a0a0a&color=5b6169&style=flat-square)](https://www.npmjs.com/package/cocosuperintelligence)
-[![Skills](https://img.shields.io/badge/skills-239-5b6169?labelColor=0a0a0a&style=flat-square)](skills/INDEX.md)
+[![Skills](https://img.shields.io/badge/skills-240-5b6169?labelColor=0a0a0a&style=flat-square)](skills/INDEX.md)
 [![Commands](https://img.shields.io/badge/commands-389-5b6169?labelColor=0a0a0a&style=flat-square)](commands/INDEX.md)
 [![Personas](https://img.shields.io/badge/personas-519-5b6169?labelColor=0a0a0a&style=flat-square)](docs/personas/INDEX.md)
 [![CI](https://img.shields.io/github/actions/workflow/status/coco-research/coco/ci.yml?branch=main&style=flat-square&label=CI&labelColor=0a0a0a&color=5b6169)](https://github.com/coco-research/coco/actions/workflows/ci.yml)
@@ -75,7 +75,7 @@ npx cocosuperintelligence
 /SI-Decide "Should a 10-person startup move its public REST API to GraphQL this quarter?"
 ```
 
-Measured on main, a default Claude Code install delivers 201 of the 239 skills (the rest are the opt-in security pack and Cursor-only skills), 389 commands and 41 agents ([`docs/delivered-counts.json`](docs/delivered-counts.json)). Per-adapter setup and exact delivered counts live in [`docs/install.md`](docs/install.md) and [`adapters/INDEX.md`](adapters/INDEX.md).
+Measured on main, a default Claude Code install delivers 202 of the 240 skills (the rest are the opt-in security pack and Cursor-only skills), 389 commands and 41 agents ([`docs/delivered-counts.json`](docs/delivered-counts.json)). Per-adapter setup and exact delivered counts live in [`docs/install.md`](docs/install.md) and [`adapters/INDEX.md`](adapters/INDEX.md).
 
 <details>
 <summary><strong>Other install paths, flags, updates, and uninstall</strong></summary>
@@ -177,7 +177,7 @@ Run `npx cocosuperintelligence connect --list` to see every supported AI coding 
 
 ## Skills
 
-Coco ships **239 skills** (87 core + 152 across bundles)[^installed]. Each skill is a folder with a `SKILL.md` instruction set, checks, and templates — not a one-line prompt. Browse the full generated index at [`skills/INDEX.md`](skills/INDEX.md).
+Coco ships **240 skills** (88 core + 152 across bundles)[^installed]. Each skill is a folder with a `SKILL.md` instruction set, checks, and templates — not a one-line prompt. Browse the full generated index at [`skills/INDEX.md`](skills/INDEX.md).
 
 | Area | Highlight skills | What they do |
 |---|---|---|
@@ -188,7 +188,7 @@ Coco ships **239 skills** (87 core + 152 across bundles)[^installed]. Each skill
 | **AI & automation** | `ai-product`, `openai-agents`, `openai-api`, `browser-automation`, `cli-anything`, `context-budget`, `goal`, `coco-loop` | Build LLM/RAG features, wrap CLIs into agent skills, audit context token budgets, and run governed goal loops. |
 
 <details>
-<summary><strong>Full catalog — every one of the 239 skills</strong></summary>
+<summary><strong>Full catalog — every one of the 240 skills</strong></summary>
 
 <br>
 
@@ -355,11 +355,11 @@ Six bundles install by default (`--core-only` skips them; `--systems <list>` sel
 5. **M0.** **4 skills** for a cross-tool memory thread in one local SQLite file (Python standard library only).
 6. **Cognee.** **3 skills** for a local Cognee knowledge graph, falling back to Brain when `cognee server` is not running.
 
-A default Claude Code install delivers **201 skills, 389 commands and 41 agents**, measured by running the installer. The repository holds 239 skills; the difference is the opt-in security pack (`reverse-skill`, 33 skills) and 5 Cursor-only skills.
+A default Claude Code install delivers **202 skills, 389 commands and 41 agents**, measured by running the installer. The repository holds 240 skills; the difference is the opt-in security pack (`reverse-skill`, 33 skills) and 5 Cursor-only skills.
 
 <table align="center">
 <tr>
-<td align="center" width="20%"><h3>239</h3><sub>Skills</sub><br><small>87 Core + 152 Bundle · 201 install by default</small></td>
+<td align="center" width="20%"><h3>240</h3><sub>Skills</sub><br><small>88 Core + 152 Bundle · 202 install by default</small></td>
 <td align="center" width="20%"><h3>389</h3><sub>Slash Commands</sub><br><small>47 Core + 342 Generated</small></td>
 <td align="center" width="20%"><h3>41</h3><sub>Specialized Agents</sub><br><small>17 Core + 24 Bundle</small></td>
 <td align="center" width="20%"><h3>519</h3><sub>Expert Personas</sub><br><small>Super Intelligence Board</small></td>
@@ -368,7 +368,7 @@ A default Claude Code install delivers **201 skills, 389 commands and 41 agents*
 </table>
 
 <div align="center">
-  <sub><strong>Core install:</strong> 166 active assets (87 Skills, 47 Commands, 17 Agents, 15 Rules)</sub>
+  <sub><strong>Core install:</strong> 167 active assets (88 Skills, 47 Commands, 17 Agents, 15 Rules)</sub>
 </div>
 
 <details>
@@ -379,7 +379,7 @@ A default Claude Code install delivers **201 skills, 389 commands and 41 agents*
 <table>
 <tr><td><strong>Spec Version</strong></td><td><a href="https://github.com/coco-research/coco/releases/latest">latest release</a></td></tr>
 <tr><td><strong>License</strong></td><td>Open-core — <a href="LICENSE">Apache-2.0</a> core; Super Intelligence is <a href="systems/superintelligence/LICENSE">proprietary</a>. Relicensed from MIT to Apache-2.0 from 2026-11-05. Earlier releases remain under MIT (<a href="LICENSE-MIT-PRIOR">LICENSE-MIT-PRIOR</a>).</td></tr>
-<tr><td><strong>Total Skills</strong></td><td>239 in the repository (87 Core + 152 Bundle); 201 install by default on Claude Code</td></tr>
+<tr><td><strong>Total Skills</strong></td><td>240 in the repository (88 Core + 152 Bundle); 202 install by default on Claude Code</td></tr>
 <tr><td><strong>Slash Commands</strong></td><td>389 on a default install — 47 Core (shipped) + 342 Super Intelligence (325 per-team + 17 cross-team, generated at install)</td></tr>
 <tr><td><strong>Specialized Agents</strong></td><td>41 (17 Core + 24 Bundle)</td></tr>
 <tr><td><strong>Expert Personas</strong></td><td>519 across 13 departments and 98 cells</td></tr>
@@ -390,7 +390,7 @@ A default Claude Code install delivers **201 skills, 389 commands and 41 agents*
 <tr><td><strong>Telemetry / SaaS</strong></td><td>No telemetry, no hosted service. One optional version check against GitHub per day (<code>COCO_NO_UPDATE_CHECK=1</code> turns it off)</td></tr>
 </table>
 
-<sub>Core install ships 87 skills + 47 commands + 17 agents + 15 rules (166 active assets). A plain <code>bash install.sh</code> delivers 201 skills, 389 commands and 41 agents on Claude Code: every bundle in the default allow-list (GSD, Brain, Cognee, HyperFrames, Super Intelligence, M0) is installed by default. <code>--core-only</code> installs the core set alone, and <code>--systems &lt;list&gt;</code> installs an explicit subset — including <code>reverse-skill</code>, which stays opt-in. Super Intelligence slash commands are generated locally at install time from the team registries; nothing is transmitted or stored remotely.</sub>
+<sub>Core install ships 88 skills + 47 commands + 17 agents + 15 rules (167 active assets). A plain <code>bash install.sh</code> delivers 202 skills, 389 commands and 41 agents on Claude Code: every bundle in the default allow-list (GSD, Brain, Cognee, HyperFrames, Super Intelligence, M0) is installed by default. <code>--core-only</code> installs the core set alone, and <code>--systems &lt;list&gt;</code> installs an explicit subset — including <code>reverse-skill</code>, which stays opt-in. Super Intelligence slash commands are generated locally at install time from the team registries; nothing is transmitted or stored remotely.</sub>
 
 - **Is Coco an AI model or an agent harness?** Neither. It is Markdown and YAML installed into the coding agent you already use (Claude Code, Cursor, Codex, VS Code, or another supported adapter). Your host runs the model and subagents.
 - **Is my codebase sent anywhere?** Coco's files and state stay on your machine. It adds no telemetry and no hosted service; your coding agent keeps its own model provider and privacy policy. Set `COCO_NO_UPDATE_CHECK=1` to skip the once-a-day GitHub version check.
@@ -437,6 +437,6 @@ Relicensed from MIT to Apache-2.0 from 2026-11-05. Earlier releases remain under
 
 The Apache-2.0 licence in [`LICENSE`](LICENSE) covers the Coco core, which is everything in this repository except `systems/superintelligence/` and the vendored third-party components below. The Super Intelligence System in `systems/superintelligence/` is proprietary, licensed separately for your own use under [`systems/superintelligence/LICENSE`](systems/superintelligence/LICENSE), and the Apache-2.0 grant does not apply to it. The prior MIT text is kept at [`LICENSE-MIT-PRIOR`](LICENSE-MIT-PRIOR). Vendored third-party components keep their upstream licences, which continue to govern them. They include HyperFrames in `systems/hyperframes/` (Apache-2.0), `reverse-skill` in `systems/reverse-skill/` (its upstream licence is documented in its README), and some skills under `skills/`. See [`CREDITS.md`](CREDITS.md) and each component's folder.
 
-[^installed]: 201 of the 239 skills install by default on Claude Code, together with all 389 commands and 41 agents. The other 38 are the opt-in `reverse-skill` security pack (33, installed only with `--systems reverse-skill`) and 5 Cursor-only skills. Measured by running the installer, not by counting files: see [`docs/delivered-counts.json`](docs/delivered-counts.json), and [`adapters/INDEX.md`](adapters/INDEX.md) for every other IDE.
+[^installed]: 202 of the 240 skills install by default on Claude Code, together with all 389 commands and 41 agents. The other 38 are the opt-in `reverse-skill` security pack (33, installed only with `--systems reverse-skill`) and 5 Cursor-only skills. Measured by running the installer, not by counting files: see [`docs/delivered-counts.json`](docs/delivered-counts.json), and [`adapters/INDEX.md`](adapters/INDEX.md) for every other IDE.
 
 Coco Super Intelligence is built by Coco Research.

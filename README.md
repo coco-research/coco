@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/readme/hero-dark.png" alt="Coco Super Intelligence: 519 PERSONAS | 239 SKILLS | 389 COMMANDS — LOCAL. OPEN-CORE. NO TELEMETRY." width="1600">
+<img src="docs/readme/hero-dark.png" alt="Coco Super Intelligence: 519 PERSONAS | 240 SKILLS | 389 COMMANDS — LOCAL. OPEN-CORE. NO TELEMETRY." width="1600">
 
 # Coco Super Intelligence
 

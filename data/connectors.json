@@ -30,8 +30,8 @@
       "format": "json",
       "shape": "mcpServers",
       "config_path": "~/Library/Application Support/Claude/claude_desktop_config.json",
-      "checked": "2026-11-18",
-      "source_url": "https://claude.com/docs/connectors/building"
+      "checked": "2026-12-08",
+      "source_url": "https://modelcontextprotocol.io/docs/develop/connect-local-servers"
     },
     {
       "id": "cursor",

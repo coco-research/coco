@@ -152,7 +152,7 @@ Run `npx cocosuperintelligence connect --list` to see every supported AI coding 
 |---|---|---|
 | OpenAI Codex CLI | tested: runs in the real tool | 2026-12-08 |
 | Claude Code | tested: runs in the real tool | 2026-12-08 |
-| Claude Desktop | config: written to the tool's documented file | 2026-11-18 |
+| Claude Desktop | config: written to the tool's documented file | 2026-12-08 |
 | Cursor | config: written to the tool's documented file | 2026-12-08 |
 | Windsurf (Devin Desktop) | config: written to the tool's documented file | 2026-12-08 |
 | VS Code (GitHub Copilot) | config: written to the tool's documented file | 2026-12-08 |

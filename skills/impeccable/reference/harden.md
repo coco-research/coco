@@ -130,7 +130,7 @@ new Intl.NumberFormat('en-US', {
 **Pluralization**:
 ```javascript
 // ❌ Bad: Assumes English pluralization
-`${count} item${count !== 1 ? 's' : ''}`
+count + ' item' + (count !== 1 ? 's' : '')
 
 // ✅ Good: Use proper i18n library
 t('items', { count }) // Handles complex plural rules

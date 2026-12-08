@@ -1,0 +1,23 @@
+{
+  "labels_in_top4": 0.45,
+  "any_label_top1": 0.95,
+  "collapsed_to_one": 0.275,
+  "split": "mixed-dev",
+  "items": "evals/routing/items-mixed-dev.jsonl",
+  "items_sha256": "f18776063b9c68814b2f0c3d859bdf010b6c3dec3245c4510984787424217aef",
+  "run": {
+    "commit": "7b439401",
+    "date": "2026-12-08",
+    "mode": "auto",
+    "split": "mixed-dev",
+    "n_labelled": 40,
+    "n_none": 0,
+    "embed_model": "nomic-embed-text",
+    "embed": {
+      "model": "nomic-embed-text",
+      "url": "http://127.0.0.1:11434/v1/embeddings"
+    }
+  },
+  "method": "embed",
+  "keyword_fallbacks": 0
+}

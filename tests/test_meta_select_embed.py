@@ -1,6 +1,7 @@
 """embed() stays on loopback: proxy env vars are ignored and a 302 is refused."""
 
 import json
+import math
 import os
 import socket
 import sys
@@ -153,6 +154,77 @@ class EmbedLocalOpenerTest(unittest.TestCase):
                 meta_select.embed(["ping"])
         self.assertEqual(caught.exception.code, 302)
         self.assertEqual(hits, [])
+
+
+class SelectEmbedNearFallbackTest(unittest.TestCase):
+    def _run_with_scores(self, team_scores, prompt="mixed question"):
+        profs = [(k, f"{k}-id", k[:4].title(), f"prof:{k}", {}) for k in team_scores]
+
+        def fake_embed(texts):
+            out = []
+            for t in texts:
+                if t == prompt:
+                    out.append([1.0, 0.0])
+                elif t.startswith("prof:"):
+                    s = team_scores[t[5:]]
+                    out.append([s, math.sqrt(max(0.0, 1.0 - s * s))])
+                else:
+                    out.append([1.0, 0.0])
+            return out
+
+        with mock.patch.object(meta_select, "embed", side_effect=fake_embed):
+            return meta_select.select_embed(prompt, profs)
+
+    def test_near_floor_keeps_runners_up_within_near_capped_at_max_teams(self):
+        # Top is 0.52 (< FLOOR 0.55); 5 teams are within NEAR=0.05 (0.52..0.471), 1 outside (0.46)
+        res = self._run_with_scores({
+            "t1": 0.520,
+            "t2": 0.505,
+            "t3": 0.490,
+            "t4": 0.475,
+            "t5": 0.471,
+            "t6": 0.460,
+        })
+        self.assertEqual([t["team_key"] for t in res["teams"]], ["t1", "t2", "t3", "t4"])
+        self.assertFalse(res["delegate"])
+
+    def test_near_floor_drops_runner_up_outside_near(self):
+        # Top is 0.52 (< FLOOR), second is 0.465 (gap 0.055 > NEAR 0.05) -> only 1 team
+        res = self._run_with_scores({
+            "t1": 0.520,
+            "t2": 0.465,
+            "t3": 0.400,
+        })
+        self.assertEqual([t["team_key"] for t in res["teams"]], ["t1"])
+        self.assertFalse(res["delegate"])
+
+    def test_near_floor_keeps_ties_at_top(self):
+        res = self._run_with_scores({
+            "t1": 0.500,
+            "t2": 0.500,
+            "t3": 0.410,
+        })
+        self.assertEqual([t["team_key"] for t in res["teams"]], ["t1", "t2"])
+        self.assertFalse(res["delegate"])
+
+    def test_floor_and_delegate_margin_unchanged_when_above_floor(self):
+        # When >= 1 team clears FLOOR, runners-up below FLOOR are NOT kept even if within NEAR
+        res = self._run_with_scores({
+            "t1": 0.560,
+            "t2": 0.540,
+            "t3": 0.530,
+        })
+        self.assertEqual([t["team_key"] for t in res["teams"]], ["t1"])
+        self.assertFalse(res["delegate"])
+
+        # Clear lead >= DELEGATE_MARGIN (0.12) triggers delegate=True
+        res_del = self._run_with_scores({
+            "t1": 0.700,
+            "t2": 0.570,
+        })
+        self.assertEqual([t["team_key"] for t in res_del["teams"]], ["t1", "t2"])
+        self.assertTrue(res_del["delegate"])
+        self.assertEqual(res_del["delegate_team"], "t1-id")
 
 
 if __name__ == "__main__":

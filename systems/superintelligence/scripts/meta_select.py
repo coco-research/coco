@@ -70,6 +70,7 @@ def _check_embed_host(url):
         raise PermissionError(f"refusing non-loopback embedding host {host!r} (set COCO_EMBED_ALLOW_REMOTE=1 to allow)")
 META = json.loads((ROOT / "registry.json").read_text())
 FLOOR = 0.55          # cosine relevance floor for a team to be considered (embed only)
+NEAR = 0.05           # near-floor fallback margin below top score when none clears FLOOR (embed only)
 DELEGATE_MARGIN = 0.12  # if top team beats 2nd by this much -> single-domain delegate (embed only)
 MAX_TEAMS = 4
 # Keyword scores are Jaccard-ish on a different scale than cosine — never reuse FLOOR.
@@ -195,7 +196,14 @@ def select_embed(prompt, profs):
     for (key, tid, short, _prof, cells), tv in zip(profs, embs[1:]):
         scored.append((key, tid, short, cos(pv, tv), cells))
     scored.sort(key=lambda x: -x[3])
-    top = [s for s in scored if s[3] >= FLOOR][:MAX_TEAMS] or scored[:1]
+    above = [s for s in scored if s[3] >= FLOOR][:MAX_TEAMS]
+    if above:
+        top = above
+    elif scored:
+        top_score = scored[0][3]
+        top = [s for s in scored if (top_score - s[3]) <= NEAR][:MAX_TEAMS]
+    else:
+        top = []
     teams_out = []
     tot = sum(s[3] for s in top) or 1.0
     for key, tid, short, score, cells in top:

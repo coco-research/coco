@@ -19,7 +19,7 @@
 - [Skills](../skills/INDEX.md) — 87 core skills (239 including bundles; 201 install by default on Claude Code)
 - [Agents](../agents/INDEX.md) — 17 core subagent definitions (41 with the GSD bundle)
 - [Commands](../commands/INDEX.md) — 47 shipped slash commands across 8 namespaces (389 with the 342 generated `/SI-*` commands)
-- [Personas](personas/INDEX.md) — 519 expert personas across 13 departments (98 cells)
+- [Personas](personas/INDEX.md) — 518 expert personas across 13 departments (98 cells)
 - [Workflows](../workflows/) — multi-step playbooks
 - [Templates](../templates/) — memory templates
 - [Rules](../rules/) — cross-IDE rules
@@ -30,7 +30,7 @@ Installed by default; `--core-only` skips them and `--systems <list>` picks a su
 
 - [GSD](../systems/gsd/) — project orchestration (68 skills, 24 agents)
 - [HyperFrames](../systems/hyperframes/) — video and motion suite (20 skills)
-- [Superintelligence](../systems/superintelligence/) — 519-persona expert board (13 team skills; generates 342 commands at install)
+- [Superintelligence](../systems/superintelligence/) — 518-persona expert board (13 team skills; generates 342 commands at install)
 - [Brain](../systems/brain/) — local knowledge tracker (6 skills)
 - [M0](../systems/m0/) — cross-tool agent memory (4 skills)
 - [Cognee](../systems/cognee/) — knowledge-graph memory (3 skills)

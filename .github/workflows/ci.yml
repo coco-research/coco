@@ -218,6 +218,9 @@ jobs:
       - name: Verify shipped asset counts match generated truth
         run: bash tests/check-asset-counts.sh
 
+      - name: Verify held personas are skipped from asset counts
+        run: python3 tests/check-count-skip-held.py
+
       - name: Verify README hero banner counts stay in sync
         run: |
           python3 tests/check-hero-banner.py

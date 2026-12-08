@@ -3,11 +3,11 @@
   "image": "docs/readme/hero-dark.png",
   "width": 1600,
   "height": 900,
-  "sha256": "ab2bcd2eb92cdd0d983cd59969f951f8442b0f6cd1794e1e62e6d5b5e6d65363",
+  "sha256": "25782f9de4fa537917119011e0eecbabf3038c4784804184428652b2a05466a9",
   "counts": {
-    "personas": 519,
+    "personas": 518,
     "skills": 239,
     "commands": 389
   },
-  "text": "519 PERSONAS | 239 SKILLS | 389 COMMANDS"
+  "text": "518 PERSONAS | 239 SKILLS | 389 COMMANDS"
 }

@@ -30,7 +30,7 @@
       "format": "json",
       "shape": "mcpServers",
       "config_path": "~/Library/Application Support/Claude/claude_desktop_config.json",
-      "checked": "2026-12-08",
+      "checked": "2026-11-18",
       "source_url": "https://claude.com/docs/connectors/building"
     },
     {
@@ -197,7 +197,7 @@
       "level": "docs",
       "format": "docs",
       "config_path": "AGENTS.md (--read AGENTS.md)",
-      "checked": "2026-12-08",
+      "checked": "2026-11-18",
       "source_url": "https://aider.chat/docs/"
     },
     {

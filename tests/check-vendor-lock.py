@@ -17,7 +17,8 @@ Rules, one line per problem:
   (e) GSAP's builds still carry their upstream notice verbatim;
   (f) GSAP's `pinned_ref` still equals GSAP_REF;
   (h) every locked skill folder under `skills/` has a `SKILL.md`, and every
-      relative Markdown link in it resolves to a file inside that folder.
+      relative Markdown link in it resolves to a file inside that folder
+      (except an `adapted` row linking to the repo-root `CREDITS.md`).
 
 Which CREDITS rows count as vendored. The first table credits every project,
 but some rows ship no code here: a link-only stub, an item that is not
@@ -245,14 +246,18 @@ def skill_folders():
 
 
 def locked_skill_folders(rows):
-    """Skill folders under skills/ covered by a row in data/vendor-lock.json."""
-    locked = set()
+    """Skill folders under skills/ covered by a row in data/vendor-lock.json: {name: mode}."""
+    locked = {}
     for name in skill_folders():
         for row in rows:
-            if (in_row_paths(row, f"skills/{name}/SKILL.md")
-                    or in_row_paths(row, f"skills/{name}/_")):
-                locked.add(name)
+            if in_row_paths(row, f"skills/{name}/SKILL.md"):
+                locked[name] = row.get("mode")
                 break
+        if name not in locked:
+            for row in rows:
+                if in_row_paths(row, f"skills/{name}/_"):
+                    locked[name] = row.get("mode")
+                    break
     return locked
 
 
@@ -290,7 +295,8 @@ def _link_target(raw):
 def check_locked_skill_mds(rows):
     """(h) every locked skill folder under skills/ has a SKILL.md with valid relative links."""
     problems = []
-    for name in sorted(locked_skill_folders(rows)):
+    credits_file = CREDITS_PATH.resolve()
+    for name, mode in sorted(locked_skill_folders(rows).items()):
         folder = (SKILLS_DIR / name).resolve()
         skill_md = folder / "SKILL.md"
         if not skill_md.is_file():
@@ -307,7 +313,10 @@ def check_locked_skill_mds(rows):
             if not rel:
                 continue
             dest = (folder / rel).resolve()
-            if not (dest.is_file() and folder in dest.parents):
+            if not (
+                dest.is_file()
+                and (folder in dest.parents or (mode == "adapted" and dest == credits_file))
+            ):
                 problems.append(
                     f"skills/{name}/SKILL.md: link {target} does not resolve inside the skill folder."
                 )

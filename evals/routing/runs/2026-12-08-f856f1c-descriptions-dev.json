@@ -1,0 +1,38 @@
+{
+  "top1_accuracy": 0.9166666666666666,
+  "top4_recall": 0.9583333333333334,
+  "delegate_precision": 1.0,
+  "abstain_rate": 0.0,
+  "per_team_top1": {
+    "ai": 0.9,
+    "engineering": 0.9,
+    "product-design": 0.8,
+    "finance": 1.0,
+    "risk-compliance": 0.9,
+    "strategy": 0.7,
+    "data-analytics": 0.8,
+    "gtm": 1.0,
+    "climate-energy": 1.0,
+    "education-edtech": 1.0,
+    "healthcare-life-sciences": 1.0,
+    "legal-ip": 1.0
+  },
+  "split": "descriptions-dev",
+  "items": "evals/routing/items-descriptions-dev.jsonl",
+  "items_sha256": "ca9f3d60d52c7a80de76c8effa8659f48677e3dabadfc39a30b607732fa92a4d",
+  "run": {
+    "commit": "f856f1c0",
+    "date": "2026-12-08",
+    "mode": "auto",
+    "split": "descriptions-dev",
+    "n_labelled": 120,
+    "n_none": 0,
+    "embed_model": "nomic-embed-text",
+    "embed": {
+      "model": "nomic-embed-text",
+      "url": "http://127.0.0.1:11434/v1/embeddings"
+    }
+  },
+  "method": "embed",
+  "keyword_fallbacks": 0
+}

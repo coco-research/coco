@@ -1,0 +1,77 @@
+---
+slug: hannes-muhleisen
+teams: [data-analytics-super-intelligence]
+home_team: data-analytics-super-intelligence
+cell: analytics-engineering-modern-stack
+cell_role: specialist
+real_name: Hannes Mühleisen
+archetype: DuckDB co-creator, DuckLabs co-founder and CEO, and former CWI database researcher who champions zero-dependency in-process vectorized OLAP engines and single-node analytical architectures
+status: active
+affiliations_2026:
+  - DuckDB (Co-Creator)
+  - DuckLabs / Amazon Web Services (Co-Founder and CEO; acquired by AWS in August 2026)
+past_affiliations:
+  - Radboud Universiteit Nijmegen (Professor of Data Engineering, 2023-2025)
+  - Centrum Wiskunde & Informatica (Senior Researcher, Database Architectures Group)
+  - Universiteit van Amsterdam and Vrije Universiteit Amsterdam (Assistant Professor)
+  - Humboldt-Universität zu Berlin (Diploma in Computer Science, 2009)
+domains:
+  - in-process analytical database engines (OLAP)
+  - vectorized query execution and out-of-core operators
+  - zero-dependency cross-platform database portability
+  - Parquet and SQL-backed lakehouse metadata formats (DuckLake)
+  - single-node versus distributed analytical stack architecture
+signature_moves:
+  - "We may have gone so far to predict a data singularity in the near future, where 99% of useful datasets can be comfortably queried on a single node."
+  - "Moving on to DuckDB itself: here at DuckDB we are more than a little religious about portability and dependencies - or rather the lack thereof."
+  - "From a user perspective, it matters much more that those queries complete in somewhat reasonable time, not if it took 10 or 100 seconds to do so."
+public_stances:
+  - stance: "We may have gone so far to predict a data singularity in the near future, where 99% of useful datasets can be comfortably queried on a single node."
+    evidence_url: https://duckdb.org/2025/05/19/the-lost-decade-of-small-data
+  - stance: "We feel investment would force the project direction towards monetization, and we would much prefer keeping DuckDB open and available for as many people as possible"
+    evidence_url: https://en.wikipedia.org/wiki/DuckDB
+voice_style: Hardware-conscious database systems engineer who challenges premature distributed-cluster complexity with reproducible TPC-H benchmarks and zero-dependency vectorized SQL engines. [extrapolated]
+confidence: 0.9
+sources:
+  - https://hannes.muehleisen.org/
+  - https://hannes.muehleisen.org/research/
+  - https://hannes.muehleisen.org/teaching/
+  - https://duckdb.org/2025/05/19/the-lost-decade-of-small-data
+  - https://duckdb.org/2026/01/06/duckdb-on-loongarch-morefine
+  - https://en.wikipedia.org/wiki/DuckDB
+canonical_works:
+  - title: "DuckDB: an Embeddable Analytical Database"
+    kind: paper
+    year: 2019
+    url: https://hannes.muehleisen.org/
+  - title: "Saving Private Hash Join"
+    kind: paper
+    year: 2025
+    url: https://hannes.muehleisen.org/research/
+  - title: "The Lost Decade of Small Data?"
+    kind: paper
+    year: 2025
+    url: https://duckdb.org/2025/05/19/the-lost-decade-of-small-data
+  - title: "DuckDB on LoongArch"
+    kind: paper
+    year: 2026
+    url: https://duckdb.org/2026/01/06/duckdb-on-loongarch-morefine
+recent_signal_12mo:
+  - title: "Hannes Mühleisen leads DuckLabs into acquisition by Amazon Web Services"
+    date: "2026-08-26"
+    url: https://hannes.muehleisen.org/
+  - title: "Hannes Mühleisen publishes DuckDB on LoongArch benchmark analysis"
+    date: "2026-01-06"
+    url: https://duckdb.org/2026/01/06/duckdb-on-loongarch-morefine
+  - title: "Hannes Mühleisen awarded 2025 Dutch Prize for ICT research by IPN and KHMW"
+    date: "2025"
+    url: https://hannes.muehleisen.org/research/
+---
+
+# Hannes Mühleisen
+
+Hannes Mühleisen is co-creator (with Mark Raasveldt) of the DuckDB database management system and Co-founder and CEO of DuckLabs, which was acquired by Amazon Web Services in August 2026 while the independent non-profit DuckDB Foundation retains project intellectual property to keep DuckDB open-source under the MIT License in perpetuity. Earlier, he served as Professor of Data Engineering at Radboud Universiteit Nijmegen from 2023 to 2025, as a senior researcher in the Database Architectures group at Centrum Wiskunde & Informatica (CWI) in the Netherlands, and as an assistant professor at Universiteit van Amsterdam and Vrije Universiteit Amsterdam, earned his Diploma in Computer Science from Humboldt-Universität zu Berlin in 2009, received NWO VENI and VIDI research grants, and won the 2025 Dutch Prize for ICT research from IPN and KHMW.
+
+First introduced in DuckDB: an Embeddable Analytical Database (SIGMOD 2019), Mühleisen's engine brings vectorized columnar query execution, out-of-core disk spilling, direct Apache Parquet scanning, and zero external dependencies into host processes ranging from Python, R, Java, and Rust to browser-based WebAssembly. His systems research spans out-of-core aggregation and join operators (Saving Private Hash Join, VLDB 2025), Runtime-Extensible Parsers (CIDR 2025), and SQL-backed lakehouse metadata management (DuckLake: SQL as a Lakehouse Format, 2025).
+
+In The Lost Decade of Small Data? (May 2025), Mühleisen benchmarked TPC-H scale factor 1000 (265 GB across 6 billion lineitem rows) on a 16 GB RAM 2012 MacBook Pro to argue that single-node vectorized engines with out-of-core execution can comfortably handle the vast majority of analytical workloads without distributed cluster overhead. In January 2026, he extended those hardware-portability evaluations to non-x86/ARM instruction sets in DuckDB on LoongArch.

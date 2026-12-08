@@ -17,21 +17,21 @@
   },
   "rules": 15,
   "personas": {
-    "total": 519,
+    "total": 569,
     "by_department": {
       "ai": 59,
-      "climate-energy": 34,
-      "data-analytics": 30,
-      "education-edtech": 29,
-      "engineering": 72,
+      "climate-energy": 35,
+      "data-analytics": 35,
+      "education-edtech": 35,
+      "engineering": 76,
       "finance": 47,
-      "gtm": 23,
-      "healthcare-life-sciences": 30,
-      "legal-ip": 33,
+      "gtm": 39,
+      "healthcare-life-sciences": 35,
+      "legal-ip": 40,
       "product-design": 56,
       "risk-compliance": 30,
-      "strategy": 30,
-      "trading": 46
+      "strategy": 35,
+      "trading": 47
     }
   },
   "departments": {

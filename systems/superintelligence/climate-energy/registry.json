@@ -1,10 +1,10 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-12-02",
+  "generated_at": "2026-12-08",
   "team_id": "climate-energy-super-intelligence",
   "team_name": "Climate & Energy Super Intelligence Team",
   "description": "Climate science, clean energy transition, electric power grids, battery storage, heat pumps and electrification, industrial decarbonization, methane and emissions mitigation, carbon removal and carbon markets, lifecycle assessment, circular materials and waste reduction, ESG reporting, and environmental regulation.",
-  "personas_count": 34,
+  "personas_count": 35,
   "cells_count": 7,
   "cells": {
     "carbon-markets-climate-finance": {
@@ -75,12 +75,13 @@
     "grid-infrastructure-storage": {
       "id": "grid-infrastructure-storage",
       "description": "Electric power grids, renewable balancing, battery chemistries, utility storage, and fleet charging infrastructure.",
-      "personas_count": 4,
+      "personas_count": 5,
       "personas": [
         "jesse-jenkins",
         "jigar-shah",
         "mateo-jaramillo",
-        "ramez-naam"
+        "ramez-naam",
+        "shirley-meng"
       ],
       "file_path": "superintelligence/climate-energy/cells/grid-infrastructure-storage.md"
     },
@@ -284,6 +285,12 @@
       "real_name": "Roland Geyer",
       "cell": "sustainability-tech-circularity",
       "file_path": "superintelligence/climate-energy/personas/roland-geyer.md"
+    },
+    "shirley-meng": {
+      "slug": "shirley-meng",
+      "real_name": "Y. Shirley Meng",
+      "cell": "grid-infrastructure-storage",
+      "file_path": "superintelligence/climate-energy/personas/shirley-meng.md"
     },
     "tensie-whelan": {
       "slug": "tensie-whelan",

@@ -1,8 +1,8 @@
 # Trading Super Intelligence Team — Roster
 
-**Status:** generated from `registry.json` on 2026-09-03 by `build_roster_md.py` — regenerate, do not hand-edit.
+**Status:** generated from `registry.json` on 2026-12-08 by `build_roster_md.py` — regenerate, do not hand-edit.
 **Team ID:** `trading-super-intelligence`
-**Native personas:** 46 across 8 cells.
+**Native personas:** 47 across 8 cells.
 **Quality bar:** ≥8 source URLs, ≥3 recent signals, every `public_stance` carries an `evidence_url`. Full English prose.
 
 ---
@@ -93,7 +93,7 @@ Crypto/digital-asset trading and market structure.
 | `nic-carter` | Nic Carter | Founding/General Partner, Castle Island Ventures |
 | `vitalik-buterin` | Vitaly Dmitrievich Buterin | Ethereum Foundation: |
 
-### 8. trader-craft-psychology (4)
+### 8. trader-craft-psychology (5)
 What makes great traders — psychology, discipline, the meta-craft.
 
 | Slug | Name | Anchor |
@@ -102,4 +102,5 @@ What makes great traders — psychology, discipline, the meta-craft.
 | `jack-schwager` | Jack D. Schwager | FundSeeder Technologies — co-founder & Chief Research Officer |
 | `linda-raschke` | Linda Bradford Raschke | Private trader (own account, since retiring as CTA/CPO in 2015) |
 | `mark-douglas` | Mark Douglas | Trading Behavior Dynamics, Inc. (founder and president, 1983–2015; legacy carried by Paula |
+| `steven-goldstein` | Steven Goldstein | Alpha R Cubed (Founder, Managing Director, and Performance Coach) |
 

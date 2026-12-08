@@ -215,6 +215,48 @@ status=$?
 require "case 7 (a vendored CREDITS row under GPL-3.0)" "$status" "$out" \
   "CopyleftThing" "GPL-3.0" "not on the allowlist"
 
+# 9. A locked skill folder with no SKILL.md fails rule (h).
+case9="$work/case9"
+cp -R "$pristine" "$case9"
+mkdir -p "$case9/skills/planted-no-skill"
+printf 'MIT License\n' > "$case9/skills/planted-no-skill/LICENSE"
+python3 - "$case9" <<'PY9'
+import hashlib, json, pathlib, sys
+root = pathlib.Path(sys.argv[1])
+digest = hashlib.sha256((root / "skills/planted-no-skill/LICENSE").read_bytes()).hexdigest()
+lock_path = root / "data/vendor-lock.json"
+rows = json.loads(lock_path.read_text(encoding="utf-8"))
+rows.append({
+    "name": "PlantedNoSkill",
+    "paths": ["skills/planted-no-skill/**"],
+    "repo": "https://example.invalid/planted",
+    "pinned_ref": "1234567890abcdef",
+    "licence_spdx": "MIT",
+    "licence_files": [{"path": "skills/planted-no-skill/LICENSE", "sha256": digest}],
+    "mode": "verbatim",
+    "patch": None,
+})
+lock_path.write_text(json.dumps(rows, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+credits_path = root / "CREDITS.md"
+text = credits_path.read_text(encoding="utf-8")
+anchor = "## Bundled / adapted systems"
+head, rest = text.split(anchor, 1)
+lines = rest.split("\n")
+for i, line in enumerate(lines):
+    if line.startswith("|---") or line.startswith("| ---"):
+        lines.insert(i + 1, "| **PlantedNoSkill** by Someone | Planted fixture without SKILL.md | https://example.invalid/planted | MIT |")
+        break
+else:
+    raise SystemExit("case 9: no table separator")
+credits_path.write_text(head + anchor + "\n".join(lines), encoding="utf-8")
+PY9
+out="$work/case9.out"
+run_check "$case9" "$out"
+status=$?
+require "case 9 (locked skill folder with no SKILL.md)" "$status" "$out" \
+  "skills/planted-no-skill" "has no SKILL.md"
+
 if [ "$fails" -ne 0 ]; then
   echo "$fails vendor-lock case(s) failed."
   exit 1

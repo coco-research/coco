@@ -155,6 +155,61 @@ class EmbedLocalOpenerTest(unittest.TestCase):
         self.assertEqual(caught.exception.code, 302)
         self.assertEqual(hits, [])
 
+    def test_select_embed_batches_per_team_cells_into_one_request(self):
+        """Regression guard: selecting multiple teams with cells must send one batched
+        embeddings request for all cells rather than one sequential request per team."""
+        requests = []
+
+        class CountingEmbedHandler(_Quiet):
+            def do_POST(self):
+                req = json.loads(self._read().decode() or "{}")
+                inputs = req.get("input") or []
+                requests.append(list(inputs))
+                data = []
+                for text in inputs:
+                    if text == "multi-team prompt":
+                        vec = [1.0, 0.0]
+                    elif text.startswith("prof:"):
+                        vec = [0.8, 0.6]
+                    elif text.endswith(":high"):
+                        vec = [0.95, 0.3122499]
+                    elif text.endswith(":mid"):
+                        vec = [0.7, 0.7141428]
+                    else:
+                        vec = [0.4, 0.9165151]
+                    data.append({"embedding": vec})
+                body = json.dumps({"data": data}).encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+        httpd = self._serve(CountingEmbedHandler)
+        url = f"http://127.0.0.1:{httpd.server_address[1]}/v1/embeddings"
+        profs = [
+            (
+                f"t{i}",
+                f"t{i}-id",
+                f"T{i}",
+                f"prof:t{i}",
+                {f"c{i}_low": f"cell:{i}:low", f"c{i}_high": f"cell:{i}:high", f"c{i}_mid": f"cell:{i}:mid"},
+            )
+            for i in range(4)
+        ]
+        with mock.patch.object(meta_select, "EMBED_URL", url):
+            res = meta_select.select_embed("multi-team prompt", profs)
+
+        # Exactly 2 HTTP calls: 1 for [prompt + team profiles], 1 batched for all 12 cells.
+        # Sequential per-team calls would issue 1 + 4 = 5 requests and fail here.
+        self.assertEqual(len(requests), 2)
+        self.assertEqual(len(requests[0]), 5)
+        self.assertEqual(len(requests[1]), 12)
+        self.assertNotIn("multi-team prompt", requests[1])
+        self.assertEqual(len(res["teams"]), 4)
+        for i, team in enumerate(res["teams"]):
+            self.assertEqual([c["cell"] for c in team["cells"]], [f"c{i}_high", f"c{i}_mid", f"c{i}_low"])
+
 
 class SelectEmbedNearFallbackTest(unittest.TestCase):
     def _run_with_scores(self, team_scores, prompt="mixed question"):

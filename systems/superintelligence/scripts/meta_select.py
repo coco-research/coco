@@ -204,15 +204,21 @@ def select_embed(prompt, profs):
         top = [s for s in scored if (top_score - s[3]) <= NEAR][:MAX_TEAMS]
     else:
         top = []
+    cell_texts = []
+    cell_spans = []
+    for _key, _tid, _short, _score, cells in top:
+        start = len(cell_texts)
+        if cells:
+            cell_texts.extend(cells.values())
+        cell_spans.append((start, len(cell_texts)))
+    all_cell_embs = embed(cell_texts) if cell_texts else []
     teams_out = []
     tot = sum(s[3] for s in top) or 1.0
-    for key, tid, short, score, cells in top:
+    for (key, tid, short, score, cells), (start, end) in zip(top, cell_spans):
         cell_scored = []
         if cells:
-            cembs = embed([prompt] + list(cells.values()))
-            cpv = cembs[0]
-            for (cid, _d), cv in zip(cells.items(), cembs[1:]):
-                cell_scored.append({"cell": cid, "score": round(cos(cpv, cv), 3)})
+            for (cid, _d), cv in zip(cells.items(), all_cell_embs[start:end]):
+                cell_scored.append({"cell": cid, "score": round(cos(pv, cv), 3)})
             cell_scored.sort(key=lambda x: -x["score"])
         teams_out.append({"team_key": key, "team_id": tid, "short": short,
                           "score": round(score, 3), "weight": round(score / tot, 3),

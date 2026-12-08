@@ -6,7 +6,7 @@
 
 ### Agent skills, slash commands, and an advisory board of 519 expert personas — right inside your AI coding session.
 
-Coco Super Intelligence is a portable workflow layer for Claude Code, Cursor, Codex, and other AI coding tools (16 install adapters). Use repeatable skills, `/team` pipelines, and phased orchestration to plan, build, review, and ship — or convene a routed expert panel when a hard call needs structured debate. The full repository holds 519 personas across 13 departments, **239 skills**[^installed] and **389 commands** in the full catalog (coco 2.6.0, 2026-12-06), with disk-persistent state so plans and decisions survive every `/clear`. <!-- x-release-please-version-date -->
+Coco Super Intelligence is a portable workflow layer for Claude Code, Cursor, Codex, and other AI coding tools (16 install adapters). Use repeatable skills, `/team` pipelines, and phased orchestration to plan, build, review, and ship — or convene a routed expert panel when a hard call needs structured debate. The full repository holds 519 personas across 13 departments, **239 skills**[^installed] and **389 commands** in the full catalog (coco 2.7.0, 2026-12-08), with disk-persistent state so plans and decisions survive every `/clear`. <!-- x-release-please-version-date -->
 
 Open-core ([Apache-2.0 core](LICENSE) · [proprietary Super Intelligence](systems/superintelligence/LICENSE)) · files and state stay on your machine, your agent keeps its own model provider · no telemetry (optional daily GitHub version check, disable with `COCO_NO_UPDATE_CHECK=1`)
 
@@ -64,7 +64,7 @@ Open-core ([Apache-2.0 core](LICENSE) · [proprietary Super Intelligence](system
 
 Coco is not a new model or a new agent harness — it is Markdown and YAML that installs into the AI coding tool you already run. Prerequisites: `git`, `bash`, Node.js 14+ (for `npx`), and `python3` (generates the `/SI-*` commands).
 
-Install the latest pinned release (`v2.6.0`) into `./coco` and wire it into your coding tool, then open a session and run your first command: <!-- x-release-please-version -->
+Install the latest pinned release (`v2.7.0`) into `./coco` and wire it into your coding tool, then open a session and run your first command: <!-- x-release-please-version -->
 
 ```bash
 # 1. Install from your home folder (clones the pinned release into ~/coco and runs install.sh)

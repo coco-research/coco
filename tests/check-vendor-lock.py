@@ -16,7 +16,8 @@ Rules, one line per problem:
       to its one row alone: LicenseRef-GSAP, CC0-1.0, CC-BY-4.0;
   (e) GSAP's builds still carry their upstream notice verbatim;
   (f) GSAP's `pinned_ref` still equals GSAP_REF;
-  (h) every locked skill folder under `skills/` has a `SKILL.md`.
+  (h) every locked skill folder under `skills/` has a `SKILL.md`, and every
+      relative Markdown link in it resolves to a file inside that folder.
 
 Which CREDITS rows count as vendored. The first table credits every project,
 but some rows ship no code here: a link-only stub, an item that is not
@@ -255,14 +256,61 @@ def locked_skill_folders(rows):
     return locked
 
 
+MD_FENCE = re.compile(r"^[ \t]*(`{3,}|~{3,})")
+MD_LINK = re.compile(r"\[[^\]]*\]\(([^)]+)\)")
+SKIP_LINK_PREFIXES = ("http://", "https://", "mailto:")
+
+
+def _strip_fenced_blocks(text):
+    """Return Markdown text outside ``` / ~~~ fenced code blocks."""
+    out = []
+    fence_char = None
+    fence_len = 0
+    for line in text.splitlines():
+        match = MD_FENCE.match(line)
+        if fence_char is None:
+            if match:
+                fence_char = match.group(1)[0]
+                fence_len = len(match.group(1))
+            else:
+                out.append(line)
+        elif match and match.group(1)[0] == fence_char and len(match.group(1)) >= fence_len and not line[match.end():].strip():
+            fence_char = None
+            fence_len = 0
+    return "\n".join(out)
+
+
+def _link_target(raw):
+    target = raw.strip()
+    if target.startswith("<") and ">" in target:
+        return target[1:target.index(">")].strip()
+    return re.split(r"\s+(?=[\"'])", target, maxsplit=1)[0].strip()
+
+
 def check_locked_skill_mds(rows):
-    """(h) every locked skill folder under skills/ has a SKILL.md."""
+    """(h) every locked skill folder under skills/ has a SKILL.md with valid relative links."""
     problems = []
     for name in sorted(locked_skill_folders(rows)):
-        if not (SKILLS_DIR / name / "SKILL.md").is_file():
+        folder = (SKILLS_DIR / name).resolve()
+        skill_md = folder / "SKILL.md"
+        if not skill_md.is_file():
             problems.append(
                 f"skills/{name}: vendored but has no SKILL.md, so it installs as nothing."
             )
+            continue
+        text = _strip_fenced_blocks(skill_md.read_text(encoding="utf-8"))
+        for match in MD_LINK.finditer(text):
+            target = _link_target(match.group(1))
+            if not target or target.startswith("#") or target.lower().startswith(SKIP_LINK_PREFIXES):
+                continue
+            rel = target.split("#", 1)[0]
+            if not rel:
+                continue
+            dest = (folder / rel).resolve()
+            if not (dest.is_file() and folder in dest.parents):
+                problems.append(
+                    f"skills/{name}/SKILL.md: link {target} does not resolve inside the skill folder."
+                )
     return problems
 
 

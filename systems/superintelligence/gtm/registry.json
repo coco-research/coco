@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-12-08",
+  "generated_at": "2026-12-09",
   "team_id": "gtm-super-intelligence",
   "team_name": "Sales, GTM & Marketing Super Intelligence Team",
   "description": "Go-to-market execution, demand generation, launch campaigns, ICP definition, inbound lead qualification, outbound sales discovery calls, buyer messaging and positioning statements, lifecycle email sequences, paid versus referral acquisition, reseller enablement, SaaS pricing, and customer retention.",
@@ -210,8 +210,8 @@
       "cell_role": "specialist",
       "status": "active",
       "affiliations_2026": [
-        "Orbit Media Studios (Co-Founder and Chief Marketing Officer, 2017-present)",
-        "Northwestern University School of Communication, Master of Science in Communication Program (Lecturer and Co-Instructor, Content and Influencer Marketing, 2018-present)",
+        "Orbit Media Studios (Co-Founder and Chief Marketing Officer, May 2017-present)",
+        "Northwestern University School of Communication, Master of Science in Communication Program (Lecture + Co-Instructor, Content and Influencer Marketing, May 2018-present)",
         "Harbour.Space University (Digital Marketing Instructor)",
         "Chicago Cause (Co-founder)",
         "Openlands (Certified volunteer Treekeeper)"
@@ -224,8 +224,8 @@
       ],
       "pairs_well_with": [],
       "productive_conflict_with": [],
-      "sources_count": 7,
-      "recent_signal_12mo_count": 2,
+      "sources_count": 8,
+      "recent_signal_12mo_count": 3,
       "persistent_signals_count": 0,
       "public_stances_count": 3,
       "confidence": 0.9,
@@ -550,7 +550,8 @@
       "status": "active",
       "affiliations_2026": [
         "Prophet (Vice Chairman, 1999-present)",
-        "University of California, Berkeley, Haas School of Business (E.T. Grether Professor Emeritus of Marketing Strategy and Marketing and Public Policy, 2000-present)"
+        "University of California, Berkeley, Haas School of Business (E.T. Grether Professor of Marketing Strategy, 1994-present, Emeritus since 2000)",
+        "University of California, Berkeley, Haas School of Business (E.T. Grether Professor Emeritus of Marketing and Public Policy)"
       ],
       "domains": [
         "brand equity and brand vision",
@@ -560,7 +561,7 @@
       ],
       "pairs_well_with": [],
       "productive_conflict_with": [],
-      "sources_count": 5,
+      "sources_count": 7,
       "recent_signal_12mo_count": 2,
       "persistent_signals_count": 0,
       "public_stances_count": 2,
@@ -583,7 +584,7 @@
       "cell_role": "specialist",
       "status": "active",
       "affiliations_2026": [
-        "Springboard Solutions (Founder and CEO, 2016-present; Customer Value Expert, Author, and International Keynote Speaker)",
+        "Springboard Solutions (CEO & Founder, founded 2016)",
         "Orchestrated Onboarding (Creator)"
       ],
       "domains": [
@@ -596,7 +597,7 @@
       "pairs_well_with": [],
       "productive_conflict_with": [],
       "sources_count": 9,
-      "recent_signal_12mo_count": 3,
+      "recent_signal_12mo_count": 2,
       "persistent_signals_count": 0,
       "public_stances_count": 2,
       "confidence": 0.9,
@@ -618,7 +619,8 @@
       "cell_role": "specialist",
       "status": "active",
       "affiliations_2026": [
-        "Bain & Company (Bain Fellow; Founder, Loyalty practice)",
+        "Bain & Company (Bain Fellow, at Bain since 1977)",
+        "Bain & Company (Founder, Loyalty practice)",
         "Net Promoter System (Creator)"
       ],
       "domains": [
@@ -743,6 +745,7 @@
       "status": "active",
       "affiliations_2026": [
         "Joe Pulizzi's The Tilt Newsletter (Founder and Author)",
+        "This Old Marketing Podcast (Co-Host)",
         "The Orange Effect Foundation (Founder)"
       ],
       "domains": [
@@ -753,7 +756,7 @@
       ],
       "pairs_well_with": [],
       "productive_conflict_with": [],
-      "sources_count": 9,
+      "sources_count": 10,
       "recent_signal_12mo_count": 2,
       "persistent_signals_count": 0,
       "public_stances_count": 3,
@@ -866,8 +869,8 @@
       ],
       "pairs_well_with": [],
       "productive_conflict_with": [],
-      "sources_count": 5,
-      "recent_signal_12mo_count": 2,
+      "sources_count": 6,
+      "recent_signal_12mo_count": 3,
       "persistent_signals_count": 0,
       "public_stances_count": 3,
       "confidence": 0.9,
@@ -932,7 +935,7 @@
       "status": "active",
       "affiliations_2026": [
         "Kristi Faltorusso Advisory / Kristi Faltorusso, LLC (CEO & Customer Revenue Advisor)",
-        "After the Close (Host and Author, Customer Revenue Podcast and Newsletter)"
+        "After the Close (Host and Author, Customer Revenue Newsletter, Podcast, and Blog)"
       ],
       "domains": [
         "B2B SaaS customer retention and churn prevention",
@@ -942,8 +945,8 @@
       ],
       "pairs_well_with": [],
       "productive_conflict_with": [],
-      "sources_count": 4,
-      "recent_signal_12mo_count": 2,
+      "sources_count": 7,
+      "recent_signal_12mo_count": 3,
       "persistent_signals_count": 0,
       "public_stances_count": 2,
       "confidence": 0.9,
@@ -1071,7 +1074,7 @@
       ],
       "pairs_well_with": [],
       "productive_conflict_with": [],
-      "sources_count": 6,
+      "sources_count": 7,
       "recent_signal_12mo_count": 2,
       "persistent_signals_count": 0,
       "public_stances_count": 2,
@@ -1184,7 +1187,7 @@
     "mark-stiving": {
       "slug": "mark-stiving",
       "real_name": "Mark Stiving",
-      "archetype": "Pricing economist and Impact Pricing founder who translates buyer-perceived value into subscription packaging, pricing metrics, and AI cost-to-value guardrails",
+      "archetype": "Pricing economist and Impact Pricing CEO who translates buyer-perceived value into subscription packaging, pricing metrics, and AI cost-to-value guardrails",
       "teams": [
         "gtm-super-intelligence"
       ],
@@ -1193,8 +1196,8 @@
       "cell_role": "specialist",
       "status": "active",
       "affiliations_2026": [
-        "Impact Pricing (Founder, Pricing Educator, and Host of the Impact Pricing Podcast)",
-        "Mark Stiving Keynote Speaking & Bootcamps (Pricing Keynote Speaker and Coach)"
+        "Impact Pricing (CEO, Pricing Educator, and Host of the Impact Pricing Podcast)",
+        "Pricing Keynote Speaker, Author, and Coach (Value Capture Bootcamp)"
       ],
       "domains": [
         "value-based pricing and buyer willingness to pay",
@@ -1397,7 +1400,7 @@
       "cell_role": "specialist",
       "status": "active",
       "affiliations_2026": [
-        "Wynter (Founder and CEO)",
+        "Wynter (Founder & CEO; rebranded from Copytesting in 2021)",
         "How to Win with Peep Laja (Podcast Host)"
       ],
       "domains": [
@@ -1408,8 +1411,8 @@
       ],
       "pairs_well_with": [],
       "productive_conflict_with": [],
-      "sources_count": 7,
-      "recent_signal_12mo_count": 3,
+      "sources_count": 6,
+      "recent_signal_12mo_count": 2,
       "persistent_signals_count": 0,
       "public_stances_count": 3,
       "confidence": 0.9,
@@ -1431,7 +1434,8 @@
       "cell_role": "specialist",
       "status": "active",
       "affiliations_2026": [
-        "The Wharton School of the University of Pennsylvania (Frances and Pei-Yuan Chia Professor of Marketing, 2004–present; Professor of Marketing, 2002–present)",
+        "The Wharton School of the University of Pennsylvania (Frances and Pei-Yuan Chia Professor, 2004–present)",
+        "The Wharton School of the University of Pennsylvania (Professor of Marketing, 2002–present)",
         "Theta (Co-Founder and Director; founded as Theta Equity Partners)",
         "Incompass Labs (Co-founder)"
       ],
@@ -1444,7 +1448,7 @@
       ],
       "pairs_well_with": [],
       "productive_conflict_with": [],
-      "sources_count": 7,
+      "sources_count": 8,
       "recent_signal_12mo_count": 2,
       "persistent_signals_count": 0,
       "public_stances_count": 2,
@@ -1478,8 +1482,8 @@
       ],
       "pairs_well_with": [],
       "productive_conflict_with": [],
-      "sources_count": 6,
-      "recent_signal_12mo_count": 3,
+      "sources_count": 7,
+      "recent_signal_12mo_count": 2,
       "persistent_signals_count": 0,
       "public_stances_count": 2,
       "confidence": 0.9,
@@ -1608,7 +1612,7 @@
       ],
       "pairs_well_with": [],
       "productive_conflict_with": [],
-      "sources_count": 5,
+      "sources_count": 6,
       "recent_signal_12mo_count": 2,
       "persistent_signals_count": 0,
       "public_stances_count": 2,
@@ -1631,6 +1635,7 @@
       "cell_role": "specialist",
       "status": "active",
       "affiliations_2026": [
+        "Rice University, Jones Graduate School of Business (Professor of Marketing & George R. Brown Chair of Marketing, May 2015-present)",
         "Rice University, Jones Graduate School of Business (George R. Brown Professor of Marketing; Marketing Area Coordinator)",
         "The Pricing Conundrum (Author)"
       ],

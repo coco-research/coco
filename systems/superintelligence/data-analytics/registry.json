@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-12-08",
+  "generated_at": "2026-12-09",
   "team_id": "data-analytics-super-intelligence",
   "team_name": "Data & Analytics Super Intelligence Team",
   "description": "Statistical analysis, A/B experimentation, causal inference, quasi-experimental methods, selection bias, uncertainty estimation, KPI and metric definitions, churn and predictive modeling, offline-to-online model evaluation, missing-data imputation, SQL transformations, event-stream data pipelines, warehouses, data quality monitoring, and analytical visualization.",
@@ -780,8 +780,9 @@
       "status": "active",
       "affiliations_2026": [
         "Stanford Graduate School of Business (The Applied Econometrics Professor and Professor of Economics, Emeritus)",
-        "Stanford University (Professor of Economics, School of Humanities and Sciences; Senior Fellow, Stanford Institute for Economic Policy Research)",
-        "National Bureau of Economic Research (Research Associate)"
+        "Stanford University, Department of Economics, School of Humanities and Sciences (Professor of Economics, January 2017-present)",
+        "Stanford Institute for Economic Policy Research (Senior Fellow)",
+        "National Bureau of Economic Research (Research Associate, 1998-present)"
       ],
       "domains": [
         "experimental design and causal identification under noncompliance",
@@ -870,7 +871,7 @@
       "pairs_well_with": [],
       "productive_conflict_with": [],
       "sources_count": 4,
-      "recent_signal_12mo_count": 3,
+      "recent_signal_12mo_count": 2,
       "persistent_signals_count": 0,
       "public_stances_count": 2,
       "confidence": 0.9,
@@ -892,8 +893,8 @@
       "cell_role": "specialist",
       "status": "active",
       "affiliations_2026": [
-        "DuckDB (Co-Creator)",
-        "DuckLabs / Amazon Web Services (Co-Founder and CEO; acquired by AWS in August 2026)"
+        "DuckDB (Co-creator)",
+        "DuckLabs (Co-founder and CEO; acquired by Amazon Web Services in August 2026)"
       ],
       "domains": [
         "in-process analytical database engines (OLAP)",
@@ -904,8 +905,8 @@
       ],
       "pairs_well_with": [],
       "productive_conflict_with": [],
-      "sources_count": 6,
-      "recent_signal_12mo_count": 3,
+      "sources_count": 7,
+      "recent_signal_12mo_count": 2,
       "persistent_signals_count": 0,
       "public_stances_count": 2,
       "confidence": 0.9,
@@ -927,8 +928,9 @@
       "cell_role": "specialist",
       "status": "active",
       "affiliations_2026": [
-        "University of Washington (Jerre D. Noe Endowed Professor of Computer Science & Engineering; Co-Director, Interactive Data Lab)",
-        "Ridge AI (Co-Founder & Chief Scientist)"
+        "University of Washington (Jerre D. Noe Endowed Professor, Computer Science & Engineering, 2019–present)",
+        "University of Washington (Co-Director, Interactive Data Lab)",
+        "Ridge AI Inc. (Co-Founder and Chief Scientist, 2025–present)"
       ],
       "domains": [
         "declarative grammars for interactive data visualization",

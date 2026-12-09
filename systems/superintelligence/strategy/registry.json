@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-12-08",
+  "generated_at": "2026-12-09",
   "team_id": "strategy-super-intelligence",
   "team_name": "Strategy Super Intelligence Team",
   "description": "Corporate and competitive strategy, low-cost versus niche positioning, defensible competitive advantage, geographic expansion versus core focus, direct versus partner distribution channels, competitor pricing reactions, service bundling and retention, portfolio resource allocation across core and adjacent investments, M&A focus, and two-sided marketplace network effects.",
@@ -621,8 +621,11 @@
       "cell_role": "specialist",
       "status": "active",
       "affiliations_2026": [
-        "The Wharton School, University of Pennsylvania (Michael L. Tarnopol Professor; Professor of Management; Academic Director, Global C-Suite Program)",
-        "Organization Science (Senior Editor)"
+        "The Wharton School, University of Pennsylvania (Michael L. Tarnopol Professor, 2021-present)",
+        "The Wharton School, University of Pennsylvania (Professor of Management, 2021-present)",
+        "The Wharton School, University of Pennsylvania (Academic Director, Wharton Business and Law Certificate, 2021-present)",
+        "The Wharton School, University of Pennsylvania (Academic Director, Global C-Suite Program)",
+        "Organization Science (Senior Editor, 2022-present)"
       ],
       "domains": [
         "corporate portfolio strategy and firm scope",
@@ -633,7 +636,7 @@
       ],
       "pairs_well_with": [],
       "productive_conflict_with": [],
-      "sources_count": 6,
+      "sources_count": 7,
       "recent_signal_12mo_count": 2,
       "persistent_signals_count": 0,
       "public_stances_count": 2,
@@ -878,9 +881,9 @@
       "cell_role": "specialist",
       "status": "active",
       "affiliations_2026": [
-        "Rotman School of Management, University of Toronto (Professor of Strategic Management; Jeffrey S. Skoll Chair in Technical Innovation and Entrepreneurship)",
-        "Creative Destruction Lab (Chief Economist)",
-        "National Bureau of Economic Research (Research Associate, Productivity, Innovation and Entrepreneurship Program)"
+        "Rotman School of Management, University of Toronto (Professor of Strategic Management and Jeffrey S. Skoll Chair of Technical Innovation and Entrepreneurship, July 2011–present)",
+        "Creative Destruction Lab (Chief Economist, June 2014–present)",
+        "National Bureau of Economic Research (Research Associate, Productivity, Innovation and Entrepreneurship Program, May 2012–present)"
       ],
       "domains": [
         "applied game theory and competitive dynamics",
@@ -1009,7 +1012,8 @@
       "cell_role": "specialist",
       "status": "active",
       "affiliations_2026": [
-        "Harvard Business School (Jesse Isidor Straus Professor of Business Administration)"
+        "Harvard Business School (Jesse Isidor Straus Professor of Business Administration, since 2000)",
+        "Harvard Kennedy School (Co-Director, Center for Public Leadership)"
       ],
       "domains": [
         "managerial judgment and cognitive bias debiasing",
@@ -1020,7 +1024,7 @@
       ],
       "pairs_well_with": [],
       "productive_conflict_with": [],
-      "sources_count": 3,
+      "sources_count": 5,
       "recent_signal_12mo_count": 2,
       "persistent_signals_count": 0,
       "public_stances_count": 2,
@@ -1043,9 +1047,11 @@
       "cell_role": "specialist",
       "status": "active",
       "affiliations_2026": [
-        "MIT Sloan School of Management (Sloan Management Review Distinguished Professor of Management; Faculty Director, Martin Trust Center for MIT Entrepreneurship; Co-Director, MIT System Design and Management Program)",
-        "Institute of Science Tokyo (Special Advisor to the President and Specially Appointed Professor)",
-        "Communications of the ACM (Technology Strategy and Management Columnist)"
+        "MIT Sloan School of Management (Sloan Management Review (SMR) Distinguished Professor of Management, 1999-)",
+        "MIT Sloan School of Management (Faculty Director, Martin Trust Center for MIT Entrepreneurship, 2025-)",
+        "MIT School of Engineering and MIT Sloan School of Management (Co-Director, MIT System Design and Management (SDM) Program, 2022-)",
+        "Institute of Science Tokyo (Special Advisor to the President & Specially Appointed Professor, 2025-)",
+        "Communications of the ACM (Columnist, Technology Strategy & Management, 2002-)"
       ],
       "domains": [
         "industry innovation platforms and transaction marketplaces",
@@ -1056,8 +1062,8 @@
       ],
       "pairs_well_with": [],
       "productive_conflict_with": [],
-      "sources_count": 7,
-      "recent_signal_12mo_count": 2,
+      "sources_count": 8,
+      "recent_signal_12mo_count": 3,
       "persistent_signals_count": 0,
       "public_stances_count": 2,
       "confidence": 0.9,
@@ -1319,7 +1325,7 @@
       "cell_role": "specialist",
       "status": "active",
       "affiliations_2026": [
-        "Harvard Business School (Paul R. Lawrence MBA Class of 1942 Professor of Business Administration)"
+        "Harvard Business School (Paul R. Lawrence MBA Class of 1942 Professor of Business Administration, 2019–present)"
       ],
       "domains": [
         "strategy execution and customer-centric organizational design",
@@ -1330,7 +1336,7 @@
       ],
       "pairs_well_with": [],
       "productive_conflict_with": [],
-      "sources_count": 7,
+      "sources_count": 8,
       "recent_signal_12mo_count": 2,
       "persistent_signals_count": 0,
       "public_stances_count": 2,

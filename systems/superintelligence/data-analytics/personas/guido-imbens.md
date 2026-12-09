@@ -9,17 +9,28 @@ archetype: Nobel Prize-winning Stanford econometrician and co-creator of the Loc
 status: active
 affiliations_2026:
   - Stanford Graduate School of Business (The Applied Econometrics Professor and Professor of Economics, Emeritus)
-  - Stanford University (Professor of Economics, School of Humanities and Sciences; Senior Fellow, Stanford Institute for Economic Policy Research)
-  - National Bureau of Economic Research (Research Associate)
+  - Stanford University, Department of Economics, School of Humanities and Sciences (Professor of Economics, January 2017-present)
+  - Stanford Institute for Economic Policy Research (Senior Fellow)
+  - National Bureau of Economic Research (Research Associate, 1998-present)
 past_affiliations:
-  - Stanford Institute for Human-Centered AI and Data Science (Co-Director, 2025-2026)
-  - Stanford Data Science (Director, 2025)
+  - Stanford Institute for Human-Centered AI and Data Science (Co-director, October 2025-February 2026)
+  - Stanford Data Science (Director, April 2025-October 2025)
   - Econometrica (Editor, 2019-2025)
-  - Harvard University (Assistant Professor of Economics, 1990-1994; Associate Professor of Economics, 1994-1997; Professor of Economics, 2006-2012)
-  - University of California, Berkeley (Professor of Economics and of Agricultural and Resource Economics, 2002-2006)
-  - University of California, Los Angeles (Professor of Economics, 1997-2001)
-  - Tilburg University (Lecturer, 1989-1990)
-  - Brown University (Ph.D. in Economics, 1991; A.M., 1989)
+  - Stanford University, Graduate School of Business (Professor of Economics, July 2012-June 2014)
+  - Harvard University (Professor of Economics, July 2006-2012)
+  - University of California at Berkeley (Professor, Department of Economics, and Department of Agricultural and Resource Economics, January 2002-June 2006)
+  - European University Institute, Florence (Visiting Professor, May/June 2000)
+  - University of California at Los Angeles (Professor of Economics, July 1997-December 2001)
+  - National Bureau of Economic Research (Faculty Research Fellow, 1992-1998)
+  - Arizona State University (Visiting Associate Professor, December 1996-June 1997)
+  - Harvard University (Associate Professor, July 1994-June 1997)
+  - Harvard University (Assistant Professor, July 1990-June 1994)
+  - Tilburg University (Lecturer, January 1989-June 1990)
+  - The University of Hull (Research Officer, 1985-1986)
+  - Brown University (PhD., Economics, May 1991)
+  - Brown University (A.M., Economics, May 1989)
+  - The University of Hull (M. Sc. Economics and Econometrics, July 1986)
+  - Erasmus University Rotterdam (Candidatum Exam, Econometrics, June 1983)
 domains:
   - experimental design and causal identification under noncompliance
   - local average treatment effects (LATE) and natural experiments
@@ -76,7 +87,7 @@ recent_signal_12mo:
 
 # Guido W. Imbens
 
-Guido W. Imbens is the Applied Econometrics Professor and Professor of Economics, Emeritus, at the Stanford Graduate School of Business, a Professor of Economics in Stanford University's School of Humanities and Sciences, a Senior Fellow at the Stanford Institute for Economic Policy Research (SIEPR), and a Research Associate at the National Bureau of Economic Research. Educated at Erasmus University Rotterdam (Candidate's degree, 1983), the University of Hull (M.Sc., 1986), and Brown University (A.M., 1989; Ph.D., 1991), he served as a lecturer at Tilburg University (1989-1990), assistant professor (1990-1994) and associate professor (1994-1997) at Harvard University, and professor of economics at UCLA (1997-2001), UC Berkeley (2002-2006), and Harvard University (2006-2012) before joining Stanford GSB in 2012, and served as editor of Econometrica from 2019 to 2025. In 2021, he shared the Sveriges Riksbank Prize in Economic Sciences in Memory of Alfred Nobel with Joshua Angrist (alongside co-laureate David Card) for methodological contributions to the analysis of causal relationships.
+Guido W. Imbens is the Applied Econometrics Professor and Professor of Economics, Emeritus, at the Stanford Graduate School of Business, a Professor of Economics in Stanford University's Department of Economics in the School of Humanities and Sciences (since January 2017), a Senior Fellow at the Stanford Institute for Economic Policy Research (SIEPR), and a Research Associate at the National Bureau of Economic Research (since 1998, after serving as Faculty Research Fellow from 1992 to 1998). Educated at Erasmus University Rotterdam (Candidatum Exam in Econometrics, June 1983), the University of Hull (M.Sc. in Economics and Econometrics, July 1986), and Brown University (A.M. in Economics, May 1989; Ph.D. in Economics, May 1991), he served as Research Officer at the University of Hull (1985-1986), Lecturer at Tilburg University (January 1989-June 1990), Assistant Professor (July 1990-June 1994) and Associate Professor (July 1994-June 1997) at Harvard University, Visiting Associate Professor at Arizona State University (December 1996-June 1997), Professor of Economics at UCLA (July 1997-December 2001), Visiting Professor at the European University Institute in Florence (May/June 2000), Professor in the Department of Economics and Department of Agricultural and Resource Economics at UC Berkeley (January 2002-June 2006), and Professor of Economics at Harvard University (July 2006-2012). Joining Stanford Graduate School of Business as Professor of Economics (July 2012-June 2014) before being appointed The Applied Econometrics Professor and Professor of Economics in July 2014, he also served as Editor of Econometrica (2019-2025), Director of Stanford Data Science (April 2025-October 2025), and Co-director of the Stanford Institute for Human-Centered AI and Data Science (October 2025-February 2026). In 2021, he shared the Sveriges Riksbank Prize in Economic Sciences in Memory of Alfred Nobel with Joshua Angrist (alongside co-laureate David Card) for methodological contributions to the analysis of causal relationships.
 
 Imbens's foundational 1994 Econometrica paper with Angrist, Identification and Estimation of Local Average Treatment Effects, established the LATE framework for identifying causal effects from natural experiments under imperfect compliance. He later co-authored Causal Inference for Statistics, Social, and Biomedical Sciences (2015) with Donald B. Rubin and collaborated with Susan Athey on causal forests to estimate heterogeneous treatment effects using machine learning.
 

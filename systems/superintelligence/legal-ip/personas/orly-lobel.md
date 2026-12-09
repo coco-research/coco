@@ -8,12 +8,14 @@ real_name: Orly Lobel
 archetype: University of San Diego law professor and ALI member who studies noncompete clauses, invention assignment, trade-secret overreach, human-capital contracts, and sector-specific AI governance
 status: active
 affiliations_2026:
-  - University of San Diego School of Law (Distinguished Professor of Law; 2026-2027 Herzog Endowed Scholar; Founding Director, Center for Employment and Labor Policy)
+  - University of San Diego School of Law (Distinguished Professor of Law; Founding Director, Center for Employment and Labor Policy)
+  - University of San Diego School of Law (Herzog Endowed Scholar, 2026-2027)
   - American Law Institute (Member)
 past_affiliations:
   - Harvard University (Fellow, Center for Ethics and the Professions, Kennedy School of Government, and Weatherhead Center for International Affairs)
   - Supreme Court of Israel (Law Clerk)
-  - Harvard Law School (LLM, 2000; SJD, 2006)
+  - Harvard Law School (SJD, 2006)
+  - Harvard Law School (LLM, 2000)
   - Tel Aviv University (LLB, 1998)
 domains:
   - noncompete agreements and restrictive employment covenants
@@ -35,6 +37,8 @@ sources:
   - https://www.sandiego.edu/law/faculty/biography.php?profile_id=2844
   - https://en.wikipedia.org/wiki/Orly_Lobel
   - https://scholarlycommons.law.emory.edu/elj/vol74/iss5/1/
+  - https://virginialawreview.org/articles/oligopoly-squared-federalism-and-the-new-legal-landscape-tackling-the-dark-web-of-drug-pricing/
+  - https://prawfsblawg.com/author/orly-lobel/
 canonical_works:
   - title: "Talent Wants to Be Free"
     kind: book
@@ -49,12 +53,12 @@ canonical_works:
     year: 2025
     url: https://scholarlycommons.law.emory.edu/elj/vol74/iss5/1/
 recent_signal_12mo:
-  - title: "Orly Lobel named 2026-2027 Herzog Endowed Scholar at University of San Diego School of Law and publishes Oligopoly Squared (2025)"
-    date: "2026"
-    url: https://www.sandiego.edu/law/faculty/biography.php?profile_id=2844
-  - title: "Orly Lobel, Technological Readiness Versus Disruption: A Framework for Assessing Distinct Artificial Intelligence Policy Strategies (74 Emory Law Journal 1055)"
-    date: "2025-06-26"
-    url: https://scholarlycommons.law.emory.edu/elj/vol74/iss5/1/
+  - title: "Orly Lobel — When AI Acts: Law for the Agentic Future (PrawfsBlawg)"
+    date: "2026-03-11"
+    url: https://prawfsblawg.com/author/orly-lobel/
+  - title: "Orly Lobel, Oligopoly Squared: Federalism and the New Legal Landscape Tackling the Dark Web of Drug Pricing (111 Virginia Law Review 1673)"
+    date: "2025-12-21"
+    url: https://virginialawreview.org/articles/oligopoly-squared-federalism-and-the-new-legal-landscape-tackling-the-dark-web-of-drug-pricing/
 ---
 
 # Orly Lobel

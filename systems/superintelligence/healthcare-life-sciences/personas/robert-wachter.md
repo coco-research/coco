@@ -13,10 +13,13 @@ affiliations_2026:
   - National Academy of Medicine (Elected Member)
 past_affiliations:
   - National Health Service, United Kingdom (Chair, National Advisory Commission on Healthcare Information Technology, 2015-2016)
-  - University of California, San Francisco (Interim Chair, Department of Medicine, 2015-2016; Founding Chief, Division of Hospital Medicine, 2007-2016; Chief of the Medical Service, UCSF Medical Center, 1995-2016)
+  - University of California, San Francisco School of Medicine (Interim Chairman, Department of Medicine, 2015-2016)
+  - University of California, San Francisco School of Medicine (Founding Chief, Division of Hospital Medicine, 2007-2016)
+  - UCSF Medical Center (Chief of the Medical Service, 1995-2016)
   - American Board of Internal Medicine (Chair, Board of Directors)
   - Society of Hospital Medicine (President, 2000-2001)
-  - University of Pennsylvania (MD, 1983; BA Political Science, 1979)
+  - University of Pennsylvania School of Medicine (M.D., 1983)
+  - University of Pennsylvania (B.A. in Political Science, 1979)
 domains:
   - clinical decision support and diagnostic AI workflows
   - electronic health records and healthcare digitization

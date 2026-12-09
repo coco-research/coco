@@ -8,13 +8,15 @@ real_name: Hannes Mühleisen
 archetype: DuckDB co-creator, DuckLabs co-founder and CEO, and former CWI database researcher who champions zero-dependency in-process vectorized OLAP engines and single-node analytical architectures
 status: active
 affiliations_2026:
-  - DuckDB (Co-Creator)
-  - DuckLabs / Amazon Web Services (Co-Founder and CEO; acquired by AWS in August 2026)
+  - DuckDB (Co-creator)
+  - DuckLabs (Co-founder and CEO; acquired by Amazon Web Services in August 2026)
 past_affiliations:
   - Radboud Universiteit Nijmegen (Professor of Data Engineering, 2023-2025)
   - Centrum Wiskunde & Informatica (Senior Researcher, Database Architectures Group)
-  - Universiteit van Amsterdam and Vrije Universiteit Amsterdam (Assistant Professor)
-  - Humboldt-Universität zu Berlin (Diploma in Computer Science, 2009)
+  - Universiteit van Amsterdam (Assistant Professor)
+  - Vrije Universiteit Amsterdam (Assistant Professor)
+  - Freie Universität Berlin (Dissertation, 2012)
+  - Humboldt-Universität zu Berlin (Diploma Thesis, 2009)
 domains:
   - in-process analytical database engines (OLAP)
   - vectorized query execution and out-of-core operators
@@ -38,6 +40,7 @@ sources:
   - https://hannes.muehleisen.org/teaching/
   - https://duckdb.org/2025/05/19/the-lost-decade-of-small-data
   - https://duckdb.org/2026/01/06/duckdb-on-loongarch-morefine
+  - https://duckdb.org/2026/08/26/ducklabs-to-join-aws.html
   - https://en.wikipedia.org/wiki/DuckDB
 canonical_works:
   - title: "DuckDB: an Embeddable Analytical Database"
@@ -57,20 +60,17 @@ canonical_works:
     year: 2026
     url: https://duckdb.org/2026/01/06/duckdb-on-loongarch-morefine
 recent_signal_12mo:
-  - title: "Hannes Mühleisen leads DuckLabs into acquisition by Amazon Web Services"
+  - title: "DuckLabs to Join AWS, Projects to Remain Open Source — Mark Raasveldt and Hannes Mühleisen"
     date: "2026-08-26"
-    url: https://hannes.muehleisen.org/
-  - title: "Hannes Mühleisen publishes DuckDB on LoongArch benchmark analysis"
+    url: https://duckdb.org/2026/08/26/ducklabs-to-join-aws.html
+  - title: "DuckDB on LoongArch — Hannes Mühleisen"
     date: "2026-01-06"
     url: https://duckdb.org/2026/01/06/duckdb-on-loongarch-morefine
-  - title: "Hannes Mühleisen awarded 2025 Dutch Prize for ICT research by IPN and KHMW"
-    date: "2025"
-    url: https://hannes.muehleisen.org/research/
 ---
 
 # Hannes Mühleisen
 
-Hannes Mühleisen is co-creator (with Mark Raasveldt) of the DuckDB database management system and Co-founder and CEO of DuckLabs, which was acquired by Amazon Web Services in August 2026 while the independent non-profit DuckDB Foundation retains project intellectual property to keep DuckDB open-source under the MIT License in perpetuity. Earlier, he served as Professor of Data Engineering at Radboud Universiteit Nijmegen from 2023 to 2025, as a senior researcher in the Database Architectures group at Centrum Wiskunde & Informatica (CWI) in the Netherlands, and as an assistant professor at Universiteit van Amsterdam and Vrije Universiteit Amsterdam, earned his Diploma in Computer Science from Humboldt-Universität zu Berlin in 2009, received NWO VENI and VIDI research grants, and won the 2025 Dutch Prize for ICT research from IPN and KHMW.
+Hannes Mühleisen is co-creator (with Mark Raasveldt) of the DuckDB database management system and Co-founder and CEO of DuckLabs, which was acquired by Amazon Web Services in August 2026 while the independent non-profit DuckDB Foundation retains project intellectual property to keep DuckDB open-source under the MIT License in perpetuity. Earlier, he served as Professor of Data Engineering at Radboud Universiteit Nijmegen from 2023 to 2025, as a senior researcher in the Database Architectures group at Centrum Wiskunde & Informatica (CWI) in the Netherlands, and as an assistant professor at Universiteit van Amsterdam and Vrije Universiteit Amsterdam, completed his Diploma thesis at Humboldt-Universität zu Berlin in 2009 and his dissertation at Freie Universität Berlin in 2012, received NWO VENI and VIDI research grants, and won the 2025 Dutch Prize for ICT research from IPN and KHMW.
 
 First introduced in DuckDB: an Embeddable Analytical Database (SIGMOD 2019), Mühleisen's engine brings vectorized columnar query execution, out-of-core disk spilling, direct Apache Parquet scanning, and zero external dependencies into host processes ranging from Python, R, Java, and Rust to browser-based WebAssembly. His systems research spans out-of-core aggregation and join operators (Saving Private Hash Join, VLDB 2025), Runtime-Extensible Parsers (CIDR 2025), and SQL-backed lakehouse metadata management (DuckLake: SQL as a Lakehouse Format, 2025).
 

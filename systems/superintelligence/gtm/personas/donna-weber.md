@@ -8,11 +8,11 @@ real_name: Donna Weber
 archetype: Customer onboarding strategist and author who treats post-sale retention as a systems problem solved by closing the gap between sales promises and delivered customer value
 status: active
 affiliations_2026:
-  - "Springboard Solutions (Founder and CEO, 2016-present; Customer Value Expert, Author, and International Keynote Speaker)"
+  - "Springboard Solutions (CEO & Founder, founded 2016)"
   - "Orchestrated Onboarding (Creator)"
 past_affiliations:
-  - "Customer Success and Customer Education program-building roles at technology startups (pre-2016)"
-  - "University of California, San Diego (Graduate)"
+  - "Startup Customer Success and Customer Education leadership (built programs and organizations at several startups prior to 2016)"
+  - "University of California at San Diego (Graduate)"
 domains:
   - customer onboarding and time-to-value
   - post-sale value delivery and closing the value gap
@@ -52,14 +52,11 @@ recent_signal_12mo:
   - title: "AI and Orchestrated Onboarding: Six Stages, One Value Gap to Close – Donna Weber"
     date: "2026-09-23"
     url: https://donnaweber.com/ai-and-orchestrated-onboarding/
-  - title: "Setuply, Inc. Announces Donna Weber As Onboarding World 2025 Keynote Speaker"
-    date: "2025"
-    url: https://donnaweber.com/in-the-news/
 ---
 
 # Donna Weber
 
-Donna Weber is Founder and CEO of Springboard Solutions, a boutique customer onboarding and customer value consulting firm she founded in 2016, as well as a keynote speaker and author who has spent more than two decades helping high-growth startups and B2B enterprises improve customer onboarding, enablement, and retention. A graduate of the University of California, San Diego, she worked at several startups building Customer Success and Customer Education programs and organizations from scratch before launching Springboard Solutions. She is an inductee into the Million Dollar Consulting Hall of Fame and served as a keynote speaker at Onboarding World 2025. Her advisory work centers on aligning sales and post-sales teams so newly signed accounts reach initial value without relying on ad-hoc firefighting.
+Donna Weber is Founder and CEO of Springboard Solutions, a boutique customer onboarding and customer value consulting firm she founded in 2016, as well as a keynote speaker and author who has spent more than two decades helping high-growth startups and B2B enterprises improve customer onboarding, enablement, and retention. A graduate of the University of California, San Diego, she worked at several startups building Customer Success and Customer Education programs and organizations from scratch before launching Springboard Solutions. She is an inductee into the Million Dollar Consulting Hall of Fame. Her advisory work centers on aligning sales and post-sales teams so newly signed accounts reach initial value without relying on ad-hoc firefighting.
 
 Her book Onboarding Matters: How Successful Companies Transform New Customers Into Loyal Champions
 won a 2021 NYC Big Book Award and codified her six-stage Orchestrated Onboarding framework: Embark,

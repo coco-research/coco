@@ -35,6 +35,7 @@ sources:
   - https://thecategorycreationformula.com/
   - https://www.categorydesignadvisors.com/new-book-the-category-creation-formula-by-kevin-maney-and-mike-damphousse/
   - https://www.categorydesignadvisors.com/the-category-creation-formula-takes-over-times-square/
+  - https://podcasts.apple.com/us/podcast/create-your-own-category-with-kevin-maney/id1105145426?i=1000755522682
 canonical_works:
   - title: "Play Bigger"
     kind: book
@@ -48,12 +49,15 @@ canonical_works:
     year: 2018
     url: https://www.categorydesignadvisors.com/the-experts/
 recent_signal_12mo:
-  - title: "New Book: The Category Creation Formula by Kevin Maney and Mike Damphousse"
-    date: "2026-02-24"
-    url: https://www.categorydesignadvisors.com/new-book-the-category-creation-formula-by-kevin-maney-and-mike-damphousse/
+  - title: "Create Your Own Category with Kevin Maney — The How of Business Podcast"
+    date: "2026-03-16"
+    url: https://podcasts.apple.com/us/podcast/create-your-own-category-with-kevin-maney/id1105145426?i=1000755522682
   - title: "Kevin Maney and Mike Damphousse — The Category Creation Formula Takes Over Times Square"
-    date: "2026-03"
+    date: "2026-03-05"
     url: https://www.categorydesignadvisors.com/the-category-creation-formula-takes-over-times-square/
+  - title: "New Book: The Category Creation Formula by Kevin Maney and Mike Damphousse"
+    date: "2026-01-20"
+    url: https://www.categorydesignadvisors.com/new-book-the-category-creation-formula-by-kevin-maney-and-mike-damphousse/
 ---
 
 # Kevin Maney

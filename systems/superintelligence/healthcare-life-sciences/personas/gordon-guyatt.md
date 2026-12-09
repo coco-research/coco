@@ -8,13 +8,15 @@ real_name: Gordon Guyatt
 archetype: McMaster University clinical epidemiologist and physician who coined the term evidence-based medicine and co-developed the GRADE system for rating certainty of clinical evidence and practice guidelines
 status: active
 affiliations_2026:
-  - McMaster University (Distinguished University Professor, Department of Health Research Methods, Evidence, and Impact and Department of Medicine)
-  - Royal Society of Canada (Fellow)
-  - Canadian Medical Hall of Fame (Laureate)
+  - McMaster University (Distinguished University Professor, 2010-present)
+  - McMaster University (Professor, Health Research Methods, Evidence, and Impact; Joint Appointment, Medicine)
+  - Royal Society of Canada (Fellow, 2012)
+  - Canadian Medical Hall of Fame (Inductee, 2016)
 past_affiliations:
   - McMaster University (Director, Internal Medicine Residency Program, 1990-1997)
-  - McMaster University (MSc; MD, 1977)
-  - University of Toronto (BSc)
+  - McMaster University (M.Sc.)
+  - McMaster University (MD, 1977)
+  - University of Toronto (B.Sc.)
 domains:
   - evidence-based medicine and critical appraisal
   - randomized clinical trial design and early-stopping rules
@@ -38,6 +40,7 @@ sources:
   - https://www.cdnmedhall.ca/laureates/gordonguyatt
   - https://healthenews.mcgill.ca/in-conversation-with-gordon-guyatt/
   - https://educationnewscanada.com/article/education/level/university/1/1231599/mcmaster-faculty-rank-among-the-world-s-leading-researchers-.html
+  - https://thesgem.com/2026/10/sgem-xtra-dr-gordon-guyatt-legend-of-evidence-based-medicine/
   - https://en.wikipedia.org/wiki/Gordon_Guyatt
 canonical_works:
   - title: "Users’ Guides to the Medical Literature: A Manual for Evidence Based Clinical Practice"
@@ -52,12 +55,9 @@ recent_signal_12mo:
   - title: "McMaster faculty including Gordon Guyatt rank among the world's leading researchers on 2026 Clarivate list"
     date: "2026-12-02"
     url: https://educationnewscanada.com/article/education/level/university/1/1231599/mcmaster-faculty-rank-among-the-world-s-leading-researchers-.html
-  - title: "Friesen International Prize Lecture with Dr. Gordon Guyatt"
-    date: "2025-05-02"
-    url: https://hei.healthsci.mcmaster.ca/friesen-international-prize-lecture-with-dr-gordon-guyatt/
-  - title: "Gordon Guyatt receives 2026 VPRI Exemplary Achievement Award from Hamilton Health Sciences"
-    date: "2026"
-    url: https://www.cdnmedhall.ca/laureates/gordonguyatt
+  - title: "SGEM Xtra: Dr. Gordon Guyatt – Legend of Evidence-Based Medicine"
+    date: "2026-10-31"
+    url: https://thesgem.com/2026/10/sgem-xtra-dr-gordon-guyatt-legend-of-evidence-based-medicine/
 ---
 
 # Gordon Guyatt

@@ -8,10 +8,13 @@ real_name: Christopher Piech
 archetype: Stanford Associate Professor of Computer Science who co-authored Deep Knowledge Tracing and co-created Code in Place to scale human-centered computing education alongside AI tools
 status: active
 affiliations_2026:
-  - "Stanford University (Associate Professor (Teaching) of Computer Science; Associate Professor, by courtesy, Graduate School of Education)"
+  - "Stanford University (Associate Professor (Teaching) of Computer Science)"
+  - "Stanford University, Graduate School of Education (Associate Professor, by courtesy)"
   - "Code in Place, Stanford University (Co-creator and Co-instructor)"
 past_affiliations:
-  - "Stanford University (Ph.D. in Computer Science, 2016; M.S. in Computer Science, 2011; B.S. in Computer Science, 2010)"
+  - "Stanford University (Ph.D. in Computer Science, 2016)"
+  - "Stanford University (M.S. in Computer Science, 2011)"
+  - "Stanford University (B.S. in Computer Science, 2010)"
 domains:
   - deep knowledge tracing and neural student modeling
   - human-centered AI in education and learner motivation

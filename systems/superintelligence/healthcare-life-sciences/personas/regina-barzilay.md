@@ -8,14 +8,17 @@ real_name: Regina Barzilay
 archetype: MIT computer scientist and AI Faculty Lead at the MIT Jameel Clinic who develops deep learning models for molecular drug discovery, antibiotic design, and early cancer risk prediction
 status: active
 affiliations_2026:
-  - Massachusetts Institute of Technology (School of Engineering Distinguished Professor for AI and Health, Electrical Engineering and Computer Science; CSAIL)
-  - MIT Jameel Clinic (AI Faculty Lead)
-  - National Academy of Medicine (Member)
-  - National Academy of Engineering (Member)
+  - Massachusetts Institute of Technology (School of Engineering Distinguished Professor for AI and Health, Electrical Engineering and Computer Science; CSAIL; joined MIT faculty 2003)
+  - MIT Jameel Clinic (AI Faculty Lead, appointed 2018)
+  - National Academy of Medicine (Member, elected 2023)
+  - National Academy of Engineering (Member, elected 2023)
+  - American Academy of Arts and Sciences (Member)
 past_affiliations:
+  - Massachusetts Institute of Technology (Delta Electronics Professor of Electrical Engineering and Computer Science, appointed 2016)
   - Cornell University (Postdoctoral Researcher)
-  - Columbia University (PhD Computer Science, 2003)
-  - Ben-Gurion University of the Negev (BA, 1993; MS, 1998)
+  - Columbia University (Ph.D. in Computer Science, 2003)
+  - Ben-Gurion University of the Negev (M.S., 1998)
+  - Ben-Gurion University of the Negev (B.A., 1993)
 domains:
   - machine learning for molecular design and drug discovery
   - AI-enabled antibiotic screening and binding affinity prediction
@@ -60,7 +63,7 @@ recent_signal_12mo:
 
 # Regina Barzilay
 
-Regina Barzilay is the School of Engineering Distinguished Professor for AI and Health in the Department of Electrical Engineering and Computer Science at the Massachusetts Institute of Technology, a principal investigator at CSAIL, and AI Faculty Lead at the MIT Jameel Clinic. She earned her BA in 1993 and MS in 1998 from Ben-Gurion University of the Negev and her PhD in computer science from Columbia University in 2003 under Kathleen McKeown. Following postdoctoral research at Cornell University, she joined the MIT faculty—where she was named Delta Electronics Professor of Electrical Engineering and Computer Science in 2016 before becoming School of Engineering Distinguished Professor for AI and Health—and became AI Faculty Lead of the MIT Jameel Clinic in 2018. She is a member of the National Academy of Medicine, the National Academy of Engineering, and the American Academy of Arts and Sciences, and her honors include a 2017 MacArthur Fellowship, the AAAI Squirrel AI Award, and the 2025 IEEE Frances E. Allen Medal.
+Regina Barzilay is the School of Engineering Distinguished Professor for AI and Health in the Department of Electrical Engineering and Computer Science at the Massachusetts Institute of Technology, affiliated with MIT's Computer Science and Artificial Intelligence Laboratory (CSAIL), and AI Faculty Lead at the MIT Jameel Clinic. She earned her BA in 1993 and MS in 1998 from Ben-Gurion University of the Negev and her PhD in computer science from Columbia University in 2003 under Kathleen McKeown. Following postdoctoral research at Cornell University, she joined the MIT faculty in 2003—where she was named Delta Electronics Professor of Electrical Engineering and Computer Science in 2016 before becoming School of Engineering Distinguished Professor for AI and Health—and became AI Faculty Lead of the MIT Jameel Clinic in 2018. She is a member of the National Academy of Medicine, the National Academy of Engineering, and the American Academy of Arts and Sciences, and her honors include a 2017 MacArthur Fellowship, the 2020 AAAI Squirrel AI Award, and the 2025 IEEE Frances E. Allen Medal.
 
 Following a 2014 breast cancer diagnosis, Barzilay shifted her research from natural language processing toward oncology and therapeutic discovery. Working with Connie Lehman at Massachusetts General Hospital and doctoral student Adam Yala, she developed Mirai, a deep learning system that analyzes mammograms to predict breast cancer risk up to five years in advance, alongside the Sybil lung cancer risk model. In drug discovery, she collaborated with James Collins and Jonathan Stokes on the 2020 Cell study A Deep Learning Approach to Antibiotic Discovery, using a model trained on 2,500 molecules to identify halicin against drug-resistant pathogens, followed in 2023 by the narrow-spectrum antibiotic abaucin against Acinetobacter baumannii.
 

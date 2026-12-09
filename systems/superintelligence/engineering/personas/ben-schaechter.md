@@ -63,9 +63,6 @@ recent_signal_12mo:
   - title: "Vantage led by CEO Ben Schaechter joins Linux Foundation Tokenomics Foundation as founding member"
     date: "2026-08-04"
     url: https://www.vantage.sh/newsroom
-  - title: "Ben Schaechter on FinOpsWeekly — Understanding AI's Role in FinOps"
-    date: "2025-10-02"
-    url: https://www.vantage.sh/podcasts
 ---
 
 # Ben Schaechter

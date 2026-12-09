@@ -8,18 +8,29 @@ real_name: Utpal Dholakia
 archetype: Rice Business marketing chair and behavioral pricing author who studies price lifespans, drip pricing, and AI shopping agent willingness to pay
 status: active
 affiliations_2026:
+  - Rice University, Jones Graduate School of Business (Professor of Marketing & George R. Brown Chair of Marketing, May 2015-present)
   - Rice University, Jones Graduate School of Business (George R. Brown Professor of Marketing; Marketing Area Coordinator)
   - The Pricing Conundrum (Author)
 past_affiliations:
-  - Rice University, Jones Graduate School of Business (Professor of Management, 2011-2015; Associate Professor of Management, 2006-2011; Assistant Professor of Management, 2001-2006)
-  - Korea University Business School (Visiting Professor, 2008)
-  - University of Zurich (Gastprofessor für Strategie und Unternehmensökonomik, 2006)
-  - London Business School (Visiting Assistant Professor of Marketing, 2006)
-  - University at Buffalo, SUNY (Assistant Professor of Marketing, 2000-2001)
-  - M&T Bank (Research Director, 1999-2000; Executive Associate, 1998-1999)
-  - University of Michigan (PhD in Marketing, 1998; MS in Cognitive Psychology, 1997)
-  - Ohio State University (MS in Industrial Engineering and Certificate in Engineering Management, 1994)
-  - University of Bombay (BE in Industrial Engineering, 1993)
+  - Rice University (Professor of Management, July 2011-April 2015)
+  - Rice University (William S. Mackey, Jr., and Verne F. Simons Distinguished Associate Professor of Management, July 2008-June 2011)
+  - Korea University Business School, Seoul (Visiting Professor, October-Dec 2008)
+  - Rice University, Jones Graduate School of Business (Jones School Distinguished Associate Professor of Management, Sep 2007-June 2008)
+  - Rice University (Associate Professor of Management (with tenure), July 2006-August 2007)
+  - University of Zurich (Gastprofessor für Strategie und Unternehmensökonomik, April-June 2006)
+  - London Business School (Visiting Assistant Professor of Marketing, January-March 2006)
+  - Rice University (Assistant Professor of Management, July 2001-June 2006)
+  - University at Buffalo, SUNY (Assistant Professor of Marketing, July 2000-June 2001)
+  - Independent Financial Services Marketing Consultant (July 2000-June 2001)
+  - Empyrean Insights (Founder, 2000)
+  - M&T Bank Corporation, Buffalo, NY (Research Director, 1999-2000)
+  - M&T Bank Corporation, Buffalo, NY (Executive Associate, 1998-1999)
+  - University of Michigan, Ann Arbor (Ph.D., Marketing, 1998)
+  - University of Michigan, Ann Arbor (MS, Cognitive Psychology, 1997)
+  - Ohio State University (MS, Industrial Engineering; Certificate in Engineering Management, 1994)
+  - University of Bombay, Victoria Jubilee Technical Institute (BE, Industrial Engineering, 1993)
+  - Godrej & Boyce Mfg. Co. Ltd., Bombay, India (Assistant Design Engineer, 1992-1993)
+  - Alpha Paints Pvt. Ltd., Bombay (Director of Marketing, 1989-1992)
 domains:
   - behavioral economics and psychological pricing strategy
   - drip pricing, partitioned pricing, and up-front price transparency
@@ -78,7 +89,7 @@ recent_signal_12mo:
 
 # Utpal Dholakia
 
-Utpal Dholakia is the George R. Brown Professor of Marketing and Marketing Area Coordinator at Rice University's Jones Graduate School of Business, and the author of the pricing newsletter The Pricing Conundrum. He earned a BE in industrial engineering from the University of Bombay in 1993, an MS in industrial engineering (specializing in operations research, with a certificate in engineering management) from the Ohio State University in 1994, and an MS in cognitive psychology in 1997 followed by a PhD in marketing in 1998 from the University of Michigan. Before becoming Professor of Marketing and George R. Brown Chair of Marketing at Rice University in May 2015, he served at M&T Bank as Executive Associate (1998-1999) and Research Director (1999-2000), as Assistant Professor of Marketing at the University at Buffalo, SUNY (2000-2001), and on the Rice management faculty as Assistant Professor (2001-2006), Associate Professor (2006-2011), and Professor of Management (2011-2015), alongside visiting appointments at London Business School (2006), the University of Zurich (2006), and Korea University Business School (2008). He has published peer-reviewed research in journals including the Journal of Marketing, the Journal of Marketing Research, the Journal of Consumer Research, Marketing Science, Organization Science, Psychological Science, the Journal of Retailing, and the Journal of Public Policy and Marketing, authored the Psychology Today blog The Science Behind Behavior, and consults with firms across financial services, energy, and healthcare.
+Utpal Dholakia is the George R. Brown Professor of Marketing and Marketing Area Coordinator at Rice University's Jones Graduate School of Business, and the author of the pricing newsletter The Pricing Conundrum. After working in Bombay as Director of Marketing at Alpha Paints Pvt. Ltd. (1989-1992) and Assistant Design Engineer at Godrej & Boyce Mfg. Co. Ltd. (1992-1993) while earning a BE in industrial engineering from the University of Bombay, Victoria Jubilee Technical Institute, in 1993, he earned an MS in industrial engineering (with a certificate in engineering management, specializing in operations research) from the Ohio State University in 1994, and an MS in cognitive psychology in 1997 followed by a PhD in marketing in 1998 from the University of Michigan, Ann Arbor. Before becoming Professor of Marketing and George R. Brown Chair of Marketing at Rice University in May 2015, he served at M&T Bank Corporation in Buffalo as Executive Associate (1998-1999) and Research Director (1999-2000), founded Empyrean Insights in 2000, worked as an Independent Financial Services Marketing Consultant and Assistant Professor of Marketing at the University at Buffalo, SUNY (July 2000-June 2001), and served at Rice University as Assistant Professor of Management (July 2001-June 2006), Associate Professor of Management with tenure (July 2006-August 2007), Jones School Distinguished Associate Professor of Management (September 2007-June 2008), William S. Mackey, Jr., and Verne F. Simons Distinguished Associate Professor of Management (July 2008-June 2011), and Professor of Management (July 2011-April 2015), alongside visiting appointments at London Business School (January-March 2006), the University of Zurich (April-June 2006), and Korea University Business School in Seoul (October-December 2008). He has published peer-reviewed research in journals including the Journal of Marketing, the Journal of Marketing Research, the Journal of Consumer Research, Marketing Science, Organization Science, Psychological Science, the Journal of Retailing, and the Journal of Public Policy and Marketing, authored the Psychology Today blog The Science Behind Behavior (since July 2015), and consults with firms across financial services, energy, and healthcare.
 
 Bridging consumer psychology, microeconomics, and marketing strategy, Dholakia authored How to Price Effectively: A Guide for Managers and Entrepreneurs in 2017 and Priced to Influence, Sell & Satisfy: Lessons from Behavioral Economics for Pricing Success in 2019. His academic research spans consumer motivational psychology, personal saving orientation and financial decision-making, virtual and customer communities, multichannel shopping behavior, and anticonsumption. In his 2018 Journal of Public Policy and Marketing study Should I Buy This When I Have So Much? Reflection on Personal Possessions as an Anticonsumption Strategy, co-authored with Jihye Jung and Nivriti Chowdhry, four studies showed that briefly recalling a recently used personal possession redirects shopping desire, reducing both impulse-buying urges and willingness to pay for new items without relying on strict self-deprivation.
 

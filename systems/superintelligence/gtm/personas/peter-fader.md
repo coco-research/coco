@@ -8,15 +8,21 @@ real_name: Peter Fader
 archetype: Wharton marketing professor and predictive analytics founder who models customer lifetime value, behavioral retention patterns, and customer-based corporate valuation
 status: active
 affiliations_2026:
-  - The Wharton School of the University of Pennsylvania (Frances and Pei-Yuan Chia Professor of Marketing, 2004–present; Professor of Marketing, 2002–present)
+  - The Wharton School of the University of Pennsylvania (Frances and Pei-Yuan Chia Professor, 2004–present)
+  - The Wharton School of the University of Pennsylvania (Professor of Marketing, 2002–present)
   - Theta (Co-Founder and Director; founded as Theta Equity Partners)
   - Incompass Labs (Co-founder)
 past_affiliations:
-  - The Wharton School of the University of Pennsylvania (Co-Director, Wharton Customer Analytics Initiative, 2008–2016; Associate Professor of Marketing, 1994–2002; Assistant Professor of Marketing, 1987–1994)
-  - Zodiac (Co-founder, 2015–2018; sold to Nike)
-  - Marketing Science (Area Editor, 2006–2018; Editorial Board, 1992–2018)
-  - Marketing Science Institute (Academic Trustee, 2013–2019)
-  - Massachusetts Institute of Technology (PhD, 1987, and SM, 1985, Sloan School of Management; SB in Mathematics, 1983)
+  - The Wharton School of the University of Pennsylvania (Co-Director, Wharton Customer Analytics Initiative, 2008–16)
+  - The Wharton School of the University of Pennsylvania (Associate Professor of Marketing, 1994–2002)
+  - The Wharton School of the University of Pennsylvania (Assistant Professor of Marketing, 1987–1994)
+  - Zodiac (Co-founder, co-founded 2015)
+  - Marketing Science (Area Editor, 2006–2018)
+  - Marketing Science (Member of Editorial Board, 1992–2018)
+  - Marketing Science Institute (Academic Trustee, 2013–19)
+  - Massachusetts Institute of Technology, Sloan School of Management (Ph.D., 1987)
+  - Massachusetts Institute of Technology, Sloan School of Management (S.M., 1985)
+  - Massachusetts Institute of Technology, Department of Mathematics (S.B., 1983)
 domains:
   - customer lifetime value and retention modeling
   - customer centricity and customer relationship management
@@ -42,6 +48,7 @@ sources:
   - https://en.wikipedia.org/wiki/Peter_Fader
   - https://knowledge.wharton.upenn.edu/podcast/this-week-in-business/why-record-holiday-sales-may-not-tell-the-whole-story/
   - https://knowledge.wharton.upenn.edu/podcast/ripple-effect/loyalty-programs-peter-fader/
+  - https://poetsandquantsforundergrads.com/news/2026-best-undergraduate-business-professors-peter-fader-the-wharton-school-at-the-university-of-pennsylvania/
 canonical_works:
   - title: "Customer Centricity: Focus on the Right Customers for Strategic Advantage"
     kind: book
@@ -51,12 +58,12 @@ canonical_works:
     kind: book
     url: https://knowledge.wharton.upenn.edu/faculty/peter-fader/
 recent_signal_12mo:
+  - title: "2026 Best Undergraduate Business Professors: Peter Fader, The Wharton School at the University of Pennsylvania (Poets&Quants)"
+    date: "2026-12-01"
+    url: https://poetsandquantsforundergrads.com/news/2026-best-undergraduate-business-professors-peter-fader-the-wharton-school-at-the-university-of-pennsylvania/
   - title: "Why Record Holiday Sales May Not Tell the Whole Story (Peter Fader, Knowledge at Wharton)"
     date: "2026-10-28"
     url: https://knowledge.wharton.upenn.edu/podcast/this-week-in-business/why-record-holiday-sales-may-not-tell-the-whole-story/
-  - title: "Loyalty Programs | Peter Fader"
-    date: "2025-09-09"
-    url: https://knowledge.wharton.upenn.edu/podcast/ripple-effect/loyalty-programs-peter-fader/
 ---
 
 # Peter Fader
@@ -85,4 +92,5 @@ initiatives justify their overhead only when companies use them to tag and track
 raw transactions, deepen customer relationships, and differentiate treatment across customer segments
 by lifetime value rather than buying temporary volume through discounts. In October 2026, he examined
 how inflation, tariffs, Black Friday discounting, and the limits of AI shopping agents shape retail
-demand beneath headline holiday sales totals.
+demand beneath headline holiday sales totals, and in December 2026 Poets&Quants named him one of its
+2026 Best Undergraduate Business Professors.

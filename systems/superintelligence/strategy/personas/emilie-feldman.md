@@ -8,14 +8,19 @@ real_name: Emilie Feldman
 archetype: Wharton management professor who researches corporate portfolio reconfiguration, showing how proactive divestitures, spinoffs, and acquisitions reshape multi-business firm scope, governance, and shareholder value
 status: active
 affiliations_2026:
-  - The Wharton School, University of Pennsylvania (Michael L. Tarnopol Professor; Professor of Management; Academic Director, Global C-Suite Program)
-  - Organization Science (Senior Editor)
+  - The Wharton School, University of Pennsylvania (Michael L. Tarnopol Professor, 2021-present)
+  - The Wharton School, University of Pennsylvania (Professor of Management, 2021-present)
+  - The Wharton School, University of Pennsylvania (Academic Director, Wharton Business and Law Certificate, 2021-present)
+  - The Wharton School, University of Pennsylvania (Academic Director, Global C-Suite Program)
+  - Organization Science (Senior Editor, 2022-present)
 past_affiliations:
-  - The Wharton School, University of Pennsylvania (Assistant Professor of Management, 2010-2016; Associate Professor of Management, 2016-2021)
+  - The Wharton School, University of Pennsylvania (Associate Professor of Management (with tenure), 2016-2021)
+  - The Wharton School, University of Pennsylvania (Assistant Professor of Management, 2010-2016)
   - Strategic Management Journal (Associate Editor, 2016-2022)
   - Strategic Management Society (Chair, Competitive Strategy Interest Group, 2019)
-  - Harvard Business School (MBA, 2007; DBA in Strategy, 2010)
-  - Harvard College (AB in Economics and French Literature, 2004)
+  - Harvard Business School (Doctor of Business Administration (Strategy), 2010)
+  - Harvard Business School (Master of Business Administration (Strategy and Finance), 2007)
+  - Harvard College (Bachelor of Arts (Economics and French), magna cum laude, 2004)
 domains:
   - corporate portfolio strategy and firm scope
   - divestitures, spinoffs, and corporate reconfiguration
@@ -40,6 +45,7 @@ sources:
   - https://executiveeducation.wharton.upenn.edu/thought-leadership/wharton-at-work/2023/01/divestitures-for-value-creation/
   - https://poetsandquantsforundergrads.com/news/books-for-b-school-wharton-profs-groundbreaking-new-work-on-corporate-divestitures/
   - https://knowledge.wharton.upenn.edu/article/can-an-acquisition-buy-a-company-a-second-chance/
+  - https://knowledge.wharton.upenn.edu/podcast/this-week-in-business/why-reverse-morris-trust-deals-demand-strategic-discipline/
 canonical_works:
   - title: "Divestitures: Creating Value Through Strategy, Structure, and Implementation"
     kind: book
@@ -53,14 +59,14 @@ recent_signal_12mo:
   - title: "Can an Acquisition Buy a Company a Second Chance? Wharton research with Emilie Feldman"
     date: "2026-07-28"
     url: https://knowledge.wharton.upenn.edu/article/can-an-acquisition-buy-a-company-a-second-chance/
-  - title: "Stakeholder Synergies in Acquisitions (Strategic Management Journal, with Emilie Feldman)"
-    date: "2026"
-    url: https://mgmt.wharton.upenn.edu/profile/feldmane/
+  - title: "Why Reverse Morris Trust Deals Demand Strategic Discipline — Knowledge at Wharton with Emilie Feldman"
+    date: "2026-04-17"
+    url: https://knowledge.wharton.upenn.edu/podcast/this-week-in-business/why-reverse-morris-trust-deals-demand-strategic-discipline/
 ---
 
 # Emilie Feldman
 
-Emilie R. Feldman is the Michael L. Tarnopol Professor, Professor of Management, and Academic Director of the Global C-Suite Program at the Wharton School of the University of Pennsylvania. She graduated magna cum laude from Harvard College in 2004, where she studied Economics and French Literature, earned her MBA (2007) and DBA in Strategy (2010) from Harvard Business School, where her dissertation won the Wyss Award for Excellence in Doctoral Research, and served at Wharton as Assistant Professor (2010–2016) and Associate Professor of Management (2016–2021) before becoming Professor of Management and Michael L. Tarnopol Professor in 2021. She received the Emerging Scholar Award from the Strategic Management Society in 2017, has served as a Senior Editor of Organization Science since 2022, and previously served as an Associate Editor of the Strategic Management Journal (2016–2022) and Chair of the Competitive Strategy Interest Group of the Strategic Management Society (2019).
+Emilie R. Feldman is the Michael L. Tarnopol Professor, Professor of Management, and Academic Director of the Global C-Suite Program at the Wharton School of the University of Pennsylvania. She graduated magna cum laude from Harvard College in 2004, where she studied Economics and French Literature, earned her MBA (2007) and DBA in Strategy (2010) from Harvard Business School, where her dissertation won the Wyss Award for Excellence in Doctoral Research, and served at Wharton as Assistant Professor of Management (2010–2016) and Associate Professor of Management (with tenure, 2016–2021) before becoming Professor of Management and Michael L. Tarnopol Professor in 2021. She received the Emerging Scholar Award from the Strategic Management Society in 2017, has served as a Senior Editor of Organization Science since 2022, and previously served as an Associate Editor of the Strategic Management Journal (2016–2022) and Chair of the Competitive Strategy Interest Group of the Strategic Management Society (2019).
 
 Feldman studies corporate strategy, firm scope, and governance, focusing on how divestitures, spinoffs, and mergers and acquisitions reconfigure multi-business firms. Her book Divestitures: Creating Value Through Strategy, Structure, and Implementation, published by McGraw-Hill in December 2022, synthesizes more than 15 years of empirical research showing that corporate divestitures create more than twice the shareholder value of acquisitions while accounting for less than a third of deal-making activity. She analyzes internal corporate narratives that deter executives from pruning business portfolios, including cash-cow rationalizations, tax-bill concerns that spinoff structures can mitigate, and the positive correlation between firm size and executive compensation.
 

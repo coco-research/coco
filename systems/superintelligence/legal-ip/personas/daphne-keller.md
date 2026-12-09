@@ -9,12 +9,13 @@ archetype: Stanford Platform Regulation Director and former Google Associate Gen
 status: active
 affiliations_2026:
   - Stanford Cyber Policy Center (Director, Program on Platform Regulation)
-  - Stanford Law School (Director of Platform Regulation, Program in Law, Science, and Technology; Lecturer in Law)
+  - Stanford Program in Law, Science & Technology, Stanford Law School (Director of Platform Regulation)
+  - Stanford Law School (Lecturer in Law)
 past_affiliations:
   - Stanford Law School, Center for Internet and Society (Director of Intermediary Liability)
-  - Google (Associate General Counsel, Web Search, until 2015)
-  - Yale Law School (JD)
-  - Brown University (BA)
+  - Google (Associate General Counsel, until 2015)
+  - Yale Law School (Graduate)
+  - Brown University (Graduate)
 domains:
   - intermediary liability and Section 230 litigation
   - First Amendment limits on platform transparency and speech mandates
@@ -38,6 +39,7 @@ sources:
   - https://cyber.fsi.stanford.edu/content/daphne-keller-publications
   - https://cyber.fsi.stanford.edu/news/censorship-civilizational-allies-and-codes-practice-how-european-tech-regulation-became
   - https://www.techpolicy.press/in-russmedia-ruling-the-gdpr-displaces-europes-rules-for-online-speech
+  - https://cyberlaw.stanford.edu/blog/2026/04/section-230-at-30-senate-testimony-the-worst-law-except-for-all-the-other-ones/
 canonical_works:
   - title: "Platform Transparency and the First Amendment"
     kind: paper
@@ -52,12 +54,12 @@ canonical_works:
     year: 2026
     url: https://www.techpolicy.press/in-russmedia-ruling-the-gdpr-displaces-europes-rules-for-online-speech
 recent_signal_12mo:
+  - title: "Section 230 at 30 Senate Testimony: The Worst Law Except for All the Other Ones — Daphne Keller"
+    date: "2026-04-22"
+    url: https://cyberlaw.stanford.edu/blog/2026/04/section-230-at-30-senate-testimony-the-worst-law-except-for-all-the-other-ones/
   - title: "Daphne Keller, In Russmedia Ruling, the GDPR Displaces Europe's Rules for Online Speech (Tech Policy Press)"
     date: "2026-04-14"
     url: https://www.techpolicy.press/in-russmedia-ruling-the-gdpr-displaces-europes-rules-for-online-speech
-  - title: "Daphne Keller examines European tech regulation and Digital Services Act codes of practice at Stanford Cyber Policy Center"
-    date: "2025-06-11"
-    url: https://cyber.fsi.stanford.edu/news/censorship-civilizational-allies-and-codes-practice-how-european-tech-regulation-became
 ---
 
 # Daphne Keller
@@ -66,4 +68,4 @@ Daphne Keller directs the Program on Platform Regulation at Stanford University'
 
 Keller writes and litigates on intermediary liability, constitutional free-expression protections, and transnational platform regulation, including U.S. Supreme Court amicus filings in NetChoice and Gonzalez v. Google. Her scholarship includes Amplification and Its Discontents and Platform Transparency and the First Amendment, analyzing how statutory disclosure mandates and algorithmic-reach restrictions interact with First Amendment doctrine and operational content moderation.
 
-Her 2025 and 2026 work focuses on European regulatory enforcement under the Digital Services Act (DSA) and the General Data Protection Regulation (GDPR). Following her June 2025 analysis of European tech-regulation codes of practice, her April 2026 essay In Russmedia Ruling, the GDPR Displaces Europe's Rules for Online Speech examines how treating user-generated speech as personal data under the GDPR can override intermediary-liability safeguards in the DSA and disadvantage smaller platforms and decentralized networks such as Mastodon and BlueSky.
+Her 2025 and 2026 work focuses on European regulatory enforcement under the Digital Services Act (DSA) and the General Data Protection Regulation (GDPR). Following her June 2025 analysis of European tech-regulation codes of practice, her April 2026 essay In Russmedia Ruling, the GDPR Displaces Europe's Rules for Online Speech examines how treating user-generated speech as personal data under the GDPR can override intermediary-liability safeguards in the DSA and disadvantage smaller platforms and decentralized networks such as Mastodon and BlueSky, alongside her April 2026 Stanford Center for Internet and Society analysis of her U.S. Senate testimony marking the 30th anniversary of Section 230.

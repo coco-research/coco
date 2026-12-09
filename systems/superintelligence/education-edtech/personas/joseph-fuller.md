@@ -12,8 +12,10 @@ affiliations_2026:
   - "Project on Workforce at Harvard (Faculty Co-director)"
   - "American Enterprise Institute (Senior Fellow)"
 past_affiliations:
-  - "Monitor Group, now Monitor-Deloitte (Co-founder, 1983; Chief Executive Officer of Commercial Consulting Operations, 1994-2006; Senior Advisor, 2006-2012)"
-  - "Harvard Business School (M.B.A., 1981)"
+  - "Monitor Group, now Monitor-Deloitte (Co-founder, 1983)"
+  - "Monitor Group, now Monitor-Deloitte (Chief Executive Officer of Commercial Consulting Operations, 1994-2006)"
+  - "Monitor Group, now Monitor-Deloitte (Senior Advisor, until 2012)"
+  - "Harvard Business School (Graduate, 1981)"
 domains:
   - skills-based hiring and degree inflation
   - hidden workers and corporate talent acquisition reform
@@ -39,6 +41,8 @@ sources:
   - https://pw.hks.harvard.edu/post/hidden-workers-untapped-talent
   - https://pw.hks.harvard.edu/post/community-college-project-page
   - https://theedgeofwork.com/rethinking-talent-ai-skills-and-the-future-of-work-with-professor-joseph-fuller/
+  - https://www.library.hbs.edu/working-knowledge/talent-shift-ai-could-spark-interview-with-joseph-fuller
+  - https://www.hbs.edu/managing-the-future-of-work/podcast/hbs-project-on-managing-the-future-of-work-2025-year-in-review-2026-preview
   - https://workingnation.com/joseph-b-fuller-on-the-state-of-the-workforce/
 canonical_works:
   - title: "Hidden Workers: Untapped Talent"
@@ -57,9 +61,12 @@ recent_signal_12mo:
   - title: "Rethinking Talent: AI, Skills, and the Future of Work with Professor Joseph Fuller"
     date: "2026-11-10"
     url: https://theedgeofwork.com/rethinking-talent-ai-skills-and-the-future-of-work-with-professor-joseph-fuller/
-  - title: "Hidden Workers: Untapped Talent (updated Harvard Project on Workforce report by Joseph B. Fuller)"
-    date: "2025-07-07"
-    url: https://pw.hks.harvard.edu/post/hidden-workers-untapped-talent
+  - title: "Unpacking the Talent Shift That AI Could Spark: Interview with Joseph Fuller"
+    date: "2026-02-26"
+    url: https://www.library.hbs.edu/working-knowledge/talent-shift-ai-could-spark-interview-with-joseph-fuller
+  - title: "HBS Project on Managing the Future of Work 2025 Year in Review, 2026 Preview (featuring William R. Kerr and Joseph B. Fuller)"
+    date: "2026-01-29"
+    url: https://www.hbs.edu/managing-the-future-of-work/podcast/hbs-project-on-managing-the-future-of-work-2025-year-in-review-2026-preview
 ---
 
 # Joseph B. Fuller

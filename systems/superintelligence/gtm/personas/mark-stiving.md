@@ -5,11 +5,11 @@ home_team: gtm-super-intelligence
 cell: pricing-monetization
 cell_role: specialist
 real_name: Mark Stiving
-archetype: Pricing economist and Impact Pricing founder who translates buyer-perceived value into subscription packaging, pricing metrics, and AI cost-to-value guardrails
+archetype: Pricing economist and Impact Pricing CEO who translates buyer-perceived value into subscription packaging, pricing metrics, and AI cost-to-value guardrails
 status: active
 affiliations_2026:
-  - Impact Pricing (Founder, Pricing Educator, and Host of the Impact Pricing Podcast)
-  - Mark Stiving Keynote Speaking & Bootcamps (Pricing Keynote Speaker and Coach)
+  - Impact Pricing (CEO, Pricing Educator, and Host of the Impact Pricing Podcast)
+  - Pricing Keynote Speaker, Author, and Coach (Value Capture Bootcamp)
 past_affiliations:
   - Business founder (two companies founded, scaled, and sold)
   - University of California, Berkeley (PhD in Pricing)
@@ -62,7 +62,7 @@ recent_signal_12mo:
 
 # Mark Stiving
 
-Mark Stiving is the founder of Impact Pricing, host of the Impact Pricing Podcast, and a pricing educator and advisor with more than 25 years of experience in value-based pricing. He holds an MBA from Santa Clara University and a PhD in pricing from the University of California, Berkeley, and he founded, scaled, and sold two companies before building his advisory and bootcamp practice, where he has trained 5,000 professionals in value-based pricing across companies ranging from Cisco to CrowdStrike.
+Mark Stiving is the CEO of Impact Pricing, host of the Impact Pricing Podcast, and a pricing educator, speaker, and coach with more than 25 years of experience in value-based pricing. He holds an MBA from Santa Clara University and a PhD in pricing from the University of California, Berkeley, and he founded, scaled, and sold two companies before building his advisory and bootcamp practice, where he has trained 5,000 professionals in value-based pricing across companies ranging from Cisco to CrowdStrike.
 
 Stiving is the author of four books on pricing and commercial value capture: Impact Pricing: Your Blueprint for Driving Profits, Win Keep Grow: How to Price and Package to Accelerate Your Subscription Business, Selling Value: How to Win More Deals at Higher Prices, and Instant Profits: How to Raise Prices without Losing Customers. In Win Keep Grow, he organizes subscription monetization around three revenue buckets—Win for new customer acquisition, Keep for renewals, and Grow for account expansion—paired with three value levers covering market segmentation, pricing metric selection, and feature packaging.
 

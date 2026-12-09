@@ -11,11 +11,17 @@ affiliations_2026:
   - Software Freedom Conservancy (Policy Fellow and Hacker-in-Residence)
   - copyleft-next (Co-Editor-in-Chief)
 past_affiliations:
-  - Free Software Foundation (Member, Board of Directors, 2010-2019; Executive Director, 2002-2005; Vice President, 2001-2002; Assistant to the President, 2000)
-  - Software Freedom Conservancy (Executive Director and President, 2010-2014)
-  - Software Freedom Law Center (Policy Analyst and Technology Director, 2005-2010)
-  - University of Cincinnati (M.S. in Computer Science, 2001)
-  - Loyola College in Maryland, now Loyola University Maryland (B.S. in Computer Science, 1995)
+  - Free Software Foundation (Member, Board of Directors, 3/2010-10/2019)
+  - Software Freedom Conservancy (Executive Director and President, 9/2010-3/2014)
+  - Software Freedom Conservancy (Primary Volunteer, 2006-2010)
+  - PokerSource (Co-Maintainer and Developer, 1/2008-1/2010)
+  - Software Freedom Law Center (Policy Analyst and Technology Director, 3/2005-9/2010)
+  - Free Software Foundation (Executive Director, 3/2002-3/2005)
+  - Free Software Foundation (Vice President, 1/2001-3/2002)
+  - Free Software Foundation (Assistant to the President, 1/2000-12/2000)
+  - Walnut Hills High School, Cincinnati Public School System (Teacher, 8/1998-6/1999)
+  - The University of Cincinnati (M.S. in Computer Science, January 2001)
+  - Loyola College, Baltimore, now Loyola University in Maryland (B.S. in Computer Science, May 1995)
 domains:
   - GPL and AGPL copyleft compliance
   - complete corresponding source (CCS) verification
@@ -59,7 +65,7 @@ recent_signal_12mo:
 
 # Bradley M. Kuhn
 
-Bradley M. Kuhn is Policy Fellow and Hacker-in-Residence at Software Freedom Conservancy, where he served as primary volunteer from 2006 to 2010, became its first staff member, and served as Executive Director and President from 2010 to 2014. Active in the software freedom movement since 1992, he earned a B.S. in Computer Science from Loyola College in Maryland (now Loyola University Maryland) in 1995 and an M.S. in Computer Science from the University of Cincinnati in 2001. At the Free Software Foundation from 2000 to 2005, he served successively as Assistant to the President (2000), Vice President (2001-2002), and Executive Director (2002-2005)—formalizing GPL enforcement and originating the copyleft network-services clause adopted in the Affero General Public License (AGPL)—before serving as Policy Analyst and Technology Director at the Software Freedom Law Center from 2005 to 2010 and on the Free Software Foundation Board of Directors from 2010 to 2019.
+Bradley M. Kuhn is Policy Fellow and Hacker-in-Residence at Software Freedom Conservancy, where he served as primary volunteer from 2006 to 2010, became its first staffer in 2011, and served as Executive Director and President from September 2010 to March 2014. Active in the software freedom movement since 1992, he earned a B.S. (summa cum laude) in Computer Science from Loyola College in Baltimore (now Loyola University in Maryland) in May 1995, taught Advanced Placement Computer Science at Walnut Hills High School in Cincinnati from August 1998 to June 1999, and earned an M.S. in Computer Science from the University of Cincinnati in January 2001. At the Free Software Foundation from January 2000 to March 2005, he served successively as Assistant to the President (January-December 2000), Vice President (January 2001-March 2002), and Executive Director (March 2002-March 2005)—formalizing GPL enforcement and originating the copyleft network-services clause adopted in the Affero General Public License (AGPL)—before serving as Policy Analyst and Technology Director at the Software Freedom Law Center (March 2005-September 2010), Co-Maintainer and Developer of PokerSource (January 2008-January 2010), and Member of the Free Software Foundation Board of Directors (March 2010-October 2019).
 
 Kuhn specializes in copyleft license drafting, compliance engineering, and source-code verification, and serves as Co-Editor-in-Chief of the copyleft-next license project. Across decades of compliance investigations, his work evaluates whether redistributors provide complete corresponding source code, build scripts, and installation instructions required for downstream recipients to rebuild and run modified software on their own systems.
 

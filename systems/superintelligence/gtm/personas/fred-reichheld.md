@@ -8,12 +8,12 @@ real_name: Fred Reichheld
 archetype: Bain Fellow and creator of the Net Promoter System who links customer retention, referrals, and Earned Growth directly to long-term corporate economics
 status: active
 affiliations_2026:
-  - Bain & Company (Bain Fellow; Founder, Loyalty practice)
+  - Bain & Company (Bain Fellow, at Bain since 1977)
+  - Bain & Company (Founder, Loyalty practice)
   - Net Promoter System (Creator)
 past_affiliations:
-  - Bain & Company (Consultant and Partner, joined 1977)
-  - Harvard Business School (MBA 1978, with Honors)
-  - Harvard College (BA 1974, with Honors)
+  - Harvard Business School (M.B.A., 1978, with Honors)
+  - Harvard College (B.A., 1974, with Honors)
 domains:
   - customer retention and loyalty economics
   - Net Promoter System and Net Promoter 3.0

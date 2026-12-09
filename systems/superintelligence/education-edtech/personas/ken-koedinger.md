@@ -8,16 +8,21 @@ real_name: Kenneth R. Koedinger
 archetype: Carnegie Mellon University Professor of Computer Science, Human-Computer Interaction, and Psychology who co-created Cognitive Tutors, co-founded Carnegie Learning, and directs LearnLab
 status: active
 affiliations_2026:
-  - "Carnegie Mellon University (Hillman University Professor of Computer Science; Professor of Human-Computer Interaction and Psychology)"
-  - "LearnLab, Pittsburgh Science of Learning Center (Director)"
+  - "Carnegie Mellon University (Hillman University Professor of Computer Science; selected University Professor, 2025)"
+  - "Carnegie Mellon University (Hillman Professor of Computer Science, appointed 2017)"
+  - "Carnegie Mellon University (Professor of Human-Computer Interaction and Psychology; became Professor, 2005)"
+  - "LearnLab, Pittsburgh Science of Learning Center (LearnLab Director)"
   - "Personalized Learning Squared (PLUS) Project (Principal Investigator)"
 past_affiliations:
-  - "Carnegie Mellon University (Hillman Professor of Computer Science, 2017-2025; Professor, 2005-2017; Research Computer Scientist, Senior Research Scientist, and Associate Professor, 1993-2005)"
-  - "Carnegie Learning, Inc. (Co-founder, 1998)"
-  - "Carnegie Mellon University, Department of Psychology (McDonnell Postdoctoral Fellow, 1990-1993)"
+  - "Carnegie Mellon University, Human-Computer Interaction Institute (Associate Professor)"
+  - "Carnegie Mellon University, Human-Computer Interaction Institute (Senior Research Scientist)"
+  - "Carnegie Mellon University, Human-Computer Interaction Institute (Research Computer Scientist, joined 1993)"
+  - "Carnegie Learning, Inc. (Co-founder, founded 1998)"
+  - "Carnegie Mellon University, Department of Psychology (McDonnell Postdoctoral Fellowship, 1990–1993)"
   - "Urban high school (Teacher)"
   - "Carnegie Mellon University (Ph.D. in Cognitive Psychology, 1990)"
-  - "University of Wisconsin-Madison (M.S. in Computer Science, 1986; B.S. in Mathematics and Computer Science, 1984)"
+  - "University of Wisconsin-Madison (M.S. in Computer Science, 1986)"
+  - "University of Wisconsin-Madison (B.S. in Mathematics and Computer Science, 1984)"
 domains:
   - intelligent tutoring systems and Cognitive Tutors
   - cognitive modeling and knowledge component discovery
@@ -64,9 +69,9 @@ recent_signal_12mo:
   - title: "Koedinger Wins Lifetime Achievement Award"
     date: "2026-08-13"
     url: https://www.cs.cmu.edu/news/2026/koedinger-lifetime-achievement-award
-  - title: "Carnegie Mellon Names 2025 University Professors: Kenneth Koedinger"
-    date: "2025-05-05"
-    url: https://www.cmu.edu/news/stories/archives/2025/may/carnegie-mellon-names-2025-university-professors
+  - title: "Kenneth R. Koedinger co-authors AI-Driven Assessment of Human Tutors: Linking Training Performance to Real-Life Practice"
+    date: "2026-06-17"
+    url: https://arxiv.org/html/2606.18617v1
 ---
 
 # Kenneth R. Koedinger

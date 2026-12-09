@@ -8,12 +8,17 @@ real_name: Jeffrey Heer
 archetype: UW Computer Science professor, Interactive Data Lab co-director, and co-creator of D3.js, Vega, Vega-Lite, and Mosaic who builds declarative visualization grammars and scalable visual analytics systems
 status: active
 affiliations_2026:
-  - University of Washington (Jerre D. Noe Endowed Professor of Computer Science & Engineering; Co-Director, Interactive Data Lab)
-  - Ridge AI (Co-Founder & Chief Scientist)
+  - University of Washington (Jerre D. Noe Endowed Professor, Computer Science & Engineering, 2019–present)
+  - University of Washington (Co-Director, Interactive Data Lab)
+  - Ridge AI Inc. (Co-Founder and Chief Scientist, 2025–present)
 past_affiliations:
-  - Trifacta (Co-Founder and Chief Experience Officer, 2012-2022; acquired by Alteryx in 2022)
-  - Stanford University (Assistant Professor of Computer Science, 2009-2013)
-  - University of California, Berkeley (Ph.D. in Computer Science, 2008; M.S. in Computer Science, 2004; B.S. in Electrical Engineering and Computer Science, 2001)
+  - Trifacta Inc. (Co-Founder and Chief Experience Officer (CXO), 2012–2022)
+  - University of Washington (Professor, Computer Science & Engineering, 2018–2019)
+  - University of Washington (Associate Professor, Computer Science & Engineering, 2013–2018)
+  - Stanford University (Assistant Professor, Computer Science, 2009–2013)
+  - University of California, Berkeley (Ph.D., Computer Science, 2008)
+  - University of California, Berkeley (M.S., Computer Science, 2004)
+  - University of California, Berkeley (B.S., Electrical Engineering and Computer Science, 2001)
 domains:
   - declarative grammars for interactive data visualization
   - perceptual and cognitive foundations of graphical encoding

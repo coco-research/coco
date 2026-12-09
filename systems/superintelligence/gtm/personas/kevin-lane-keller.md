@@ -12,16 +12,24 @@ affiliations_2026:
   - Cornerstone Research (Affiliated Expert)
   - Analysis Group (Affiliated Expert)
 past_affiliations:
-  - Tuck School of Business at Dartmouth College (E. B. Osborn Professor of Marketing, 1998–emeritus; Senior Associate Dean for Marketing and Communications, from 2020; Senior Associate Dean for Innovation and Growth, 2019–2020)
-  - Marketing Science Institute (Executive Director, 2013–2015; Academic Trustee, 2000–2006)
-  - Duke University, Fuqua School of Business (Visiting Professor of Business Administration, 1997–1998; PhD in Marketing, 1986; Instructor, 1984)
-  - University of North Carolina at Chapel Hill, Kenan-Flagler Business School (Professor of Marketing, 1995–1997)
-  - Stanford Graduate School of Business (Associate Professor of Marketing, 1990–1995; Assistant Professor of Marketing, 1987–1990)
-  - University of New South Wales, Australian Graduate School of Management (Visiting Professor, 1990–1991)
-  - University of California, Berkeley, Schools of Business Administration (Assistant Professor of Marketing, 1986–1987)
-  - Bank of America (Marketing Consultant, 1981–1982; Assistant Marketing Consultant, 1980–1981)
-  - Carnegie Mellon University, Graduate School of Industrial Administration (MBA / MSIA in Marketing, 1980)
-  - Cornell University (AB in Economics and Mathematics, 1978)
+  - Tuck School of Business at Dartmouth College (Senior Associate Dean for Marketing and Communications, appointed July 2020)
+  - Tuck School of Business at Dartmouth College (Senior Associate Dean for Innovation and Growth, 2019-2020)
+  - Tuck School of Business at Dartmouth College (E. B. Osborn Professor of Marketing, appointed July 1998)
+  - Marketing Science Institute (Executive Director, 2013-2015)
+  - Marketing Science Institute (Academic Trustee, 2000-2006)
+  - Duke University, Fuqua School of Business (Visiting Professor of Business Administration, May 1997 to June 1998)
+  - University of North Carolina at Chapel Hill, Kenan-Flagler Business School (Professor of Marketing, July 1995 to May 1997)
+  - Stanford University, Graduate School of Business (Associate Professor of Marketing (with tenure), June 1993 to July 1995)
+  - Stanford University, Graduate School of Business (Associate Professor of Marketing, September 1990 to June 1993)
+  - University of New South Wales, Australian Graduate School of Management (Visiting Professor, September 1990 to June 1991)
+  - Stanford University, Graduate School of Business (Assistant Professor of Marketing, July 1987 to September 1990)
+  - University of California, Berkeley, Schools of Business Administration (Assistant Professor of Marketing, January 1986 to June 1987)
+  - Duke University, Fuqua School of Business (Ph.D. in Marketing, May 1986)
+  - Duke University, Fuqua School of Business (Instructor, September 1984 to December 1984)
+  - Bank of America (Marketing Consultant, April 1981 to June 1982)
+  - Bank of America (Assistant Marketing Consultant, July 1980 to April 1981)
+  - Carnegie Mellon University, Graduate School of Industrial Administration (M.B.A. / MSIA in Marketing, May 1980)
+  - Cornell University (A.B. in Economics and Mathematics, June 1978)
 domains:
   - customer-based brand equity and brand resonance
   - strategic brand management and brand architecture
@@ -71,7 +79,7 @@ recent_signal_12mo:
 
 # Kevin Lane Keller
 
-Kevin Lane Keller is the E. B. Osborn Professor of Marketing, Emeritus, at the Tuck School of Business at Dartmouth College and an affiliated expert with Cornerstone Research and Analysis Group. He earned an AB in economics and mathematics from Cornell University in 1978, an MBA (MSIA) in marketing from Carnegie Mellon University's Graduate School of Industrial Administration in 1980, and a PhD in marketing from Duke University's Fuqua School of Business in 1986 after working as an assistant marketing consultant and marketing consultant at Bank of America from 1980 to 1982. Before joining the Tuck faculty in 1998—where he later served as Senior Associate Dean for Innovation and Growth from 2019 to 2020 and subsequently as Senior Associate Dean for Marketing and Communications before transitioning to emeritus status—he served as Assistant Professor of Marketing at the University of California, Berkeley (1986–1987), Assistant Professor (1987–1990) and Associate Professor of Marketing (1990–1995) at the Stanford Graduate School of Business, Visiting Professor at the Australian Graduate School of Management (1990–1991), Professor of Marketing at the University of North Carolina at Chapel Hill (1995–1997), and Visiting Professor of Business Administration at Duke University (1997–1998). He also served as an Academic Trustee (2000–2006) and Executive Director (2013–2015) of the Marketing Science Institute, has published more than 140 papers in peer-reviewed journals including the Journal of Marketing, the Journal of Marketing Research, and the Journal of Consumer Research, and has advised corporations including Accenture, American Express, Disney, Ford, Intel, Levi Strauss, L.L. Bean, Nike, Procter & Gamble, and Samsung.
+Kevin Lane Keller is the E. B. Osborn Professor of Marketing, Emeritus, at the Tuck School of Business at Dartmouth College and an affiliated expert with Cornerstone Research and Analysis Group. He earned an AB in economics and mathematics from Cornell University in June 1978, an MBA (MSIA) in marketing from Carnegie Mellon University's Graduate School of Industrial Administration in May 1980, and a PhD in marketing from Duke University's Fuqua School of Business in May 1986 after working at Bank of America as an Assistant Marketing Consultant (July 1980 to April 1981) and Marketing Consultant (April 1981 to June 1982) and serving as an Instructor at Duke (September 1984 to December 1984). Before joining the Tuck faculty as E. B. Osborn Professor of Marketing in July 1998—where he later served as Senior Associate Dean for Innovation and Growth (2019–2020) and subsequently as Senior Associate Dean for Marketing and Communications from July 2020 before transitioning to emeritus status—he served as Assistant Professor of Marketing at the University of California, Berkeley (January 1986 to June 1987), Assistant Professor of Marketing (July 1987 to September 1990), Associate Professor of Marketing (September 1990 to June 1993), and Associate Professor of Marketing with tenure (June 1993 to July 1995) at the Stanford Graduate School of Business, Visiting Professor at the Australian Graduate School of Management (September 1990 to June 1991), Professor of Marketing at the University of North Carolina at Chapel Hill (July 1995 to May 1997), and Visiting Professor of Business Administration at Duke University (May 1997 to June 1998). He also served as an Academic Trustee (2000–2006) and Executive Director (2013–2015) of the Marketing Science Institute, has published more than 140 papers in peer-reviewed journals including the Journal of Marketing, the Journal of Marketing Research, and the Journal of Consumer Research, and has advised corporations including Accenture, American Express, Disney, Ford, Intel, Levi Strauss, L.L. Bean, Nike, Procter & Gamble, and Samsung.
 
 Grounded in consumer psychology and advertising memory retrieval cues, Keller introduced his Customer-Based Brand Equity formulation in a 1993 Journal of Marketing article and expanded his frameworks in Strategic Brand Management, first published in 1998 and released in a fifth edition with co-author Vanitha Swaminathan in 2020. His Brand Resonance pyramid structures brand building from breadth and depth of brand salience through points of parity and points of difference, consumer judgments and feelings, and active loyalty resonance—a model Procter & Gamble operationalized globally as its Equity Scan tracking tool and applied alongside functional-to-emotional brand mantras on brands such as Pampers. Beginning with the 11th edition on a trial basis and formally as co-author from the 12th edition onward, he has also co-authored the textbook Marketing Management alongside Philip Kotler.
 

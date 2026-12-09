@@ -10,7 +10,7 @@ status: active
 affiliations_2026:
   - Earendil (Co-founder)
 past_affiliations:
-  - "Sentry (Engineering and leadership roles across event ingestion, SDKs, Vienna office buildout, and internal developer platform, 2015-2025)"
+  - "Sentry (Engineering and leadership across event ingestion, SDKs, regional office in Austria, and internal developer platform, until March 2025)"
   - "Splash Damage subsidiary (Developer on the Fireline online game services platform)"
   - "Plurk (Software developer)"
 domains:
@@ -61,7 +61,7 @@ recent_signal_12mo:
 
 # Armin Ronacher
 
-Armin Ronacher is an open-source software developer and co-founder of Earendil, where he and co-founder Colin build Pi, an open-source agent harness, and Lefos. Before co-founding Earendil, he spent a decade at Sentry from 2015 to March 2025, opening its engineering office in Vienna, working on SDKs and event ingestion, leading internal developer platform teams, and helping draft and promote the Functional Software License, Fair Source, and the Open Source Pledge. Earlier in his career he worked on Plurk, Fireline, and online backend services for computer games.
+Armin Ronacher is an open-source software developer and co-founder of Earendil, where he and co-founder Colin build Pi, an open-source agent harness, and Lefos. Before co-founding Earendil, he spent a decade working on Sentry until March 2025, opening an engineering office in Vienna, working on SDKs and event ingestion, leading internal platform teams, and helping draft and promote the Functional Software License, Fair Source, and the Open Source Pledge. Earlier in his career he worked on Plurk, Fireline, and online backend services for computer games.
 
 Across Python and Rust, Ronacher created or co-created widely adopted libraries and tools including Flask, Jinja, Werkzeug, Click, Pygments and Sphinx (both created with Georg Brandl), the experimental Python package manager Rye (later donated to Astral), Twig, redis-rs, the Rust snapshot-testing library insta, similar, and minijinja.
 

@@ -10,7 +10,7 @@ status: active
 affiliations_2026:
   - Duckbill (Co-founder and CEO)
 past_affiliations:
-  - "The Duckbill Group (Co-founder and CEO, 2019-2025; rebranded to Duckbill in November 2025)"
+  - "The Duckbill Group (Co-founder and CEO; co-founded 2019)"
   - "DevOps engineering roles (including Taos Consulting and Peak Hosting)"
 domains:
   - enterprise cloud cost management and FinOps
@@ -38,6 +38,7 @@ sources:
   - https://www.duckbillhq.com/blog/finops-is-solving-the-wrong-problem/
   - https://www.duckbillhq.com/blog/skyway-cloud-cost-management-for-the-9-figure-club/
   - https://www.duckbillhq.com/blog/what-to-do-when-underwater-on-aws-edp/
+  - https://theaiinsider.tech/2026/02/23/duckbill-announces-7-75m-in-funding-to-build-cloud-cost-forecasting-platform-for-enterprise-infrastructure/
 canonical_works:
   - title: "Practical Monitoring"
     kind: book
@@ -50,16 +51,17 @@ canonical_works:
     kind: essay
     year: 2025
     url: https://www.duckbillhq.com/blog/skyway-cloud-cost-management-for-the-9-figure-club/
+  - title: "What To Do When You’re Underwater on Your AWS EDP"
+    kind: essay
+    year: 2025
+    url: https://www.duckbillhq.com/blog/what-to-do-when-underwater-on-aws-edp/
 recent_signal_12mo:
+  - title: "Duckbill Announces $7.75M in Funding to Build Cloud Cost Forecasting Platform for Enterprise Infrastructure — CEO Mike Julian"
+    date: "2026-02-23"
+    url: https://theaiinsider.tech/2026/02/23/duckbill-announces-7-75m-in-funding-to-build-cloud-cost-forecasting-platform-for-enterprise-infrastructure/
   - title: "Mike Julian — FinOps Is Solving the Wrong Problem"
     date: "2026-02-18"
     url: https://www.duckbillhq.com/blog/finops-is-solving-the-wrong-problem/
-  - title: "Mike Julian — Skyway: Cloud cost management for the 9-figure club"
-    date: "2025-11-18"
-    url: https://www.duckbillhq.com/blog/skyway-cloud-cost-management-for-the-9-figure-club/
-  - title: "Mike Julian — What To Do When You're Underwater on Your AWS EDP"
-    date: "2025-06-09"
-    url: https://www.duckbillhq.com/blog/what-to-do-when-underwater-on-aws-edp/
 ---
 
 # Mike Julian

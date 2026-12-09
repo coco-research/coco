@@ -8,15 +8,17 @@ real_name: Joshua Gans
 archetype: Rotman School of Management strategy professor and applied game theorist who analyzes competitive disruption, innovation incentives, intellectual property markets, and the microeconomics of prediction versus managerial judgment
 status: active
 affiliations_2026:
-  - Rotman School of Management, University of Toronto (Professor of Strategic Management; Jeffrey S. Skoll Chair in Technical Innovation and Entrepreneurship)
-  - Creative Destruction Lab (Chief Economist)
-  - National Bureau of Economic Research (Research Associate, Productivity, Innovation and Entrepreneurship Program)
+  - Rotman School of Management, University of Toronto (Professor of Strategic Management and Jeffrey S. Skoll Chair of Technical Innovation and Entrepreneurship, July 2011–present)
+  - Creative Destruction Lab (Chief Economist, June 2014–present)
+  - National Bureau of Economic Research (Research Associate, Productivity, Innovation and Entrepreneurship Program, May 2012–present)
 past_affiliations:
-  - Management Science (Associate Editor, 2010-2017; Department Editor, Strategy, 2017-2024)
-  - Melbourne Business School, University of Melbourne (Associate Professor, 1996-2000; Professor of Management, 2000-2011)
-  - University of New South Wales, School of Economics (Lecturer, 1994-1996)
-  - Stanford University (PhD in Economics, 1995)
-  - University of Queensland (BEcon Honours, 1989)
+  - Management Science (Department Editor, Strategy, 2017–2024)
+  - Management Science (Associate Editor, 2010–2017)
+  - Melbourne Business School, University of Melbourne (Professor of Management (Information Economics), October 2000–June 2011)
+  - Melbourne Business School, University of Melbourne (Associate Professor, July 1996–October 2000)
+  - University of New South Wales, School of Economics (Lecturer, September 1994–July 1996)
+  - Stanford University (Doctor of Philosophy in Economics, awarded 1995)
+  - University of Queensland (B.Econ, First Class Honours, 1986–1989)
 domains:
   - applied game theory and competitive dynamics
   - incumbent disruption and innovation strategy
@@ -65,7 +67,7 @@ recent_signal_12mo:
 
 # Joshua Gans
 
-Joshua Gans is a Professor of Strategic Management and holder of the Jeffrey S. Skoll Chair in Technical Innovation and Entrepreneurship at the Rotman School of Management at the University of Toronto, where he joined the faculty in 2011, and Chief Economist of the Creative Destruction Lab. He earned a Bachelor of Economics with Honours and the University Medal from the University of Queensland (1989) and completed his PhD in economics at Stanford University in 1995 under Paul Milgrom, Kenneth J. Arrow, and Avner Greif. Before joining Rotman, he taught as a Lecturer in the School of Economics at the University of New South Wales from 1994 to 1996 and served at Melbourne Business School as Associate Professor from 1996 to 2000 and Professor of Management from 2000 to 2011. At Management Science, he served as an Associate Editor from 2010 to 2017 and Department Editor for Strategy from 2017 to 2024. He received the inaugural Young Economist Award from the Economic Society of Australia in 2007, is a Fellow of the Academy of the Social Sciences in Australia and of the Royal Society of Canada, and has been a Research Associate of the National Bureau of Economic Research since 2012.
+Joshua Gans is a Professor of Strategic Management and holder of the Jeffrey S. Skoll Chair in Technical Innovation and Entrepreneurship at the Rotman School of Management at the University of Toronto, where he joined the faculty in July 2011, and Chief Economist of the Creative Destruction Lab (since June 2014). He earned a Bachelor of Economics (First Class Honours, 1986–1989) and the University Medal from the University of Queensland and completed his PhD in economics at Stanford University in 1995 under Paul Milgrom, Kenneth J. Arrow, and Avner Greif. Before joining Rotman, he taught as a Lecturer in the School of Economics at the University of New South Wales from September 1994 to July 1996 and served at Melbourne Business School as Associate Professor from July 1996 to October 2000 and Professor of Management (Information Economics) from October 2000 to June 2011. At Management Science, he served as an Associate Editor from 2010 to 2017 and Department Editor for Strategy from 2017 to 2024. He received the inaugural Young Economist Award from the Economic Society of Australia in 2007, is a Fellow of the Academy of the Social Sciences in Australia and of the Royal Society of Canada (since 2025), and has been a Research Associate of the National Bureau of Economic Research since May 2012.
 
 Trained in applied game theory, competition policy, and intellectual property economics, Gans examines how incumbents and entrants make strategic commitments under technological change. His books include Information Wants to be Shared (2012), The Disruption Dilemma (2016), Prediction Machines: The Simple Economics of Artificial Intelligence (2018, with Ajay Agrawal and Avi Goldfarb), Innovation + Equality (2019, with Andrew Leigh), and Power and Prediction (2022). Across his work on artificial intelligence, he models machine learning as a drop in the cost of statistical prediction, distinguishing narrow point solutions inside legacy workflows from system-level redesigns of authority, incentives, and human judgment.
 

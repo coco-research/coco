@@ -34,18 +34,19 @@ sources:
   - https://www.pendo.io/pendo-blog/the-5-attributes-of-a-product-led-company/
   - https://www.pendo.io/pendo-blog/bringing-predictive-analytics-into-the-pendo-platform-with-forwrd-ai/
   - https://www.pendo.io/news/pendo-lands-on-the-2026-fast-company-most-innovative-companies-list-for-breakthrough-launch-of-agent-analytics/
+  - https://www.pendo.io/pendo-blog/pendomonium-2026-what-we-heard-what-we-learned-whats-next/
 canonical_works:
   - title: "The Product-Led Organization: Drive Growth by Putting Product at the Center of Your Customer Experience"
     kind: book
     year: 2020
     url: https://www.pendo.io/pendo-blog/the-5-attributes-of-a-product-led-company/
 recent_signal_12mo:
+  - title: "Pendomonium 2026: What we heard, what we learned, what's next — Opening Keynote by Todd Olson"
+    date: "2026-03-30"
+    url: https://www.pendo.io/pendo-blog/pendomonium-2026-what-we-heard-what-we-learned-whats-next/
   - title: "Pendo Lands on the 2026 Fast Company Most Innovative Companies List for Agent Analytics — Todd Olson"
     date: "2026-03-24"
     url: https://www.pendo.io/news/pendo-lands-on-the-2026-fast-company-most-innovative-companies-list-for-breakthrough-launch-of-agent-analytics/
-  - title: "Bringing predictive analytics into the Pendo platform with Forwrd.ai — By Todd Olson"
-    date: "2025-07-07"
-    url: https://www.pendo.io/pendo-blog/bringing-predictive-analytics-into-the-pendo-platform-with-forwrd-ai/
 ---
 
 # Todd Olson

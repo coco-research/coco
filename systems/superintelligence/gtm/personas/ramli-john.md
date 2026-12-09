@@ -37,6 +37,7 @@ sources:
   - https://www.delightpath.com/product-leadership-report-2026
   - https://www.delightpath.com/blog
   - https://www.delightpath.com/blog/the-evolution-from-plg-to-alg
+  - https://www.delightpath.com/blog/how-to-agentify-your-product-in-less-than-an-hour
 canonical_works:
   - title: "Product-Led Onboarding"
     kind: book
@@ -50,15 +51,12 @@ canonical_works:
     year: 2026
     url: https://www.delightpath.com/product-leadership-report-2026
 recent_signal_12mo:
-  - title: "The 2026 State of Product Leadership Report — Delight Path (Ramli John)"
-    date: "2026"
-    url: https://www.delightpath.com/product-leadership-report-2026
+  - title: "How to agentify your product in less than an hour — Delight Path Blog (Ramli John)"
+    date: "2026-11-12"
+    url: https://www.delightpath.com/blog/how-to-agentify-your-product-in-less-than-an-hour
   - title: "The evolution from Product-Led Growth to Agent-Led Growth — Delight Path Blog (Ramli John)"
     date: "2026-05-14"
     url: https://www.delightpath.com/blog/the-evolution-from-plg-to-alg
-  - title: "Ramli John's New Book—EUREKA: The Product Onboarding Playbook for High-Growth B2B Companies"
-    date: "2025-06"
-    url: https://www.delightpath.com/book/eureka
 ---
 
 # Ramli John

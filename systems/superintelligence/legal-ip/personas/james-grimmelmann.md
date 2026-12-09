@@ -8,17 +8,23 @@ real_name: James Grimmelmann
 archetype: Cornell Tech and Cornell Law professor and former Microsoft programmer who analyzes online copyright, generative AI scraping, reverse engineering, and digital information law
 status: active
 affiliations_2026:
-  - Cornell Tech and Cornell Law School (Tessler Family Professor of Digital and Information Law; Founder and Director, Cornell Tech Research Lab for Applied Law and Technology)
-  - Creative Commons (Board Member)
-  - Yale Information Society Project (Affiliated Fellow)
+  - Cornell Tech and Cornell Law School (Tessler Family Professor of Digital and Information Law, 2020–)
+  - Cornell Tech Research Lab for Applied Law and Technology, CTRL-ALT (Founder and Director, 2021–)
+  - Creative Commons (Member, Board of Directors, 2023–)
+  - Information Society Project, Yale Law School (Affiliated Fellow, 2007–)
 past_affiliations:
-  - Cornell Tech and Cornell Law School (Professor of Law, 2016-2020)
-  - University of Maryland Francis King Carey School of Law (Visiting Professor of Law, fall 2012; Professor of Law, 2013-2016)
+  - Cornell Tech and Cornell Law School (Professor of Law, 2016–20)
+  - University of Maryland Francis King Carey School of Law (Professor of Law, 2013–16)
+  - University of Maryland Institute for Advanced Computer Studies (Visiting Professor, 2013–16)
   - Georgetown University Law Center (Visiting Professor of Law, spring 2013)
-  - New York Law School (Adjunct Professor of Law, 2006-2007; Associate Professor of Law, 2007-2012; Professor of Law, 2012-2013)
-  - U.S. Court of Appeals for the Third Circuit (Law Clerk, 2005-2006)
-  - Microsoft Corporation (Software Design Engineer, 1999-2001)
+  - University of Maryland Francis King Carey School of Law (Visiting Professor of Law, fall 2012)
+  - New York Law School (Professor of Law, 2012–13)
+  - New York Law School (Associate Professor of Law, 2007–12)
+  - New York Law School (Adjunct Professor of Law, 2006–07)
+  - Information Society Project, Yale Law School (Resident Fellow, 2006–07)
+  - United States Court of Appeals for the Third Circuit (Law Clerk, 2005–06)
   - Yale Law School (J.D., 2005)
+  - Microsoft Corporation (Software Design Engineer, 1999–2001)
   - Harvard College (A.B. in Computer Science, 1999)
 domains:
   - generative AI and copyright law
@@ -58,17 +64,17 @@ canonical_works:
     year: 2026
     url: https://arxiv.org/abs/2610.35633
 recent_signal_12mo:
-  - title: "James Grimmelmann co-authors Generative Misinterpretation (63 Harvard Journal on Legislation 229) and AI Scraping and the Open Web (Communications of the ACM)"
+  - title: "James Grimmelmann co-authors Cheap Reverse Engineering and What It Will Do"
+    date: "2026-10-26"
+    url: https://arxiv.org/abs/2610.35633
+  - title: "James Grimmelmann publishes AI Scraping and the Open Web in Communications of the ACM"
     date: "2026-01"
     url: https://james.grimmelmann.net/
-  - title: "James Grimmelmann co-authors Cheap Reverse Engineering and What It Will Do"
-    date: "2026-10"
-    url: https://arxiv.org/abs/2610.35633
 ---
 
 # James Grimmelmann
 
-James Grimmelmann is the Tessler Family Professor of Digital and Information Law at Cornell Tech and Cornell Law School, where he joined the faculty in 2016 and founded the Cornell Tech Research Lab for Applied Law and Technology in 2021. He holds an A.B. in computer science from Harvard College (1999) and a J.D. from Yale Law School (2005). Before attending law school he worked as a software design engineer for Microsoft Corporation from 1999 to 2001, and after graduating he clerked on the U.S. Court of Appeals for the Third Circuit from 2005 to 2006. Before joining Cornell, he taught at New York Law School as Adjunct Professor (2006–2007), Associate Professor (2007–2012), and Professor of Law (2012–2013), visited at Georgetown University Law Center in spring 2013, and taught at the University of Maryland Francis King Carey School of Law as Visiting Professor (fall 2012) and Professor of Law (2013–2016). He serves on the board of directors of Creative Commons and is an affiliated fellow of the Yale Information Society Project.
+James Grimmelmann is the Tessler Family Professor of Digital and Information Law at Cornell Tech and Cornell Law School (since 2020), where he served as Professor of Law from 2016 to 2020 and founded the Cornell Tech Research Lab for Applied Law and Technology (CTRL-ALT) in 2021. He holds an A.B. in computer science from Harvard College (1999) and a J.D. from Yale Law School (2005). Before attending law school he worked as a software design engineer for Microsoft Corporation (1999–2001), and after graduating he clerked on the United States Court of Appeals for the Third Circuit (2005–06) and served as a Resident Fellow at the Yale Law School Information Society Project (2006–07). Before joining Cornell, he taught at New York Law School as Adjunct Professor of Law (2006–07), Associate Professor of Law (2007–12), and Professor of Law (2012–13), visited at Georgetown University Law Center in spring 2013, and taught at the University of Maryland Francis King Carey School of Law as Visiting Professor of Law (fall 2012) and Professor of Law (2013–16), alongside serving as Visiting Professor at the University of Maryland Institute for Advanced Computer Studies (2013–16). He has served on the board of directors of Creative Commons since 2023 and as an affiliated fellow of the Yale Information Society Project since 2007.
 
 Grimmelmann writes on generative AI, content moderation, platform regulation, online copyright, and digital property, having published over seventy scholarly articles and essays alongside four inexpensive casebooks, including Internet Law: Cases and Problems (16th edition, 2026) and Information Property (2nd edition, 2026). Earlier in his career, he and his students built the Public Index website to inform the public about the Google Books settlement, and he has written at his blog The Laboratorium since 2000.
 

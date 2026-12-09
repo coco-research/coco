@@ -35,6 +35,7 @@ sources:
   - https://www.pricingio.com/resources
   - https://www.pricingio.com/ai-pricing-new-costs-old-rules
   - https://www.pricingio.com/ai-pricing-report
+  - https://www.pricingio.com/insights/how-to-monetize-ai-without-hurting-growth
   - https://www.pricingio.com/insights/credit-based-ai-pricing-why-buyers-cant-forecast-it-and-how-to-fix-that
 canonical_works:
   - title: "Street Pricing Book"
@@ -45,12 +46,12 @@ canonical_works:
     year: 2026
     url: https://www.pricingio.com/ai-pricing-report
 recent_signal_12mo:
+  - title: "How to Monetize AI Without Hurting Growth — Marcos Rivera"
+    date: "2026-08-07"
+    url: https://www.pricingio.com/insights/how-to-monetize-ai-without-hurting-growth
   - title: "Credit-Based AI Pricing: Why Buyers Can't Forecast It – Pricing I/O (led by Marcos Rivera)"
     date: "2026-07-15"
     url: https://www.pricingio.com/insights/credit-based-ai-pricing-why-buyers-cant-forecast-it-and-how-to-fix-that
-  - title: "AI Pricing: New Costs, Old Rules — Street Pricing Podcast Hosted by Marcos Rivera"
-    date: "2026"
-    url: https://www.pricingio.com/ai-pricing-new-costs-old-rules
 ---
 
 # Marcos Rivera
@@ -70,7 +71,4 @@ buyer data, and pricing guardrails directly inside client commercial systems.
 Under Rivera's leadership, Pricing I/O published the 2026 AI Pricing Report with Benchmarkit based on
 a survey of 296 enterprise software buyers, finding that 89 percent of organizations exceeded their
 initial AI budget forecasts, 68 percent rank price predictability as their top priority, and 55
-percent rate token and credit models as highly complex to evaluate. Across his 2026 Street Pricing
-Podcast discussion of AI cost rules and Pricing I/O's July 2026 analysis of credit models across ten
-software vendors, Rivera warns against retaining legacy per-user pricing when adding AI while
-advocating consistently anchored, forecastable credit designs that reduce buyer risk.
+percent rate token and credit models as highly complex to evaluate. Across his Street Pricing Podcast discussion of AI cost rules, Pricing I/O's July 2026 analysis of credit models across ten software vendors, and his August 2026 essay on monetizing AI without hurting growth, Rivera warns against retaining legacy per-user pricing when adding AI while advocating countable value metrics and forecastable credit designs that reduce buyer risk.

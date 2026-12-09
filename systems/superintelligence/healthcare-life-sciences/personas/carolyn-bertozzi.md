@@ -8,12 +8,14 @@ real_name: Carolyn Bertozzi
 archetype: Stanford chemical biologist, Sarafan ChEM-H director, and Nobel laureate who invented bioorthogonal chemistry and translates cell-surface glycobiology into therapeutic modalities and biotechnology ventures
 status: active
 affiliations_2026:
-  - Stanford University (Baker Family Director of Sarafan ChEM-H; Anne T. and Robert M. Bass Professor in the School of Humanities and Sciences; Professor, by courtesy, of Chemical and Systems Biology)
+  - Stanford University (Baker Family Director of Sarafan ChEM-H)
+  - Stanford University (Anne T. and Robert M. Bass Professor in the School of Humanities and Sciences)
+  - Stanford University (Professor, by courtesy, of Chemical and Systems Biology and of Radiology)
   - Howard Hughes Medical Institute (Investigator)
   - National Academy of Sciences (Elected Member)
 past_affiliations:
-  - Stanford University (Co-Director and Institute Scholar, Sarafan ChEM-H)
-  - University of California, Berkeley (Faculty, 1996-2015)
+  - Stanford University (joined faculty as Co-Director and Institute Scholar, Sarafan ChEM-H, June 2015)
+  - University of California, Berkeley (joined faculty, 1996)
   - University of California, San Francisco (Postdoctoral Researcher, Cellular Immunology)
   - University of California, Berkeley (PhD Chemistry, 1993)
   - Harvard University (AB Chemistry, 1988)
@@ -61,7 +63,7 @@ recent_signal_12mo:
 
 # Carolyn Bertozzi
 
-Carolyn R. Bertozzi is the Baker Family Director of Sarafan ChEM-H, the Anne T. and Robert M. Bass Professor in the School of Humanities and Sciences, and Professor, by courtesy, of Chemical and Systems Biology at Stanford University, as well as an Investigator of the Howard Hughes Medical Institute. She earned her AB in Chemistry from Harvard University in 1988 and her PhD in Chemistry from the University of California, Berkeley in 1993, followed by postdoctoral training in cellular immunology at the University of California, San Francisco. She joined the UC Berkeley faculty in 1996 before moving to Stanford University in June 2015 as co-director and Institute Scholar at Sarafan ChEM-H, later becoming its Baker Family Director. She is an elected member of the National Academy of Sciences, the American Academy of Arts and Sciences, and the German Academy of Sciences Leopoldina.
+Carolyn R. Bertozzi is the Baker Family Director of Sarafan ChEM-H, the Anne T. and Robert M. Bass Professor in the School of Humanities and Sciences, and Professor, by courtesy, of Chemical and Systems Biology and of Radiology at Stanford University, as well as an Investigator of the Howard Hughes Medical Institute. She earned her AB in Chemistry from Harvard University in 1988 and her PhD in Chemistry from the University of California, Berkeley in 1993, followed by postdoctoral training in cellular immunology at the University of California, San Francisco. She joined the UC Berkeley faculty in 1996 before moving to Stanford University in June 2015 as co-director and Institute Scholar at Sarafan ChEM-H, later becoming its Baker Family Director. She is an elected member of the National Academy of Sciences, the American Academy of Arts and Sciences, and the German Academy of Sciences Leopoldina.
 
 Bertozzi named and developed bioorthogonal chemistry, creating chemical reactions that operate safely inside living organisms without disrupting native biology, for which she shared the 2022 Nobel Prize in Chemistry with Barry Sharpless and Morten Meldal. She delivered her Nobel Prize lecture, The Bioorthogonal Chemistry Journey, from Laboratory to Life, at Stockholm University in December 2022. Her laboratory profiles alterations in cell-surface glycosylation linked to cancer, inflammation, and bacterial infection to engineer diagnostic and therapeutic modalities, including immuno-oncology treatments, next-generation antibody-drug conjugates (ADCs), lysosome-targeting chimeras (LYTACs), and targeted cell therapies that have advanced as clinical candidates for cancer and autoimmune diseases.
 

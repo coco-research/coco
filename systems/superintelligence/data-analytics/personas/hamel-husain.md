@@ -51,9 +51,6 @@ recent_signal_12mo:
   - title: "Hamel Husain publishes It's Hard to Eval Is a Product Smell"
     date: "2026-06-29"
     url: https://hamel.dev/blog/posts/eval-smell/index.html
-  - title: "Hamel Husain publishes A Field Guide to Rapidly Improving AI Products"
-    date: "2025-03-24"
-    url: https://hamel.dev/blog/posts/field-guide/index.html
 ---
 
 # Hamel Husain

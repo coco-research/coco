@@ -8,13 +8,13 @@ real_name: Peep Laja
 archetype: Founder and CEO of Wynter, founder of CXL, and co-founder of Speero who grounds B2B positioning, differentiation, and messaging in verified target-buyer research
 status: active
 affiliations_2026:
-  - Wynter (Founder and CEO)
+  - Wynter (Founder & CEO; rebranded from Copytesting in 2021)
   - How to Win with Peep Laja (Podcast Host)
 past_affiliations:
-  - Copytesting (Founder, 2020–2021; rebranded to Wynter)
-  - CXL (Founder, founded 2011)
-  - Speero (Co-founder with Viljo Vabrit; founded 2011 as CXL, renamed Speero in 2020)
-  - Independent marketing consultant and earlier roles in software development, marketing, and sales (from 2007)
+  - Copytesting (Founder, started 2020)
+  - CXL (Founder, built since 2011)
+  - Speero (Co-founder with Viljo Vabrit, founded 2011 as CXL)
+  - Independent entrepreneur in general marketing consulting (from 2007), following earlier roles in software development, marketing, and sales
 domains:
   - B2B positioning and differentiation
   - target-buyer message testing and ICP research
@@ -40,7 +40,6 @@ sources:
   - https://wynter.com/post/how-b2b-saas-cmos-buy-software-in-2026
   - https://wynter.com/post/wynter-index-q3-2026-b2b-marketing
   - https://howtowin.transistor.fm/
-  - https://howtowin.transistor.fm/episodes/dark-social
 canonical_works:
   - title: "How B2B SaaS CMOs Buy Software in 2026"
     kind: report
@@ -54,15 +53,12 @@ canonical_works:
     kind: podcast
     url: https://howtowin.transistor.fm/
 recent_signal_12mo:
+  - title: "Peep Laja — Wynter Index Q3 2026"
+    date: "2026-08-12"
+    url: https://wynter.com/post/wynter-index-q3-2026-b2b-marketing
   - title: "Peep Laja — How B2B SaaS CMOs Buy Software in 2026"
     date: "2026-02-04"
     url: https://wynter.com/post/how-b2b-saas-cmos-buy-software-in-2026
-  - title: "Peep Laja — Wynter Index Q3 2026"
-    date: "2026"
-    url: https://wynter.com/post/wynter-index-q3-2026-b2b-marketing
-  - title: "How to Win podcast with Peep Laja | Dark Social"
-    date: "2025-05-19"
-    url: https://howtowin.transistor.fm/episodes/dark-social
 ---
 
 # Peep Laja

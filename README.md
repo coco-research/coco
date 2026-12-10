@@ -145,7 +145,7 @@ Full walkthrough: [`docs/getting-started.md`](docs/getting-started.md).
 
 ## Works with
 
-Run `npx cocosuperintelligence connect --list` to see every supported AI coding tool, or `connect <tool> --write` to wire Coco's MCP server into its config file. This table is generated from [`data/connectors.json`](data/connectors.json) by [`scripts/build-connectors-table.py`](scripts/build-connectors-table.py).
+Run `npx cocosuperintelligence connect --list` to see supported AI coding tools, or `connect <tool> --write` to wire Coco's MCP server into its config file. This table is generated from [`data/connectors.json`](data/connectors.json) by [`scripts/build-connectors-table.py`](scripts/build-connectors-table.py).
 
 <!-- coco:works-with-start -->
 | Tool | How Coco connects | Checked |
@@ -154,21 +154,23 @@ Run `npx cocosuperintelligence connect --list` to see every supported AI coding 
 | Claude Code | tested: runs in the real tool | 2026-12-08 |
 | Claude Desktop | config: written to the tool's documented file | 2026-11-18 |
 | Cursor | config: written to the tool's documented file | 2026-12-08 |
-| Windsurf (Devin Desktop) | config: written to the tool's documented file | 2026-12-08 |
+| Windsurf (Devin Desktop) · docs conflict | config: written to the tool's documented file | 2026-12-08 |
 | VS Code (GitHub Copilot) | config: written to the tool's documented file | 2026-12-08 |
 | GitHub Copilot CLI | config: written to the tool's documented file | 2026-12-08 |
 | Gemini CLI | config: written to the tool's documented file | 2026-12-08 |
 | Google Antigravity | config: written to the tool's documented file | 2026-12-08 |
 | Cline | config: written to the tool's documented file | 2026-12-08 |
-| Roo Code | config: written to the tool's documented file | 2026-12-08 |
+| Roo Code · reportedly shut down (unverified) | config: written to the tool's documented file | 2026-12-08 |
 | Zed | config: written to the tool's documented file | 2026-12-08 |
-| OpenCode | config: written to the tool's documented file | 2026-12-08 |
+| OpenCode · verify against installed CLI | config: written to the tool's documented file | 2026-12-08 |
 | Kiro CLI (formerly Amazon Q) | config: written to the tool's documented file | 2026-12-08 |
 | Continue | docs: copy-paste setup | 2026-12-08 |
 | Goose | docs: copy-paste setup | 2026-12-08 |
 | Aider | docs: copy-paste setup | 2026-11-18 |
 | Hermes Agent | docs: copy-paste setup | 2026-12-08 |
 | Pi Coding Agent | docs: copy-paste setup | 2026-12-08 |
+
+Checked: OpenAI Codex CLI and Claude Code were tested by running in the real tool (marked `tested`); the others were checked against the tool's documented config file (`config`) or docs (`docs`).
 <!-- coco:works-with-end -->
 
 ---

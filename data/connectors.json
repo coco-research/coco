@@ -58,6 +58,7 @@
       "legacy_notes": [".codeium/mcp_config.json", ".codeium/windsurf/mcp_config.json"],
       "checked": "2026-12-08",
       "source_url": "https://docs.devin.ai/desktop/cascade/mcp",
+      "caveat": "docs conflict",
       "note": "Renamed Devin Desktop; docs conflict across ~/.config/devin/mcp_config.json, ~/.codeium/mcp_config.json, and legacy ~/.codeium/windsurf/mcp_config.json."
     },
     {
@@ -130,6 +131,7 @@
       "env_rel": "mcp_settings.json",
       "checked": "2026-12-08",
       "source_url": "https://roocodeinc.github.io/Roo-Code/features/mcp/using-mcp-in-roo",
+      "caveat": "reportedly shut down (unverified)",
       "note": "Reportedly shut down; unverified (single secondary source)."
     },
     {
@@ -153,6 +155,7 @@
       "config_path": "~/.config/opencode/opencode.json",
       "checked": "2026-12-08",
       "source_url": "https://opencode.ai/docs/mcp-servers/",
+      "caveat": "verify against installed CLI",
       "note": "Docs example also shows nested mcp.servers.<name>; verify against installed CLI."
     },
     {

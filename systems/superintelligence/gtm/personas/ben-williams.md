@@ -49,7 +49,7 @@ recent_signal_12mo:
   - title: "Popular isn't a business model - by Ben Williams"
     date: "2026-09-15"
     url: https://www.plg.news/p/popular-isnt-a-business-model
-  - title: "What 126,814 citations tell us about AI search for dev tools — Ben Williams"
+  - title: "What 126,814 citations tell us about AI search for dev tools"
     date: "2026-07-16"
     url: https://www.plg.news/p/what-126814-citations-tell-us-about
   - title: "Stop fixing your trial. Fix who's in it. - by Ben Williams"
@@ -63,4 +63,4 @@ Ben Williams is a former software developer turned B2B product growth executive,
 
 At Snyk, Williams led the product teams responsible for growth, education, and end-to-end developer experience during a multi-year stretch of more than 160 percent year-over-year ARR growth, building the company's growth function from scratch, launching its self-serve revenue channel, operationalizing activation and engagement state metrics, and quantifying a loop-based growth model before departing when Snyk reached an $8.6 billion valuation. Through The Product-Led Geek, he also publishes interactive tools including the Growth Loop Visualizer and ICP Canvas.
 
-Williams subsequently founded DevTune to track and improve how AI platforms and coding agents evaluate and recommend developer tools, publishing The State of AI Search for Dev Tools: 2026 benchmark across 126,814 citations analyzed between April and June 2026, which found that blog posts accounted for 34.3 percent of citations and documentation for 17.3 percent. His July and September 2026 essays examine free-trial participant qualification, AI search discovery funnels, and open-source software monetization.
+Williams subsequently founded DevTune to track and improve how AI platforms and coding agents evaluate and recommend developer tools; DevTune's benchmark report The State of AI Search for Dev Tools: 2026 analyzed 126,814 citations from April 2 to June 30, 2026, finding that blog posts accounted for 34.3 percent of citations and documentation for 17.3 percent. His July and September 2026 essays examine free-trial participant qualification, AI search discovery funnels, and open-source software monetization.

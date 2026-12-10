@@ -49,7 +49,7 @@ canonical_works:
     year: 2021
     url: https://en.wikipedia.org/wiki/Fred_Reichheld
 recent_signal_12mo:
-  - title: "Using NPS Strategically (Fred Reichheld, LinkedIn)"
+  - title: "Using NPS Strategically"
     date: "2026-08"
     url: https://www.bain.com/our-team/fred-reichheld/
   - title: "Loyalty is the core economic engine – Interview with Sara Richter and Fred Reichheld"
@@ -63,4 +63,4 @@ Frederick F. Reichheld is a Bain Fellow at Bain & Company, where he has worked s
 
 His books include The Loyalty Effect: The Hidden Force Behind Growth, Profits, and Lasting Value (1996), Loyalty Rules! (2001), The Ultimate Question: Driving Good Profits and True Growth (2006), and The Ultimate Question 2.0: How Net Promoter Companies Thrive in a Customer-Driven World (2011), co-authored with Rob Markey of Bain & Company. In 2021, he published Winning on Purpose with co-authors Darci Darnell and Maureen Burns, introducing Net Promoter 3.0 and Earned Growth, an accounting-based twin metric for Net Promoter Score.
 
-Reichheld warns against treating Net Promoter Score as a standalone survey target that invites manipulation and gaming rather than organizational learning. Through Earned Growth Rate and his February 2026 Punk CX interview and August 2026 writing on strategic NPS deployment, he emphasizes measuring actual customer repurchases and referrals as the true indicators of durable retention and expansion.
+Reichheld warns against treating Net Promoter Score as a standalone survey target that invites manipulation and gaming rather than organizational learning. Through Earned Growth Rate and his February 2026 Punk CX interview, he emphasizes customer repurchases and referrals alongside Net Promoter 3.0 rather than treating it only as a score.

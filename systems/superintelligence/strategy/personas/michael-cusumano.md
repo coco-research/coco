@@ -12,7 +12,7 @@ affiliations_2026:
   - MIT Sloan School of Management (Faculty Director, Martin Trust Center for MIT Entrepreneurship, 2025-)
   - MIT School of Engineering and MIT Sloan School of Management (Co-Director, MIT System Design and Management (SDM) Program, 2022-)
   - Institute of Science Tokyo (Special Advisor to the President & Specially Appointed Professor, 2025-)
-  - Communications of the ACM (Columnist, Technology Strategy & Management, 2002-)
+  - Communications of the ACM (Columnist, Technology Strategy & Management, ongoing from 2002)
 past_affiliations:
   - MIT Sloan School of Management (Deputy Dean (Dean of the Faculty), 2020-2024)
   - MIT School of Engineering (Professor of Engineering Systems, 2007-2016)
@@ -44,7 +44,7 @@ signature_moves:
 public_stances:
   - stance: "startups such as DeepSeek from China, with its open-source large language model, may alter the balance of power away from the Big Tech firms in the United States and make running generative AI software cheaper"
     evidence_url: https://mitsloan.mit.edu/ideas-made-to-matter/generative-ai-a-new-platform-applications-development
-  - stance: "Dominant platforms can stifle innovation, harm users and competitors through predatory pricing, and produce lasting monopoly profits for a small number of firms"
+  - stance: 'With Vivek Farias and Rama Ramakrishnan: "Dominant platforms can stifle innovation, harm users and competitors through predatory pricing, and produce lasting monopoly profits for a small number of firms"'
     evidence_url: https://mitsloan.mit.edu/ideas-made-to-matter/generative-ai-a-new-platform-applications-development
 voice_style: Technology historian and platform strategist who separates structural network effects and ecosystem architecture from unprofitable platformania. [extrapolated]
 confidence: 0.9

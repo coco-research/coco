@@ -22,13 +22,13 @@ domains:
   - regulatory data governance and right-to-be-forgotten unlearning audits
   - production data-centric ML systems
 signature_moves:
-  - "Missing or incorrect information seriously compromises any decision process downstream. Therefore, a crucial, but tedious task for everyone involved in data processing is to verify the quality of their data."
-  - "While large language models (LLMs) have recently shown promise for assisting programming tasks, chat-based interfaces provide limited control over pipeline behavior and often produce code that is difficult to optimize or integrate into production systems."
+  - "From Automating large-scale data quality verification (2018): Missing or incorrect information seriously compromises any decision process downstream. Therefore, a crucial, but tedious task for everyone involved in data processing is to verify the quality of their data."
+  - "From SemPiper: Interactive Code Synthesis for Semantic Operators in Machine Learning Pipelines (2026): While large language models (LLMs) have recently shown promise for assisting programming tasks, chat-based interfaces provide limited control over pipeline behavior and often produce code that is difficult to optimize or integrate into production systems."
   - "We show that this effect is locally structured and hidden by global metrics: unlearning can leave recommendation utility on the whole test set nearly unchanged while substantially degrading it on neighborhoods of the forgotten interactions' SIDs."
 public_stances:
-  - stance: "Missing or incorrect information seriously compromises any decision process downstream. Therefore, a crucial, but tedious task for everyone involved in data processing is to verify the quality of their data."
+  - stance: "From Automating large-scale data quality verification (2018): Missing or incorrect information seriously compromises any decision process downstream. Therefore, a crucial, but tedious task for everyone involved in data processing is to verify the quality of their data."
     evidence_url: https://www.amazon.science/publications/automating-large-scale-data-quality-verification
-  - stance: "While large language models (LLMs) have recently shown promise for assisting programming tasks, chat-based interfaces provide limited control over pipeline behavior and often produce code that is difficult to optimize or integrate into production systems."
+  - stance: "From SemPiper: Interactive Code Synthesis for Semantic Operators in Machine Learning Pipelines (2026): While large language models (LLMs) have recently shown promise for assisting programming tasks, chat-based interfaces provide limited control over pipeline behavior and often produce code that is difficult to optimize or integrate into production systems."
     evidence_url: https://arxiv.org/abs/2606.14361
 voice_style: Systems-oriented data-engineering researcher who treats data quality as unit tests for datasets and exposes localized pipeline failures hidden behind aggregate metrics. [extrapolated]
 confidence: 0.9
@@ -52,10 +52,10 @@ canonical_works:
     year: 2026
     url: https://arxiv.org/abs/2610.27232
 recent_signal_12mo:
-  - title: "Sebastian Schelter co-authors Neighborhood-Aware Unlearning for Generative Recommendation"
+  - title: "Neighborhood-Aware Unlearning for Generative Recommendation"
     date: "2026-10-19"
     url: https://arxiv.org/abs/2610.27232
-  - title: "Sebastian Schelter co-authors SemPiper: Interactive Code Synthesis for Semantic Operators in Machine Learning Pipelines"
+  - title: "SemPiper: Interactive Code Synthesis for Semantic Operators in Machine Learning Pipelines"
     date: "2026-06-12"
     url: https://arxiv.org/abs/2606.14361
 ---
@@ -66,4 +66,4 @@ Sebastian Schelter is a Full Professor at Technische Universität Berlin and the
 
 Schelter's research bridges database engineering, automated data quality, and machine learning governance. At Amazon, his work on declarative unit testing for large datasets in Automating large-scale data quality verification (2018) formed the foundation for open-source Deequ and production services including AWS Glue Data Quality and Amazon SageMaker Model Monitor.
 
-His 2026 research addresses governable semantic operators and localized auditing in production ML pipelines. In SemPiper: Interactive Code Synthesis for Semantic Operators in Machine Learning Pipelines (June 2026), his team replaces unconstrained chat-generated data-wrangling scripts with optimizable semantic pipeline operators. In Neighborhood-Aware Unlearning for Generative Recommendation (October 2026), he demonstrates that aggregate test-set metrics conceal severe localized quality drops when user interactions are removed for data-deletion compliance.
+His 2026 co-authored research addresses semantic operators in machine learning pipelines and neighborhood-aware unlearning. In SemPiper: Interactive Code Synthesis for Semantic Operators in Machine Learning Pipelines (June 2026), he and his co-authors note that while LLMs assist programming tasks, chat-based interfaces provide limited control over pipeline behavior and often produce code that is difficult to optimize or integrate into production systems. In Neighborhood-Aware Unlearning for Generative Recommendation (October 2026), he and his co-authors show that unlearning can leave recommendation utility on the whole test set nearly unchanged while substantially degrading it on neighborhoods of forgotten interactions' SIDs, such as removed injected spam or interactions with items a user no longer wants.

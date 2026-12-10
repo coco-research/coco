@@ -47,11 +47,11 @@ sources:
   - https://sfconservancy.org/blog/2026/jun/02/ethical-use-proprietary-develop-free-software-foss/
 canonical_works:
   - title: "Dealing with Incomplete Copyleft Source That Doesn't Correspond"
-    kind: paper
+    kind: blog
     year: 2026
     url: https://sfconservancy.org/blog/2026/may/17/incomplete-corresponding-source-code-copyleft-agpl/
   - title: "Ethical and Moral Considerations in Proprietary Software Usage"
-    kind: paper
+    kind: blog
     year: 2026
     url: https://sfconservancy.org/blog/2026/jun/02/ethical-use-proprietary-develop-free-software-foss/
 recent_signal_12mo:
@@ -65,8 +65,8 @@ recent_signal_12mo:
 
 # Bradley M. Kuhn
 
-Bradley M. Kuhn is Policy Fellow and Hacker-in-Residence at Software Freedom Conservancy, where he served as primary volunteer from 2006 to 2010, became its first staffer in 2011, and served as Executive Director and President from September 2010 to March 2014. Active in the software freedom movement since 1992, he earned a B.S. (summa cum laude) in Computer Science from Loyola College in Baltimore (now Loyola University in Maryland) in May 1995, taught Advanced Placement Computer Science at Walnut Hills High School in Cincinnati from August 1998 to June 1999, and earned an M.S. in Computer Science from the University of Cincinnati in January 2001. At the Free Software Foundation from January 2000 to March 2005, he served successively as Assistant to the President (January-December 2000), Vice President (January 2001-March 2002), and Executive Director (March 2002-March 2005)—formalizing GPL enforcement and originating the copyleft network-services clause adopted in the Affero General Public License (AGPL)—before serving as Policy Analyst and Technology Director at the Software Freedom Law Center (March 2005-September 2010), Co-Maintainer and Developer of PokerSource (January 2008-January 2010), and Member of the Free Software Foundation Board of Directors (March 2010-October 2019).
+Bradley M. Kuhn is Policy Fellow and Hacker-in-Residence at Software Freedom Conservancy, where he served as primary volunteer from 2006 to 2010, became its first staffer in 2011, and served as Executive Director and President from September 2010 to March 2014. Beginning his work in the software freedom movement as a volunteer in 1992, he earned a B.S. (summa cum laude) in Computer Science from Loyola College in Baltimore (now Loyola University in Maryland) in May 1995, taught Advanced Placement Computer Science at Walnut Hills High School in Cincinnati from August 1998 to June 1999, and earned an M.S. in Computer Science from the University of Cincinnati in January 2001. At the Free Software Foundation from January 2000 to March 2005, he served successively as Assistant to the President (January-December 2000), Vice President (January 2001-March 2002), and Executive Director (March 2002-March 2005)—formalizing GPL enforcement and originating the copyleft network-services clause adopted in the Affero General Public License (AGPL)—before serving as Policy Analyst and Technology Director at the Software Freedom Law Center (March 2005-September 2010), Co-Maintainer and Developer of PokerSource (January 2008-January 2010), and Member of the Free Software Foundation Board of Directors (March 2010-October 2019).
 
 Kuhn specializes in copyleft license drafting, compliance engineering, and source-code verification, and serves as Co-Editor-in-Chief of the copyleft-next license project. Across decades of compliance investigations, his work evaluates whether redistributors provide complete corresponding source code, build scripts, and installation instructions required for downstream recipients to rebuild and run modified software on their own systems.
 
-In his May 2026 Conservancy analysis Dealing with Incomplete Copyleft Source That Doesn't Correspond, Kuhn examines vendor tactics that withhold complete corresponding source for GPL and AGPL deployments and explains why copyleft grants are irrevocable once software is distributed. In his June 2026 essay Ethical and Moral Considerations in Proprietary Software Usage, he analyzes the tradeoffs of using proprietary tools during free-software development while centering the rights of downstream software users over developer convenience.
+In his May 2026 Conservancy blog post Dealing with Incomplete Copyleft Source That Doesn't Correspond, Kuhn examines vendor tactics that withhold complete corresponding source for GPL and AGPL deployments and explains why copyleft grants are irrevocable once software is distributed. In his June 2026 Conservancy blog essay Ethical and Moral Considerations in Proprietary Software Usage, he analyzes the tradeoffs of using proprietary tools during free-software development while centering the rights of downstream software users over developer convenience.

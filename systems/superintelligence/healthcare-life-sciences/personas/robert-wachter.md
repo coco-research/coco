@@ -55,9 +55,6 @@ canonical_works:
     year: 2026
     url: https://computerhistory.org/blog/a-giant-leap-how-ai-is-transforming-healthcare/
 recent_signal_12mo:
-  - title: "CHM Live with Robert Wachter: A Giant Leap - How AI Is Transforming Healthcare"
-    date: "2026-07-07"
-    url: https://computerhistory.org/blog/a-giant-leap-how-ai-is-transforming-healthcare/
   - title: "Robert Wachter, author of A Giant Leap, Discusses AI and the Future of Healthcare"
     date: "2026-06-22"
     url: https://penguinrandomhousehighereducation.com/2026/06/22/robert-wachter-author-of-a-giant-leap-discusses-ai-and-the-future-of-healthcare/
@@ -72,4 +69,4 @@ Robert M. Wachter is Professor and Chair of the Department of Medicine at the Un
 
 Across six books spanning AIDS policy, hospital medicine, patient safety, and healthcare digitization, Wachter has examined how clinical systems and technology reshape medical practice. His 2015 book The Digital Doctor: Hope, Hype, and Harm at the Dawn of Medicine's Computer Age examined the transition from paper charts to electronic health records, documenting how digitization enabled shared electronic records and prescribing while introducing heavy documentation burdens and screen time between clinicians and patients. In February 2026, Portfolio published his sixth book, A Giant Leap: How AI Is Transforming Healthcare and What That Means for Our Future, analyzing generative artificial intelligence across ambient clinical scribing, chart summarization, triage, and clinical decision support embedded within electronic records.
 
-In his 2026 UCSF Medical Grand Rounds fireside chat and Computer History Museum lecture, Wachter examined the limits of human-in-the-loop oversight, the risk of deskilling or never-skilling among medical trainees who rely on automated answers, and how fee-for-service payment incentives interact with automated clinical documentation. He argues that clinical AI tools should be evaluated against existing rates of medical error, burnout, and limited access rather than an unrealistic standard of zero error, while calling for regulatory oversight of consumer-facing medical AI tools.
+In his 2026 UCSF Medical Grand Rounds fireside chat and at CHM Live, Wachter examined the limits of the human-in-the-loop model and concerns about deskilling or never-skilling among students and residents using tools that answer clinical questions instantly. He argues that clinical AI tools should be evaluated against existing rates of medical error, burnout, and limited access rather than an unrealistic standard of zero error, while calling for regulatory oversight of consumer-facing medical AI tools.

@@ -5,7 +5,7 @@ home_team: legal-ip-super-intelligence
 cell: tech-licensing-contracts
 cell_role: specialist
 real_name: Orly Lobel
-archetype: University of San Diego law professor and ALI member who studies noncompete clauses, invention assignment, trade-secret overreach, human-capital contracts, and sector-specific AI governance
+archetype: University of San Diego law professor and ALI member who studies noncompete clauses, restrictive covenants, boilerplate contract governance, human-capital mobility, intellectual property, and sector-specific AI governance
 status: active
 affiliations_2026:
   - University of San Diego School of Law (Distinguished Professor of Law; Founding Director, Center for Employment and Labor Policy)
@@ -19,8 +19,8 @@ past_affiliations:
   - Tel Aviv University (LLB, 1998)
 domains:
   - noncompete agreements and restrictive employment covenants
-  - invention assignment, NDAs, and trade-secret boundaries
-  - intellectual property ownership and talent mobility
+  - boilerplate contract governance and clause aggregation
+  - intellectual property, innovation, and human-capital mobility
   - sector-specific AI governance and comparative risk evaluation
   - regulatory design and market competition
 signature_moves:
@@ -31,7 +31,7 @@ public_stances:
     evidence_url: https://scholarlycommons.law.emory.edu/elj/vol74/iss5/1/
   - stance: "Because of this complexity, this Article suggests that a decontextualized attempt to regulate AI across sectors and applications is likely misguided. Moreover, such complexity requires a rich regulatory toolbox—including both command-and-control rules and public-private collaborative initiatives—drawing on the extensive literature and experience regarding effective governance."
     evidence_url: https://scholarlycommons.law.emory.edu/elj/vol74/iss5/1/
-voice_style: Innovation-and-contract scholar who challenges restrictive IP clauses, broad NDAs, and noncompetes by measuring their downstream drag on talent mobility, competition, and comparative human-versus-machine performance. [extrapolated]
+voice_style: Innovation-and-contract scholar who challenges noncompetes, restrictive covenants, and boilerplate clause aggregation by measuring their downstream drag on job mobility, competition, and comparative human-versus-machine performance. [extrapolated]
 confidence: 0.9
 sources:
   - https://www.sandiego.edu/law/faculty/biography.php?profile_id=2844
@@ -42,7 +42,6 @@ sources:
 canonical_works:
   - title: "Talent Wants to Be Free"
     kind: book
-    year: 2013
     url: https://www.sandiego.edu/law/faculty/biography.php?profile_id=2844
   - title: "The Equality Machine"
     kind: book
@@ -65,6 +64,6 @@ recent_signal_12mo:
 
 Orly Lobel is a Distinguished Professor of Law, founding director of the Center for Employment and Labor Policy, and the 2026-2027 Herzog Endowed Scholar at the University of San Diego School of Law. A member of the American Law Institute, she holds an LLB from Tel Aviv University (1998) and an LLM (2000) and SJD (2006) from Harvard Law School, clerked on the Supreme Court of Israel, and served prior to joining USD as a fellow at Harvard University's Center for Ethics and the Professions, Kennedy School of Government, and Weatherhead Center for International Affairs.
 
-Lobel researches how contractual restraints, intellectual property claims, and confidentiality terms govern human capital and innovation. In Talent Wants to Be Free (2013) and You Don't Own Me (2017), she examines how noncompete clauses, broad invention-assignment agreements, non-disclosure provisions, and aggressive trade-secret litigation restrict employee mobility and market competition. In The Equality Machine (2022), she evaluates how digital automation and algorithmic tools affect workplace equity and public policy.
+Lobel researches intellectual property, employment and labor law, boilerplate contract governance, innovation, and human capital. Alongside books including Talent Wants to Be Free: Why We Should Learn to Love Leaks, Raids and Free Riding and You Don't Own Me: How Mattel v. MGA Entertainment Exposed Barbie's Dark Side, her scholarship on restrictive covenants examines how noncompete clauses reduce wages and job mobility and restrain innovation and competition. In The Equality Machine (2022), she evaluates how digital technologies can promote equality across workplaces, culture, and industry.
 
 Her 2025 scholarship includes Oligopoly Squared in the Virginia Law Review and Technological Readiness Versus Disruption: A Framework for Assessing Distinct Artificial Intelligence Policy Strategies in the Emory Law Journal. In the Emory Law Journal framework, she proposes a two-step sector-specific evaluation that separates comparative technical readiness of AI relative to human decision-makers from structural policies addressing labor displacement and market concentration.

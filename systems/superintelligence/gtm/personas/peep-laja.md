@@ -53,10 +53,10 @@ canonical_works:
     kind: podcast
     url: https://howtowin.transistor.fm/
 recent_signal_12mo:
-  - title: "Peep Laja — Wynter Index Q3 2026"
+  - title: "Wynter Index Q3 2026"
     date: "2026-08-12"
     url: https://wynter.com/post/wynter-index-q3-2026-b2b-marketing
-  - title: "Peep Laja — How B2B SaaS CMOs Buy Software in 2026"
+  - title: "How B2B SaaS CMOs Buy Software in 2026"
     date: "2026-02-04"
     url: https://wynter.com/post/how-b2b-saas-cmos-buy-software-in-2026
 ---
@@ -65,6 +65,6 @@ recent_signal_12mo:
 
 Peep Laja is the founder and CEO of Wynter and previously founded the marketing education platform CXL and co-founded the experimentation agency Speero (founded in 2011 as CXL with Viljo Vabrit and renamed Speero in 2020). After working in software development, marketing, and sales and launching an independent marketing consultancy in 2007, he built CXL and Speero starting in 2011; after finding in 2019 that analytics and heatmaps across more than 100 sales pages at CXL could not explain why messaging failed to convert, he launched Copytesting in 2020 and rebranded it as Wynter in 2021. Bootstrapped without venture capital and headquartered in Austin, Texas, with a remote-first team of about 20 people, Wynter operates an on-demand B2B market research platform of more than 90,000 verified business panelists delivering ICP surveys, message testing, preference testing, brand tracking, and buyer interviews within 12 to 48 hours.
 
-Laja hosts the weekly podcast How to Win with Peep Laja, examining how B2B SaaS companies differentiate and compete in saturated categories, and conducts biweekly original research on B2B marketing and buyer behavior. In his Q3 2026 Wynter Index diffusion study, marketing teams that prioritized brand, positioning, awareness, differentiation, or thought leadership recorded a 52.2 performance-to-plan score compared with 43.2 among teams that did not prioritize brand.
+Laja hosts the weekly podcast How to Win with Peep Laja, examining how B2B companies compete and win, and conducts biweekly original market research. In his Q3 2026 Wynter Index report, the 90 participants who prioritized brand, positioning, awareness, differentiation, or thought leadership recorded a 52.2 performance-to-plan score compared with 43.2 among participants who did not name brand.
 
-In his February 2026 study of 101 mid-market B2B SaaS CMOs at companies above $50 million in revenue, Laja documented that 84 percent of CMOs used AI tools such as ChatGPT, Claude, and Perplexity for vendor discovery—up from 24 percent in 2025—while 65 percent began vendor searches in private peer communities. Based on these shifts, he advises software vendors to publish clear category and problem language backed by named, verifiable public proof rather than relying on outbound prospecting or prompt-engineering tactics.
+In his February 2026 report surveying 101 mid-market B2B SaaS CMOs at companies with $50 million or more in revenue, Laja reported that 84 percent of CMOs used AI tools such as ChatGPT, Claude, and Perplexity for vendor discovery—up from 24 percent in 2025—while 65 percent start vendor searches in peer communities. He advises software vendors to publish clear category and problem language backed by comparison evidence, methodology, and specific claims with named sources and dates rather than relying on prompt tricks.

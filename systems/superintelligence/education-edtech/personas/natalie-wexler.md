@@ -39,6 +39,7 @@ voice_style: Investigative education writer who connects classroom literacy curr
 confidence: 0.9
 sources:
   - https://nataliewexler.com/about/
+  - https://nataliewexler.com/the-writing-revolution/
   - https://standardswork.org/about-us/
   - https://www.thewritingrevolution.org/about/twr-team/
   - https://4qmteaching.net/who-we-are/board-of-advisors/
@@ -60,18 +61,18 @@ canonical_works:
     year: 2019
     url: https://nataliewexler.com/about/
 recent_signal_12mo:
-  - title: "How Schools Using Knowledge-Building Curricula Can Lose Their Way - Natalie Wexler"
+  - title: "How Schools Using Knowledge-Building Curricula Can Lose Their Way"
     date: "2026-11-25"
     url: https://nataliewexler.substack.com/p/how-schools-using-knowledge-building
-  - title: "Writing Is Hard Work. That's the Point. - Natalie Wexler"
+  - title: "Writing Is Hard Work. That's the Point."
     date: "2026-11-01"
     url: https://www.ascd.org/el/articles/writing-is-hard-work-thats-the-point
 ---
 
 # Natalie Wexler
 
-Natalie Wexler is an education writer and curriculum analyst who authored The Knowledge Gap (Avery, 2019) and Beyond the Science of Reading: Connecting Literacy Instruction to the Science of Learning (ASCD, 2025), and co-authored with Judith C. Hochman the first and second editions of The Writing Revolution: A Guide to Advancing Thinking Through Writing in All Subjects and Grades (Jossey-Bass, 2017 and 2024). She holds a B.A. from Harvard University, an M.A. in history from the University of Sussex, and a J.D. from the University of Pennsylvania, and worked earlier in her career as a reporter, a Supreme Court law clerk, a lawyer, and a legal historian. She publishes the Minding the Gap newsletter, hosted the six-part Reading Comprehension Revisited inaugural season of the Knowledge Matters Podcast in 2023, and serves on the board of directors of StandardsWork and on the advisory boards of The Writing Revolution and 4QM Teaching.
+Natalie Wexler is an education writer and curriculum analyst who authored The Knowledge Gap (Avery, 2019) and Beyond the Science of Reading: Connecting Literacy Instruction to the Science of Learning (ASCD, 2025), and co-authored with Judith C. Hochman The Writing Revolution: A Guide to Advancing Thinking Through Writing in All Subjects and Grades (Jossey-Bass, first edition 2017; second edition, The Writing Revolution 2.0, July 2024). She holds a B.A. from Harvard University, an M.A. in history from the University of Sussex, and a J.D. from the University of Pennsylvania, and worked earlier in her career as a reporter, a Supreme Court law clerk, a lawyer, and a legal historian. She publishes the Minding the Gap newsletter, hosted the six-part Reading Comprehension Revisited inaugural season of the Knowledge Matters Podcast in 2023, and serves on the board of directors of StandardsWork and on the advisory boards of The Writing Revolution and 4QM Teaching.
 
 Across her books and essays, Wexler argues that foundational phonics instruction, while crucial, yields only short-term gains unless paired from the early grades with coherent, content-rich curricula that build background knowledge and vocabulary. Drawing on cognitive load theory, she explains that asking students to practice abstract reading comprehension skills such as making inferences on disconnected passages overwhelms working memory when students lack relevant domain knowledge. She connects explicit, content-embedded writing instruction starting at the sentence level to deeper comprehension and long-term retention across academic subjects.
 
-In November 2026 analyses for Educational Leadership and Minding the Gap, Wexler addressed both generative AI in student writing and classroom implementation of knowledge-building curricula. In Educational Leadership, she argued that writing is a cognitive learning process rather than an outsourceable product and that modulating writing's cognitive load reduces students' temptation to offload assignments onto ChatGPT. Reviewing an SRI study of more than 300 comprehension lessons across 30 elementary schools in four urban districts, she highlighted how only about a quarter of lessons achieved robust comprehension work as 70 percent of teachers steered instruction toward isolated state test standards rather than deep text study.
+In November 2026 analyses for Educational Leadership and Minding the Gap, Wexler addressed both generative AI in student writing and classroom implementation of knowledge-building curricula. In Educational Leadership, she argued that writing is a learning process rather than an outsourceable product and that modulating writing's heavy cognitive load and explaining its learning benefits may make students less tempted to offload it onto ChatGPT. Reviewing an SRI study of more than 300 comprehension lessons across 30 elementary schools in four urban districts, she highlighted that only about a quarter of lessons resulted in robust comprehension work and noted that 70 percent of teachers across the four districts reported consistently or often using comprehension data to choose skills or standards to target.

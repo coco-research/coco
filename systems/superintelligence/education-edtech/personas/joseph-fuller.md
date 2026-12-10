@@ -12,8 +12,8 @@ affiliations_2026:
   - "Project on Workforce at Harvard (Faculty Co-director)"
   - "American Enterprise Institute (Senior Fellow)"
 past_affiliations:
-  - "Monitor Group, now Monitor-Deloitte (Co-founder, 1983)"
-  - "Monitor Group, now Monitor-Deloitte (Chief Executive Officer of Commercial Consulting Operations, 1994-2006)"
+  - "Monitor Group, now Monitor-Deloitte (Founder and First Employee)"
+  - "Monitor Group, now Monitor-Deloitte (Chief Executive Officer of Commercial Consulting Operations, until 2006)"
   - "Monitor Group, now Monitor-Deloitte (Senior Advisor, until 2012)"
   - "Harvard Business School (Graduate, 1981)"
 domains:
@@ -64,15 +64,15 @@ recent_signal_12mo:
   - title: "Unpacking the Talent Shift That AI Could Spark: Interview with Joseph Fuller"
     date: "2026-02-26"
     url: https://www.library.hbs.edu/working-knowledge/talent-shift-ai-could-spark-interview-with-joseph-fuller
-  - title: "HBS Project on Managing the Future of Work 2025 Year in Review, 2026 Preview (featuring William R. Kerr and Joseph B. Fuller)"
+  - title: "HBS Project on Managing the Future of Work 2025 Year in Review, 2026 Preview"
     date: "2026-01-29"
     url: https://www.hbs.edu/managing-the-future-of-work/podcast/hbs-project-on-managing-the-future-of-work-2025-year-in-review-2026-preview
 ---
 
 # Joseph B. Fuller
 
-Joseph B. Fuller is Professor of Management Practice at Harvard Business School, where he co-leads the Managing the Future of Work Project and co-hosts the Managing the Future of Work podcast series alongside Professor Bill Kerr. He also serves as Faculty Co-director of the Project on Workforce at Harvard and as a senior fellow at the American Enterprise Institute. A 1981 graduate of Harvard Business School, Fuller co-founded the Monitor Group, now Monitor-Deloitte, in 1983, served as Chief Executive Officer of its commercial consulting operations from 1994 to 2006, and remained a Senior Advisor until its acquisition by Deloitte in 2012, advising corporate executives and policymakers on strategy and national competitiveness.
+Joseph B. Fuller is Professor of Management Practice at Harvard Business School, where he co-leads the Managing the Future of Work Project and co-hosts the Managing the Future of Work podcast series alongside Professor Bill Kerr. He also serves as Faculty Co-director of the Project on Workforce at Harvard and as a senior fellow at the American Enterprise Institute. A 1981 graduate of Harvard Business School, Fuller was a founder and first employee of the Monitor Group, now Monitor-Deloitte, served as Chief Executive Officer of its commercial consulting operations until 2006, and remained a Senior Advisor until its acquisition by Deloitte in 2012, advising corporate executives and policymakers on strategy and national competitiveness.
 
-Fuller's research investigates degree inflation, skills-based hiring, corporate recruiting systems, caregiving barriers, and middle-skills workforce pipelines. In Hidden Workers: Untapped Talent (2021, updated in July 2025) and its follow-up Hidden Workers: Part-Time Potential, he and co-authors examined how automated recruiting filters and rigid employment practices exclude millions of capable workers seeking employment or additional hours due to caregiving, health challenges, or partial retirement. In a joint study with the Burning Glass Institute on skills-based hiring, Fuller's team found that although firms announced removals of four-year degree requirements, only 1 in 700 hires reflected meaningful hiring change, while companion initiatives including the American Opportunity Index and British Opportunity Index measure large employers on non-degree access, pay, and internal promotion.
+Fuller's research investigates degree inflation, skills-based hiring, corporate recruiting systems, caregiving barriers, and middle-skills workforce pipelines. In Hidden Workers: Untapped Talent (2021, updated in July 2025) and its follow-up Hidden Workers: Part-Time Potential, he and co-authors examined how automated recruiting filters and rigid employment practices exclude millions of capable workers seeking employment or additional hours due to caregiving, health challenges, or partial retirement. In a joint report from Harvard Business School and the Burning Glass Institute on skills-based hiring, Fuller's team reported that while some firms removed degree requirements, only 1 in 700 hires reflected meaningful change, while companion initiatives including the American Opportunity Index and British Opportunity Index measure large employers on non-degree access, pay, and internal promotion.
 
-Across postsecondary and work-based learning pathways, Fuller has analyzed youth apprenticeship outcomes at CareerWise Colorado, finding that 64 percent of apprentices transition to postsecondary education, employment, or both. With Project on Workforce colleagues and the Education Design Lab, he produced the playbook The Agile Community College: Dynamic Labor Market Alignment in an AI-driven Economy, translating case studies and design sprints at regional community colleges into microcredential pathways aligned with real-time labor market data. In 2026 discussions on artificial intelligence and talent strategy, Fuller has highlighted how employers can use AI to mine internal performance records for attributes predicting job success while reforming entry-level talent development.
+With Project on Workforce colleagues and the Education Design Lab, he produced the playbook The Agile Community College: Dynamic Labor Market Alignment in an AI-driven Economy, translating case studies and design sprints at regional community colleges into microcredential pathways aligned with real-time labor market data. In an interview, Fuller highlighted innovative companies creating artificial intelligence that mine a performance management system to isolate distinguishing variables from people who have been a big success in the job, while in Unpacking the Talent Shift That AI Could Spark and Rethinking Talent: AI, Skills, and the Future of Work (2026) he has examined AI, skills, and the future of work.

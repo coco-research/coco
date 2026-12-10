@@ -47,13 +47,10 @@ canonical_works:
     year: 2026
     url: https://www.kristifaltorusso.com/podcast
 recent_signal_12mo:
-  - title: "Issue 3: The New Face of Churn in 2027 — Kristi Faltorusso (After the Close)"
+  - title: "Issue 3: The New Face of Churn in 2027"
     date: "2026-12-08"
     url: https://www.kristifaltorusso.com/blog-feed.xml
-  - title: "Kristi Faltorusso — Chairperson at Chief Customer Officer Summit Chicago"
-    date: "2026-11-17"
-    url: https://events.customersuccesscollective.com/location/ccochicago/speaker/kristifaltorusso
-  - title: "Five wins at the 2026 Customer Success Thought Leadership Awards — Kristi Faltorusso"
+  - title: "Five wins at the 2026 Customer Success Thought Leadership Awards"
     date: "2026-11-10"
     url: https://www.kristifaltorusso.com/blog-feed.xml
 ---
@@ -61,10 +58,10 @@ recent_signal_12mo:
 # Kristi Faltorusso
 
 Kristi Faltorusso is the CEO and Customer Revenue Advisor at Kristi Faltorusso Advisory and the host
-of After the Close, a weekly customer revenue podcast and newsletter read by more than 20,000
-post-sale leaders. Entering Customer Success in 2012, she led Customer Success teams across five B2B
-SaaS companies, culminating in her service as Chief Customer Officer before leaving her CCO role in
-November 2025 to advise B2B SaaS CEOs, founders, and venture and growth equity firms full time.
+of the weekly After the Close customer revenue podcast and its accompanying newsletter, read by more
+than 20,000 leaders who own post-sale revenue. Entering Customer Success in 2012, she led Customer Success teams across five B2B
+SaaS companies, including as Chief Customer Officer before leaving her CCO role in
+November 2025 to build her advisory business for B2B SaaS CEOs, founders, and venture and growth equity firms.
 
 She created the EVOLVE Framework, a post-sale operating model structured around six continuous
 motions—Engage, Validate, Onboard, Lead, Value, and Expand—designed to connect onboarding, business

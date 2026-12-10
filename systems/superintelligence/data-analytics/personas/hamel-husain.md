@@ -41,7 +41,7 @@ canonical_works:
     year: 2019
     url: https://arxiv.org/abs/1909.09436
   - title: "A Field Guide to Rapidly Improving AI Products"
-    kind: paper
+    kind: blog
     year: 2025
     url: https://hamel.dev/blog/posts/field-guide/index.html
 recent_signal_12mo:
@@ -57,6 +57,4 @@ recent_signal_12mo:
 
 Hamel Husain works on Applied Evals at OpenAI and co-teaches AI Evals for Engineers and PMs to more than 5,000 students across over 500 companies. Before joining OpenAI, he worked on machine learning and data science systems at Airbnb and GitHub, where he created the CodeSearchNet Corpus and CodeSearchNet Challenge (2019) spanning roughly 6 million open-source functions across Go, Java, JavaScript, PHP, Python, and Ruby paired with 99 natural-language queries and about 4,000 expert relevance annotations.
 
-Drawing on more than 30 production AI implementations in A Field Guide to Rapidly Improving AI Products (March 2025), Husain critiques generic evaluation dashboards and off-the-shelf vanity metrics that fail to track domain-specific failures. Instead, he centers ML systems engineering on bottom-up error analysis of real interaction logs, custom low-friction data viewers, integrated prompt environments for domain experts, and roadmaps measured by experiments rather than shipped feature counts.
-
-In his June 2026 analysis on evaluation-resistant AI products and his October 2026 work How To Use Decision Models for Evals, Husain connects production ML observability directly to user-interface architecture. When an AI agent or workflow emits only an unverified final answer, both evaluators and end users must redo the underlying work from scratch; exposing intermediate SQL queries, provenance links, metric definitions, and unverified-step flags makes outputs simultaneously verifiable for users and tractable for automated evaluation pipelines.
+In A Field Guide to Rapidly Improving AI Products (March 2025), Husain critiques generic evaluation dashboards and off-the-shelf vanity metrics that fail to track domain-specific failures. Instead, he centers ML systems engineering on bottom-up error analysis of real interaction logs, custom low-friction data viewers, integrated prompt environments for domain experts, and roadmaps measured by experiments rather than shipped feature counts.

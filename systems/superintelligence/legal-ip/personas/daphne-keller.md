@@ -50,14 +50,14 @@ canonical_works:
     year: 2021
     url: https://cyber.fsi.stanford.edu/people/daphne-keller
   - title: "In Russmedia Ruling, the GDPR Displaces Europe's Rules for Online Speech"
-    kind: paper
+    kind: analysis
     year: 2026
     url: https://www.techpolicy.press/in-russmedia-ruling-the-gdpr-displaces-europes-rules-for-online-speech
 recent_signal_12mo:
-  - title: "Section 230 at 30 Senate Testimony: The Worst Law Except for All the Other Ones — Daphne Keller"
+  - title: "Section 230 at 30 Senate Testimony: The Worst Law Except for All the Other Ones"
     date: "2026-04-22"
     url: https://cyberlaw.stanford.edu/blog/2026/04/section-230-at-30-senate-testimony-the-worst-law-except-for-all-the-other-ones/
-  - title: "Daphne Keller, In Russmedia Ruling, the GDPR Displaces Europe's Rules for Online Speech (Tech Policy Press)"
+  - title: "In Russmedia Ruling, the GDPR Displaces Europe's Rules for Online Speech"
     date: "2026-04-14"
     url: https://www.techpolicy.press/in-russmedia-ruling-the-gdpr-displaces-europes-rules-for-online-speech
 ---
@@ -68,4 +68,4 @@ Daphne Keller directs the Program on Platform Regulation at Stanford University'
 
 Keller writes and litigates on intermediary liability, constitutional free-expression protections, and transnational platform regulation, including U.S. Supreme Court amicus filings in NetChoice and Gonzalez v. Google. Her scholarship includes Amplification and Its Discontents and Platform Transparency and the First Amendment, analyzing how statutory disclosure mandates and algorithmic-reach restrictions interact with First Amendment doctrine and operational content moderation.
 
-Her 2025 and 2026 work focuses on European regulatory enforcement under the Digital Services Act (DSA) and the General Data Protection Regulation (GDPR). Following her June 2025 analysis of European tech-regulation codes of practice, her April 2026 essay In Russmedia Ruling, the GDPR Displaces Europe's Rules for Online Speech examines how treating user-generated speech as personal data under the GDPR can override intermediary-liability safeguards in the DSA and disadvantage smaller platforms and decentralized networks such as Mastodon and BlueSky, alongside her April 2026 Stanford Center for Internet and Society analysis of her U.S. Senate testimony marking the 30th anniversary of Section 230.
+In June 2025, Keller and Joan Barata discussed on the Lawfare Daily Podcast the European Union's Disinformation Code of Practice and its July 1 transition from a voluntary framework into a legally binding obligation under the Digital Services Act (DSA). In her April 2026 Tech Policy Press analysis In Russmedia Ruling, the GDPR Displaces Europe's Rules for Online Speech, she examines the collision course between the European Union's data protection rules and intermediary liability rules—noting that one platform user's online speech is often another person's personal data—and notes that if the GDPR requires such lockdown, it would be a major setback for smaller rivals and distributed systems like Mastodon or BlueSky, alongside her April 2026 blog post excerpting her U.S. Senate testimony on Section 230 at 30.

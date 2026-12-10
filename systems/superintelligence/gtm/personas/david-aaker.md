@@ -9,7 +9,7 @@ archetype: UC Berkeley Haas professor emeritus and Prophet vice chairman who for
 status: active
 affiliations_2026:
   - "Prophet (Vice Chairman, 1999-present)"
-  - "University of California, Berkeley, Haas School of Business (E.T. Grether Professor of Marketing Strategy, 1994-present, Emeritus since 2000)"
+  - "University of California, Berkeley, Haas School of Business (E.T. Grether Professor Emeritus of Marketing Strategy, Emeritus since 2000)"
   - "University of California, Berkeley, Haas School of Business (E.T. Grether Professor Emeritus of Marketing and Public Policy)"
 past_affiliations:
   - "University of California, Berkeley, Haas School of Business (J. Gary Shansby Professor of Marketing Strategy, 1981-1994)"
@@ -66,7 +66,7 @@ recent_signal_12mo:
 
 # David Aaker
 
-David Allen Aaker is the E.T. Grether Professor Emeritus of Marketing Strategy (and E.T. Grether Professor Emeritus of Marketing and Public Policy) at the University of California, Berkeley Haas School of Business and Vice Chairman (since 1999) of the San Francisco-based brand and growth consultancy Prophet. He earned an SB in Management from the MIT Sloan School of Management, followed by an MA in Statistics and a PhD in Business Administration from Stanford University. At UC Berkeley Haas since 1968, he served as Professor at the Haas School of Business from 1970 to 1981, Chair of the Marketing Group from 1982 to 1986, J. Gary Shansby Professor of Marketing Strategy from 1981 to 1994, and E.T. Grether Professor of Marketing Strategy since 1994 (Emeritus since 2000). Inducted into the American Marketing Association Hall of Fame in 2015, he has published 18 books and more than 120 articles on branding and marketing.
+David Allen Aaker is the E.T. Grether Professor Emeritus of Marketing Strategy (and E.T. Grether Professor Emeritus of Marketing and Public Policy) at the University of California, Berkeley Haas School of Business and Vice Chairman (since 1999) of the San Francisco-based brand and growth consultancy Prophet. He earned an SB in Management from the MIT Sloan School of Management, followed by an MA in Statistics and a PhD in Business Administration from Stanford University. Affiliated with UC Berkeley Haas since 1968, he served as Professor at the Haas School of Business from 1970 to 1981, Chair of the Marketing Group from 1982 to 1986, and J. Gary Shansby Professor of Marketing Strategy from 1981 to 1994, and has held emeritus status as E.T. Grether Professor Emeritus of Marketing Strategy since 2000. Inducted into the American Marketing Association Hall of Fame in 2015, he has published 18 books and more than 120 articles on branding and marketing.
 
 Aaker published Managing Brand Equity in 1991 and introduced his brand vision model in Building Strong Brands in 1996, followed by books including Brand Portfolio Strategy, Brand Relevance, and Owning Game-Changing Subcategories. In 2014 he published Aaker on Branding to consolidate insights that had spanned more than 1,800 pages across six earlier books into a single concise volume.
 

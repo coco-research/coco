@@ -69,10 +69,10 @@ recent_signal_12mo:
 # Peter Fader
 
 Peter S. Fader is the Frances and Pei-Yuan Chia Professor of Marketing at The Wharton School of the
-University of Pennsylvania, where he joined the faculty in 1987—serving as Assistant Professor of
-Marketing (1987–1994), Associate Professor of Marketing (1994–2002), Professor of Marketing (since
-2002), Frances and Pei-Yuan Chia Professor (since 2004), and Co-Director of the Wharton Customer
-Analytics Initiative (2008–2016). After earning an SB in mathematics (1983) and an SM (1985) and PhD
+University of Pennsylvania, where he has served as Assistant Professor of Marketing (1987–1994),
+Associate Professor of Marketing (1994–2002), Professor of Marketing (2002–present), Frances and
+Pei-Yuan Chia Professor (2004–present), and Co-Director of the Wharton Customer Analytics Initiative
+(2008–2016). After earning an SB in mathematics (1983) and an SM (1985) and PhD
 (1987) from the Sloan School of Management at the Massachusetts Institute of Technology, he built his
 academic research around analyzing behavioral data to understand and forecast customer purchasing
 activities across telecommunications, financial services, gaming and entertainment, retailing, and
@@ -87,10 +87,10 @@ faculty work, he co-founded the predictive analytics firm Zodiac in 2015, which 
 Director commercializing customer-based corporate valuation; and co-founded Incompass Labs to apply
 incentive-compatible peer assessment methods to employee evaluation.
 
-In his September 2025 Knowledge at Wharton discussion of loyalty programs, Fader argues that loyalty
-initiatives justify their overhead only when companies use them to tag and track customers beyond
-raw transactions, deepen customer relationships, and differentiate treatment across customer segments
-by lifetime value rather than buying temporary volume through discounts. In October 2026, he examined
+In his September 2025 Knowledge at Wharton discussion of loyalty programs, Fader explains that
+loyalty programs let companies tag and track customers beyond raw transactions for better data
+that could justify a program's overhead, and can be enormously profitable when companies measure how
+they deepen customer relationships. In October 2026, he examined
 how inflation, tariffs, Black Friday discounting, and the limits of AI shopping agents shape retail
 demand beneath headline holiday sales totals, and in December 2026 Poets&Quants named him one of its
 2026 Best Undergraduate Business Professors.

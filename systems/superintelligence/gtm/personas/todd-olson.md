@@ -61,12 +61,13 @@ In September 2020, Olson published The Product-Led Organization: Drive Growth by
 the Center of Your Customer Experience with Wiley. In the book, he defines five core attributes of a
 product-led company—giving product formal strategic authority, operating on behavioral data and
 experimentation, practicing user empathy, aligning product and go-to-market teams collaboratively,
-and converging sales, marketing, onboarding, support, and education directly inside the product
+and converging sales, marketing, service, support, and education directly inside the product
 experience.
 
-In July 2025, Olson announced Pendo's acquisition of the no-code predictive analytics platform
-Forwrd.ai to launch Pendo Predict, connecting behavioral software usage data directly to lead
-scoring, churn prediction, and account expansion workflows across CRM and AI agent systems. In March
+In July 2025, Olson announced Pendo's acquisition of Forwrd.ai for a new capability in the Pendo
+platform called Pendo Predict, enabling product, sales, customer success, and marketing teams to turn
+signals from software usage into actionable insights to increase retention, convert leads, and expand
+customers. In March
 2026, Fast Company named Pendo to its 2026 Most Innovative Companies list in the Enterprise category
-for launching Agent Analytics, which measures user workflows across more than 350 AI agents and 2.5
-million weekly prompts.
+for launching Agent Analytics, which reveals what happens in user workflows across apps and agents;
+Pendo measures more than 350 agents and 2.5 million prompts per week.

@@ -8,12 +8,12 @@ real_name: Gordon Guyatt
 archetype: McMaster University clinical epidemiologist and physician who coined the term evidence-based medicine and co-developed the GRADE system for rating certainty of clinical evidence and practice guidelines
 status: active
 affiliations_2026:
-  - McMaster University (Distinguished University Professor, 2010-present)
+  - McMaster University (Distinguished University Professor)
   - McMaster University (Professor, Health Research Methods, Evidence, and Impact; Joint Appointment, Medicine)
   - Royal Society of Canada (Fellow, 2012)
   - Canadian Medical Hall of Fame (Inductee, 2016)
 past_affiliations:
-  - McMaster University (Director, Internal Medicine Residency Program, 1990-1997)
+  - McMaster University (Director, Internal Medicine Residency Program, appointed 1990)
   - McMaster University (M.Sc.)
   - McMaster University (MD, 1977)
   - University of Toronto (B.Sc.)
@@ -62,8 +62,8 @@ recent_signal_12mo:
 
 # Gordon Guyatt
 
-Gordon Guyatt is a Distinguished University Professor in the Department of Health Research Methods, Evidence, and Impact and the Department of Medicine at McMaster University. After completing a BSc at the University of Toronto, he earned his MD from McMaster University in 1977 and an MSc at McMaster, joined its Faculty of Medicine in 1983, served from 1990 to 1997 as Director of the Internal Medicine Residency Program, and was conferred the rank of Distinguished University Professor in 2010. He has authored more than 1,800 publications in peer-reviewed journals. His honors include appointment as an Officer of the Order of Canada in 2011, election as a Fellow of the Royal Society of Canada in 2012, induction into the Canadian Medical Hall of Fame in 2016, the 2022 Einstein Foundation Award for Promoting Quality in Research, and the 2024 Henry G. Friesen International Prize in Health Research.
+Gordon Guyatt is a Distinguished University Professor in the Department of Health Research Methods, Evidence, and Impact and the Department of Medicine at McMaster University. After completing a BSc at the University of Toronto, he earned his MD from McMaster University in 1977 and an MSc at McMaster, joined its Faculty of Medicine in 1983, became Director of the Internal Medicine Residency Program in 1990 (serving for seven years), and holds the rank of Distinguished University Professor. He has authored more than 1,800 publications in peer-reviewed journals. His honors include appointment as an Officer of the Order of Canada in 2011, election as a Fellow of the Royal Society of Canada in 2012, induction into the Canadian Medical Hall of Fame in 2016, the 2022 Einstein Foundation Award for Promoting Quality in Research, and the 2024 Henry G. Friesen International Prize in Health Research.
 
-Guyatt coined the term evidence-based medicine, introducing it in a 1991 single-author paper before spearheading the Evidence-Based Medicine Working Group and its 1992 Journal of the American Medical Association series. He co-edited the 2001 reference manual Users' Guides to the Medical Literature: A Manual for Evidence Based Clinical Practice and published 2005 research in the Journal of the American Medical Association examining the methodological risks of stopping randomized controlled trials early for presumed clinical benefit. He also played a central role in developing the Grading of Recommendations Assessment, Development and Evaluation (GRADE) framework for rating certainty of evidence and clinical guidelines, adopted by more than 90 organizations worldwide, alongside disease-specific health-related quality of life instruments.
+Guyatt coined the term evidence-based medicine, introducing it in a 1991 single-author paper before leading a 1992 Journal of the American Medical Association article that proved instrumental in bringing the concept of evidence-based medicine to the world's attention. He co-edited the 2001 reference manual Users' Guides to the Medical Literature: A Manual for Evidence Based Clinical Practice and published 2005 research in the Journal of the American Medical Association examining the methodological risks of stopping randomized controlled trials early for presumed clinical benefit. He also played a central role in developing the Grading of Recommendations Assessment, Development and Evaluation (GRADE) framework for rating certainty of evidence and clinical guidelines, adopted by more than 90 organizations worldwide, alongside disease-specific health-related quality of life instruments.
 
 In May 2025, McMaster University and Friends of Canadian Institutes of Health Research hosted his Friesen International Prize Lecture, The Past, Present, and Future of Evidence-Based Medicine, as part of his national lecture tour. In 2026, he received the Vice President, Research and Innovation Exemplary Achievement Award from Hamilton Health Sciences and was recognized in both Clinical Medicine and Social Sciences on the 2026 Clarivate Highly Cited Researchers list.

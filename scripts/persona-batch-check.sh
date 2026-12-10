@@ -227,6 +227,7 @@ printf '%s\n' "$line1" "$line2" "$line3" "$line4"
 # 5. dates (optional, enabled when --evidence-dir is given)
 if [ "$has_evidence_dir" -eq 1 ]; then
   dates_out=$(python3 - "$ROOT" "$evidence_dir" "${rel_files[@]}" 2>&1 <<'PY'
+from __future__ import annotations
 import calendar
 import datetime
 import re

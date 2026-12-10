@@ -1,19 +1,22 @@
 #!/usr/bin/env python3
-"""Verify the generated README visual suite and hero-counts.json agree with live counts.
+"""Verify the generated README visual suite, manifest, alt text, and image claims policy.
 
 Checks:
-  - docs/readme/hero-counts.json matches docs/asset-counts.json and
-    docs/delivered-counts.json (totals and per-department counts);
-  - every README visual PNG (hero-{dark,light}, local-first-{dark,light},
-    board-strip-{dark,light}) exists, is a valid 8-bit PNG at expected dimensions,
-    and matches its recorded sha256 in hero-counts.json;
-  - README.md references the dark/light visuals and includes the live counts
-    line in hero-dark.png's alt text.
+  - docs/readme/hero-counts.json (schema 3) declares count-free and version-free
+    image policy and matches every rendered README visual PNG (hero-{dark,light},
+    local-first-{dark,light}, board-strip-{dark,light}) plus social-preview.png
+    when listed: valid 8-bit PNG at expected dimensions and matching SHA-256;
+  - README.md references all 6 dark/light visuals and sets hero-dark.png alt
+    text to the manifest alt text (with no counts, version, or banned phrases);
+  - docs/readme/render-hero.mjs painted text (--dump-text) contains no counts,
+    no version strings, and no disallowed image claims.
 
 Run from repo root:
   python3 tests/check-hero-banner.py
   python3 tests/check-hero-banner.py --self-test
 """
+from __future__ import annotations
+
 import contextlib
 import hashlib
 import io
@@ -22,6 +25,7 @@ import os
 import re
 import shutil
 import struct
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -37,15 +41,104 @@ EXPECTED_ASSETS = {
     "docs/readme/board-strip-light.png": (1600, 540),
 }
 
+EXPECTED_AUX_ASSETS = {
+    "docs/readme/social-preview.png": (1280, 640),
+}
+
+EXPECTED_HERO_ALT = (
+    "Coco Super Intelligence: summon an advisory board of expert personas "
+    "inside your AI coding tool"
+)
+
+# Regex patterns for disallowed phrases in rendered image text.
+DISALLOWED_IMAGE_PATTERNS = [
+    ("superlative phrase", re.compile(r"world[\s-]+class", re.I)),
+    ("licence marketing label", re.compile(r"open[\s-]+core", re.I)),
+    ("no-telemetry claim", re.compile(r"no\s+telemetry", re.I)),
+    ("zero-overwritten claim", re.compile(r"zero\s+overwritten", re.I)),
+    ("compliance badge", re.compile(r"\b(?:soc\s*2|gdpr|hipaa)\b", re.I)),
+    ("reversible claim", re.compile(r"\breversible\b", re.I)),
+    ("atomic claim", re.compile(r"\batomic\b", re.I)),
+    ("version string", re.compile(r"\bv?\d+\.\d+(?:\.\d+)?\b", re.I)),
+]
+
+# Allowed literal tokens containing digits (SPDX licence id and M0 tool name).
+ALLOWED_DIGIT_TOKENS = re.compile(r"\b(?:Apache-2\.0|M0)\b", re.I)
+
+
+def check_painted_text(render_script: Path) -> list[str]:
+    errors = []
+    if not render_script.is_file():
+        return [f"missing renderer script: {render_script}"]
+    proc = subprocess.run(
+        ["node", str(render_script), "--dump-text"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if proc.returncode != 0:
+        return [f"render-hero.mjs --dump-text exited {proc.returncode}: {proc.stderr.strip()}"]
+    try:
+        painted = json.loads(proc.stdout)
+    except json.JSONDecodeError as exc:
+        return [f"render-hero.mjs --dump-text invalid JSON: {exc}"]
+
+    for rel, lines in painted.items():
+        joined = " ".join(lines)
+        scrubbed = ALLOWED_DIGIT_TOKENS.sub("", joined)
+        for label, pat in DISALLOWED_IMAGE_PATTERNS:
+            target = scrubbed if label == "version string" else joined
+            m = pat.search(target)
+            if m:
+                errors.append(f"{rel} painted text contains disallowed {label}: {m.group(0)!r}")
+        m_num = re.search(r"\d+", scrubbed)
+        if m_num:
+            errors.append(f"{rel} painted text contains numeric count/digit: {m_num.group(0)!r}")
+    return errors
+
+
+def verify_png_record(
+    root: Path, rel: str, want_dims: tuple[int, int], rec: object, errors: list[str]
+) -> str | None:
+    want_w, want_h = want_dims
+    if not isinstance(rec, dict):
+        errors.append(f"docs/readme/hero-counts.json missing entry for {rel}")
+        return None
+    for dim_key, want_dim in (("width", want_w), ("height", want_h)):
+        dim_val = rec.get(dim_key)
+        if type(dim_val) is not int or dim_val != want_dim:
+            errors.append(
+                f"docs/readme/hero-counts.json assets[{rel!r}].{dim_key}={dim_val!r} "
+                f"!= {want_dim}; re-run: node docs/readme/render-hero.mjs"
+            )
+    fp = root / rel
+    if not fp.is_file():
+        errors.append(f"missing required file: {rel}")
+        return None
+    raw = fp.read_bytes()
+    if raw[:8] != b"\x89PNG\r\n\x1a\n" or len(raw) < 26:
+        errors.append(f"{rel} is not a valid PNG")
+    else:
+        w, h, depth = struct.unpack(">IIB", raw[16:25])
+        if (w, h, depth) != (want_w, want_h, 8):
+            errors.append(f"{rel} dims {(w, h, depth)} != {(want_w, want_h, 8)}")
+    actual_sha = hashlib.sha256(raw).hexdigest()
+    if rec.get("sha256") != actual_sha:
+        errors.append(
+            f"{rel} sha256 {actual_sha[:12]} != "
+            f"hero-counts.json {str(rec.get('sha256'))[:12]}; "
+            "re-run: node docs/readme/render-hero.mjs"
+        )
+    return actual_sha
+
 
 def check_root(root: Path) -> list[str]:
     errors = []
-    asset_path = root / "docs" / "asset-counts.json"
-    delivered_path = root / "docs" / "delivered-counts.json"
     meta_path = root / "docs" / "readme" / "hero-counts.json"
     readme_path = root / "README.md"
+    render_script = root / "docs" / "readme" / "render-hero.mjs"
 
-    required = [asset_path, delivered_path, meta_path, readme_path] + [
+    required = [meta_path, readme_path, render_script] + [
         root / rel for rel in EXPECTED_ASSETS
     ]
     for p in required:
@@ -54,36 +147,24 @@ def check_root(root: Path) -> list[str]:
     if errors:
         return errors
 
-    assets = json.loads(asset_path.read_text(encoding="utf-8"))
-    delivered = json.loads(delivered_path.read_text(encoding="utf-8"))
-    want = {
-        "personas": int(assets["personas"]["total"]),
-        "departments": int(assets["departments"]["total"]),
-        "skills": int(assets["skills"]["total"]),
-        "delivered_skills": int(delivered["skills"]),
-        "commands": int(assets["commands"]["customer_facing"]),
-        "agents": int(assets["agents"]["total"]),
-        "adapters": int(assets["adapters"]["total"]),
-    }
-    want_by_dept = assets["personas"]["by_department"]
-    want_text = f"{want['personas']} PERSONAS | {want['skills']} SKILLS | {want['commands']} COMMANDS"
-
     meta = json.loads(meta_path.read_text(encoding="utf-8"))
-    got = meta.get("counts") or {}
-    for k, expected_val in want.items():
-        if got.get(k) != expected_val:
-            errors.append(
-                f"docs/readme/hero-counts.json counts.{k}={got.get(k)} != "
-                f"live truth ({expected_val}); re-run: node docs/readme/render-hero.mjs"
-            )
-    if meta.get("by_department") != want_by_dept:
+    if meta.get("schema") != 3:
+        errors.append(f"docs/readme/hero-counts.json schema={meta.get('schema')!r} != 3")
+
+    policy = meta.get("policy")
+    if not isinstance(policy, dict) or policy.get("counts_in_images") is not False or policy.get("version_in_images") is not False:
         errors.append(
-            "docs/readme/hero-counts.json by_department disagrees with "
-            "docs/asset-counts.json; re-run: node docs/readme/render-hero.mjs"
+            "docs/readme/hero-counts.json policy must set counts_in_images=false and version_in_images=false"
         )
-    if meta.get("text") != want_text:
+    for stale_key in ("counts", "by_department", "text"):
+        if stale_key in meta:
+            errors.append(
+                f"docs/readme/hero-counts.json must not carry legacy {stale_key!r} field under count-free image policy"
+            )
+
+    if meta.get("alt") != EXPECTED_HERO_ALT:
         errors.append(
-            f"docs/readme/hero-counts.json text={meta.get('text')!r} != {want_text!r}"
+            f"docs/readme/hero-counts.json alt={meta.get('alt')!r} != {EXPECTED_HERO_ALT!r}"
         )
 
     hero_w, hero_h = EXPECTED_ASSETS["docs/readme/hero-dark.png"]
@@ -100,37 +181,19 @@ def check_root(root: Path) -> list[str]:
         errors.append("docs/readme/hero-counts.json missing assets map")
         return errors
 
-    for rel, (want_w, want_h) in EXPECTED_ASSETS.items():
-        rec = recorded_assets.get(rel)
-        if not isinstance(rec, dict):
-            errors.append(f"docs/readme/hero-counts.json missing entry for {rel}")
-            continue
-        for dim_key, want_dim in (("width", want_w), ("height", want_h)):
-            dim_val = rec.get(dim_key)
-            if type(dim_val) is not int or dim_val != want_dim:
-                errors.append(
-                    f"docs/readme/hero-counts.json assets[{rel!r}].{dim_key}={dim_val!r} "
-                    f"!= {want_dim}; re-run: node docs/readme/render-hero.mjs"
-                )
-        raw = (root / rel).read_bytes()
-        if raw[:8] != b"\x89PNG\r\n\x1a\n" or len(raw) < 26:
-            errors.append(f"{rel} is not a valid PNG")
-        else:
-            w, h, depth = struct.unpack(">IIB", raw[16:25])
-            if (w, h, depth) != (want_w, want_h, 8):
-                errors.append(f"{rel} dims {(w, h, depth)} != {(want_w, want_h, 8)}")
-        actual_sha = hashlib.sha256(raw).hexdigest()
-        if rec.get("sha256") != actual_sha:
-            errors.append(
-                f"{rel} sha256 {actual_sha[:12]} != "
-                f"hero-counts.json {str(rec.get('sha256'))[:12]}; "
-                "re-run: node docs/readme/render-hero.mjs"
-            )
-        if rel == "docs/readme/hero-dark.png" and meta.get("sha256") != actual_sha:
+    for rel, dims in EXPECTED_ASSETS.items():
+        actual_sha = verify_png_record(root, rel, dims, recorded_assets.get(rel), errors)
+        if rel == "docs/readme/hero-dark.png" and actual_sha and meta.get("sha256") != actual_sha:
             errors.append(
                 f"docs/readme/hero-dark.png sha256 {actual_sha[:12]} != "
                 f"top-level hero-counts.json {str(meta.get('sha256'))[:12]}"
             )
+
+    aux_assets = meta.get("auxiliary_assets") or {}
+    if isinstance(aux_assets, dict):
+        for rel, dims in EXPECTED_AUX_ASSETS.items():
+            if rel in aux_assets or (root / rel).is_file():
+                verify_png_record(root, rel, dims, aux_assets.get(rel), errors)
 
     readme = readme_path.read_text(encoding="utf-8")
     m = re.search(r'<img\s+[^>]*src="docs/readme/hero-dark\.png"[^>]*>', readme)
@@ -140,15 +203,16 @@ def check_root(root: Path) -> list[str]:
         tag = m.group(0)
         am = re.search(r'alt="([^"]*)"', tag)
         alt = am.group(1) if am else ""
-        if want_text not in alt:
+        if alt != EXPECTED_HERO_ALT:
             errors.append(
-                f"README.md hero-dark.png alt text does not contain {want_text!r} (got {alt!r})"
+                f"README.md hero-dark.png alt text mismatch (got {alt!r}, want {EXPECTED_HERO_ALT!r})"
             )
 
     for rel in EXPECTED_ASSETS:
         if rel not in readme:
             errors.append(f"README.md does not reference {rel}")
 
+    errors.extend(check_painted_text(render_script))
     return errors
 
 
@@ -166,11 +230,11 @@ def self_test() -> int:
     with tempfile.TemporaryDirectory(prefix="hero-banner-test-") as td:
         tmp = Path(td)
         copy_list = [
-            "docs/asset-counts.json",
-            "docs/delivered-counts.json",
             "docs/readme/hero-counts.json",
+            "docs/readme/render-hero.mjs",
             "README.md",
             *EXPECTED_ASSETS.keys(),
+            *(rel for rel in EXPECTED_AUX_ASSETS if (ROOT / rel).is_file()),
         ]
         for rel in copy_list:
             dst = tmp / rel
@@ -179,22 +243,6 @@ def self_test() -> int:
 
         errs = check_root(tmp)
         expect(not errs, "unmodified tree passes check-hero-banner", "\n".join(errs))
-
-        # Mutate docs/asset-counts.json personas count -> must fail
-        ap = tmp / "docs" / "asset-counts.json"
-        orig = ap.read_text(encoding="utf-8")
-        data = json.loads(orig)
-        data["personas"]["total"] += 1
-        ap.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
-        errs = check_root(tmp)
-        expect(
-            bool(errs) and any("counts.personas" in e for e in errs),
-            "changed count in docs/asset-counts.json fails with stale-banner message",
-            "\n".join(errs),
-        )
-        ap.write_text(orig, encoding="utf-8")
-        errs = check_root(tmp)
-        expect(not errs, "restored docs/asset-counts.json passes again", "\n".join(errs))
 
         # Tamper PNG byte -> must fail sha256 match
         png = tmp / "docs" / "readme" / "hero-dark.png"
@@ -219,6 +267,58 @@ def self_test() -> int:
             "\n".join(errs),
         )
         bs.write_bytes(orig_bs)
+
+        # Plant count into render-hero.mjs painted text -> must fail
+        rs = tmp / "docs" / "readme" / "render-hero.mjs"
+        orig_rs = rs.read_text(encoding="utf-8")
+        rs.write_text(
+            orig_rs.replace("expert personas.</span>", "519 expert personas.</span>", 1),
+            encoding="utf-8",
+        )
+        errs = check_root(tmp)
+        expect(
+            bool(errs) and any("numeric count/digit" in e for e in errs),
+            "planted count in render-hero.mjs painted text fails check",
+            "\n".join(errs),
+        )
+        # Plant disallowed version string into render-hero.mjs -> must fail
+        rs.write_text(
+            orig_rs.replace("APACHE-2.0 CORE · LOCAL STATE", "v9.9.9 · APACHE-2.0 CORE", 1),
+            encoding="utf-8",
+        )
+        errs = check_root(tmp)
+        expect(
+            bool(errs) and any("version string" in e for e in errs),
+            "planted version string in render-hero.mjs painted text fails check",
+            "\n".join(errs),
+        )
+        # Plant disallowed phrase into render-hero.mjs -> must fail
+        rs.write_text(
+            orig_rs.replace("Privacy · Audits · Security", "Privacy · Audits · Security · " + "GD" + "PR", 1),
+            encoding="utf-8",
+        )
+        errs = check_root(tmp)
+        expect(
+            bool(errs) and any("compliance badge" in e for e in errs),
+            "planted compliance badge in render-hero.mjs painted text fails check",
+            "\n".join(errs),
+        )
+        rs.write_text(orig_rs, encoding="utf-8")
+
+        # Tamper hero alt text in README -> must fail
+        rm = tmp / "README.md"
+        orig_rm = rm.read_text(encoding="utf-8")
+        rm.write_text(
+            orig_rm.replace(EXPECTED_HERO_ALT, "Summon 519 minds", 1),
+            encoding="utf-8",
+        )
+        errs = check_root(tmp)
+        expect(
+            bool(errs) and any("alt text mismatch" in e for e in errs),
+            "tampered README hero alt fails check",
+            "\n".join(errs),
+        )
+        rm.write_text(orig_rm, encoding="utf-8")
 
         # Manifest without width -> main() fails cleanly (exit 1, no traceback)
         mp = tmp / "docs" / "readme" / "hero-counts.json"
@@ -259,10 +359,12 @@ def main(argv: list[str]) -> int:
             print("FAIL:", e)
         return 1
     meta = json.loads((root / "docs" / "readme" / "hero-counts.json").read_text(encoding="utf-8"))
+    aux_n = len(meta.get("auxiliary_assets") or {})
     print(
-        f"PASS: {len(EXPECTED_ASSETS)} README visuals "
-        f"(hero-dark {meta['width']}x{meta['height']}, sha256={meta['sha256'][:12]}) "
-        f"match docs/asset-counts.json ({meta['text']})"
+        f"PASS: {len(EXPECTED_ASSETS)} README visuals"
+        + (f" + {aux_n} auxiliary" if aux_n else "")
+        + f" (hero-dark {meta['width']}x{meta['height']}, sha256={meta['sha256'][:12]}) "
+        + "verified count-free and version-free"
     )
     return 0
 

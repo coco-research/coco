@@ -1,66 +1,52 @@
 {
-  "schema": 2,
+  "schema": 3,
   "image": "docs/readme/hero-dark.png",
   "width": 1600,
   "height": 620,
-  "sha256": "e54c19205ffbc7da41ea6989bc03438273fcb92a90ee7ad41420d527fa79db69",
-  "counts": {
-    "personas": 519,
-    "departments": 13,
-    "cells": 98,
-    "skills": 239,
-    "delivered_skills": 201,
-    "commands": 389,
-    "agents": 41,
-    "adapters": 16,
-    "mcp_harnesses": 19
+  "sha256": "263b93e0233370f39201bdee4616188c8dc58265774b4adbee9a44eec7c7517c",
+  "headline": "Summon an advisory board of expert personas.",
+  "alt": "Coco Super Intelligence: summon an advisory board of expert personas inside your AI coding tool",
+  "policy": {
+    "counts_in_images": false,
+    "version_in_images": false
   },
-  "by_department": {
-    "ai": 59,
-    "climate-energy": 34,
-    "data-analytics": 30,
-    "education-edtech": 29,
-    "engineering": 72,
-    "finance": 47,
-    "gtm": 23,
-    "healthcare-life-sciences": 30,
-    "legal-ip": 33,
-    "product-design": 56,
-    "risk-compliance": 30,
-    "strategy": 30,
-    "trading": 46
-  },
-  "text": "519 PERSONAS | 239 SKILLS | 389 COMMANDS",
   "assets": {
     "docs/readme/hero-dark.png": {
       "width": 1600,
       "height": 620,
-      "sha256": "e54c19205ffbc7da41ea6989bc03438273fcb92a90ee7ad41420d527fa79db69"
+      "sha256": "263b93e0233370f39201bdee4616188c8dc58265774b4adbee9a44eec7c7517c"
     },
     "docs/readme/hero-light.png": {
       "width": 1600,
       "height": 620,
-      "sha256": "a91a3e3b2ebb46774f3b1643f7d160e383f0caa4b231897f189ecf51b3d7a350"
+      "sha256": "2a0b7c5ab1e3980324f0cf7bc4526cb7a8dc2d35e5a6bab8386f0406208b8eb9"
     },
     "docs/readme/local-first-dark.png": {
       "width": 1600,
       "height": 380,
-      "sha256": "f6828e01cff3f7b4d4f45923f0e5050829238f6cd1bfcd0e9c8d00d93e3ab806"
+      "sha256": "18cab7e03ee8f049490f57a2492f6c15f7f7446d9b9a35f23eb108c28188fb2a"
     },
     "docs/readme/local-first-light.png": {
       "width": 1600,
       "height": 380,
-      "sha256": "710e0d6b043c307854224a92bd2cc85efa4bb1e2d1ba5c92203daf3a29cc97c3"
+      "sha256": "fffd8fc29455c582224c623fab78a64ca42e16649011d2150dfaa2c85ee0369c"
     },
     "docs/readme/board-strip-dark.png": {
       "width": 1600,
       "height": 540,
-      "sha256": "3b9774f44714838ad142b4b2861617ff594984ed2a65a6d5f6e9ae27eadb3a04"
+      "sha256": "fd79c810bef9d6d4e0f86f295c847e093058fa67969e97a18d48abd122df9ac4"
     },
     "docs/readme/board-strip-light.png": {
       "width": 1600,
       "height": 540,
-      "sha256": "a2917a8bcda20c6ca9cc25e97ba62495d34fc28be47338d62b2a24c41f1bf792"
+      "sha256": "184d33fe1437f0e7197d4088fb7651a9609acd19e906a80c16f763a70bab4d28"
+    }
+  },
+  "auxiliary_assets": {
+    "docs/readme/social-preview.png": {
+      "width": 1280,
+      "height": 640,
+      "sha256": "d4478e50ab6eb2c3c4ba47b4629c39e4e0686e131f16cb5b66a8c5e14eb9240d"
     }
   }
 }

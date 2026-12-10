@@ -46,7 +46,7 @@ P, D, PUB = 'personas', 'departments', 'data/product-pages-public.json'
 
 # (file, pattern, one key per capture group)
 PLACES = [
-    ('README.md', r'Summon an advisory board of (\d+) world-class minds', (P,)),
+    ('README.md', r'Summon an advisory board of (\d+) expert personas', (P,)),
     ('README.md', r'(\d+) personas across (\d+) departments, \*\*(\d+) skills\*\*\[\^installed\]', (P, D, 'skills')),
     ('README.md', r'badge/personas-(\d+)-', (P,)),
     ('README.md', r'shields\.io/badge/skills-(\d+)-', ('skills',)),
@@ -72,7 +72,7 @@ PLACES = [
     ('README.md', r'\| \*\*' + re.escape(label) + r'\*\* \| (\d+) \|', ('dept:' + key,))
     for label, key in DEPT_ROWS.items()
 ] + [
-    ('package.json', r'advisory board of (\d+) world-class minds', (P,)),
+    ('package.json', r'advisory board of (\d+) expert personas', (P,)),
     ('package.json', r'(\d+) skills \((\d+) installed by default\)', ('skills', 'delivered_skills')),
     ('.claude-plugin.json', r'A default install delivers (\d+) of its (\d+) skills,', ('delivered_skills', 'skills')),
     ('agents/README.md', r'the \*\*(\d+) Super Intelligence personas\*\*', (P,)),

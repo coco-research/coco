@@ -1,7 +1,6 @@
 #!/usr/bin/env node
-// Render the Coco Super Intelligence README visual suite from live repository counts
-// (docs/asset-counts.json, docs/delivered-counts.json, data/connectors.json, package.json,
-// and systems/superintelligence/*/cells/) and write docs/readme/hero-counts.json for
+// Render the Coco Super Intelligence README visual suite (count-free and
+// version-free) and write docs/readme/hero-counts.json for
 // tests/check-hero-banner.py.
 //
 // Outputs:
@@ -11,7 +10,11 @@
 //   - docs/readme/local-first-light.png  (1600x380)
 //   - docs/readme/board-strip-dark.png   (1600x540)
 //   - docs/readme/board-strip-light.png  (1600x540)
-//   - docs/ab/cleo-social-preview.png    (1280x640, generated unless --readme-only)
+//   - docs/readme/social-preview.png     (1280x640, generated unless --readme-only)
+//
+// Flags:
+//   --readme-only  Skip docs/readme/social-preview.png
+//   --dump-text    Print JSON map of visible painted text for each visual and exit
 //
 // Node >= 22. Built-in fetch, crypto, and WebSocket only. Zero npm dependencies.
 
@@ -21,7 +24,6 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
-  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -47,65 +49,13 @@ function chromeCandidates() {
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const repoRoot = path.resolve(here, '..', '..')
-const countsPath = path.join(repoRoot, 'docs', 'asset-counts.json')
-const deliveredPath = path.join(repoRoot, 'docs', 'delivered-counts.json')
-const connectorsPath = path.join(repoRoot, 'data', 'connectors.json')
-const pkgPath = path.join(repoRoot, 'package.json')
 const outMeta = path.join(here, 'hero-counts.json')
 const readmeOnly = process.argv.includes('--readme-only')
+const dumpText = process.argv.includes('--dump-text')
 
-const candidates = chromeCandidates()
-const CHROME = candidates.find((p) => existsSync(p))
-if (!CHROME) {
-  const looked = candidates.length ? candidates.join(', ') : process.platform
-  console.error('Chrome not found. Set CHROME_PATH to the browser binary. Looked for: ' + looked)
-  process.exit(1)
-}
-for (const req of [countsPath, deliveredPath, connectorsPath, pkgPath]) {
-  if (!existsSync(req)) {
-    console.error('Missing ' + req)
-    process.exit(1)
-  }
-}
-
-const countsData = JSON.parse(readFileSync(countsPath, 'utf8'))
-const deliveredData = JSON.parse(readFileSync(deliveredPath, 'utf8'))
-const connectorsData = JSON.parse(readFileSync(connectorsPath, 'utf8'))
-const pkgData = JSON.parse(readFileSync(pkgPath, 'utf8'))
-
-const personas = Number(countsData.personas.total)
-const departments = Number(countsData.departments.total)
-const skills = Number(countsData.skills.total)
-const deliveredSkills = Number(deliveredData.skills)
-const commands = Number(countsData.commands.customer_facing)
-const shippedCommands = Number(countsData.commands.shipped)
-const generatedSiCommands = Number(countsData.commands.generated_si)
-const agents = Number(countsData.agents.total)
-const adapters = Number(countsData.adapters.total)
-const mcpHarnesses = Array.isArray(connectorsData.connectors)
-  ? connectorsData.connectors.length
-  : Object.keys(connectorsData).length
-const version = String(pkgData.version || '2.5.0')
-const byDept = countsData.personas.by_department || {}
-
-for (const [k, v] of Object.entries({
-  personas,
-  departments,
-  skills,
-  deliveredSkills,
-  commands,
-  shippedCommands,
-  generatedSiCommands,
-  agents,
-  adapters,
-})) {
-  if (!Number.isInteger(v)) {
-    console.error(`Invalid integer count ${k}=${v}`)
-    process.exit(1)
-  }
-}
-
-const countsLine = `${personas} PERSONAS | ${skills} SKILLS | ${commands} COMMANDS`
+const HERO_HEADLINE = 'Summon an advisory board of expert personas.'
+const HERO_ALT =
+  'Coco Super Intelligence: summon an advisory board of expert personas inside your AI coding tool'
 
 const DEPT_META = [
   { key: 'engineering', short: 'ENG', name: 'Engineering', prefix: '/SI-Eng-*', focus: 'Architecture · Cloud · Systems · SRE', active: true },
@@ -115,30 +65,16 @@ const DEPT_META = [
   { key: 'trading', short: 'TRD', name: 'Trading', prefix: '/SI-Trade-*', focus: 'Quant · Microstructure · Risk', active: false },
   { key: 'climate-energy', short: 'CLM', name: 'Climate & Energy', prefix: '/SI-Climate-*', focus: 'Grid · Carbon · Clean-Tech Policy', active: false },
   { key: 'legal-ip', short: 'LGL', name: 'Legal & IP', prefix: '/SI-Legal-*', focus: 'Patents · Privacy · Antitrust', active: false },
-  { key: 'risk-compliance', short: 'GRC', name: 'Risk & Compliance', prefix: '/SI-GRC-*', focus: 'SOC 2 · GDPR · Audits · Security', active: false },
-  { key: 'strategy', short: 'STR', name: 'Strategy', prefix: '/SI-Strat-*', focus: 'Moats · Platform Economics', active: true },
+  { key: 'risk-compliance', short: 'GRC', name: 'Risk & Compliance', prefix: '/SI-GRC-*', focus: 'Privacy · Audits · Security', active: false },
+  { key: 'strategy', short: 'STR', name: 'Strategy', prefix: '/SI-Strat-*', focus: 'Platform Economics · Business Models', active: true },
   { key: 'data-analytics', short: 'DAT', name: 'Data & Analytics', prefix: '/SI-Data-*', focus: 'Pipelines · Experimentation · BI', active: false },
   { key: 'healthcare-life-sciences', short: 'HLT', name: 'Healthcare & Bio', prefix: '/SI-Health-*', focus: 'Genomics · Trials · Health Policy', active: false },
   { key: 'education-edtech', short: 'EDU', name: 'Education & EdTech', prefix: '/SI-Edu-*', focus: 'Learning Science · Curriculum', active: false },
-  { key: 'gtm', short: 'GTM', name: 'Sales & GTM', prefix: '/SI-GTM-*', focus: 'PMF · Enterprise Sales · Positioning', active: true },
+  { key: 'gtm', short: 'GTM', name: 'Sales & GTM', prefix: '/SI-GTM-*', focus: 'PMF · Sales Ops · Positioning', active: true },
 ]
 
-function countCells(deptKey) {
-  const dir = path.join(repoRoot, 'systems', 'superintelligence', deptKey, 'cells')
-  if (!existsSync(dir)) return 0
-  return readdirSync(dir).filter((f) => f.endsWith('.md')).length
-}
-
-const deptRows = DEPT_META.map((d) => ({
-  ...d,
-  count: Number(byDept[d.key] || 0),
-  cells: countCells(d.key),
-}))
-const totalCells = deptRows.reduce((acc, d) => acc + d.cells, 0)
-const maxDeptCount = Math.max(...deptRows.map((d) => d.count), 1)
-
 // Embed vendored SIL OFL variable fonts directly as base64 data URIs so rendering is
-// 100% offline, instant, and byte-for-byte deterministic.
+// local, instant, and deterministic.
 function fontDataUri(filename) {
   const fp = path.join(repoRoot, 'assets', 'vendor', 'fonts', filename)
   if (!existsSync(fp)) return ''
@@ -261,7 +197,7 @@ function buildConvergenceSvg(theme, width = 620, height = 420) {
   const vh = 420
   const topY = 44
   const botY = vh - 24
-  const stepY = (botY - topY) / (deptRows.length - 1)
+  const stepY = (botY - topY) / (DEPT_META.length - 1)
   const leftX = 112
   const midX = 358
   const midY = (topY + botY) / 2
@@ -271,10 +207,10 @@ function buildConvergenceSvg(theme, width = 620, height = 420) {
   const nodes = []
   const labels = []
 
-  deptRows.forEach((d, idx) => {
+  DEPT_META.forEach((d, idx) => {
     const y = topY + idx * stepY
-    const r = Math.max(3.6, Math.min(7.2, 3.2 + (d.count / maxDeptCount) * 4.2))
     const isAct = d.active
+    const r = isAct ? 5.6 : 4.2
     const ctrl1X = leftX + 106
     const ctrl2X = midX - 94
     const stroke = isAct ? c.blueText : c.line
@@ -288,11 +224,10 @@ function buildConvergenceSvg(theme, width = 620, height = 420) {
       `<circle cx="${leftX}" cy="${y.toFixed(1)}" r="${r.toFixed(1)}" fill="${isAct ? c.blue : c.surface}" stroke="${isAct ? c.blueText : c.lineStrong}" stroke-width="${isAct ? 1.6 : 1.2}"/>`
     )
     labels.push(
-      `<text x="${leftX - 14}" y="${(y + 3.5).toFixed(1)}" text-anchor="end" font-family="'Martian Mono', monospace" font-size="10.5" font-weight="${isAct ? 600 : 400}" fill="${isAct ? c.ink : c.ink3}">${d.short} ${String(d.count).padStart(2, '0')}</text>`
+      `<text x="${leftX - 14}" y="${(y + 3.5).toFixed(1)}" text-anchor="end" font-family="'Martian Mono', monospace" font-size="10.5" font-weight="${isAct ? 600 : 400}" fill="${isAct ? c.ink : c.ink3}">${d.short}</text>`
     )
   })
 
-  // Productive-conflict arcs inside the deliberation hub
   const conflictArcs = `
     <path d="M ${midX - 30} ${midY - 38} Q ${midX + 6} ${midY - 64} ${midX + 34} ${midY - 28}" fill="none" stroke="${c.amber}" stroke-width="1.6" stroke-dasharray="4 3"/>
     <path d="M ${midX - 30} ${midY + 38} Q ${midX + 6} ${midY + 64} ${midX + 34} ${midY + 28}" fill="none" stroke="${c.amber}" stroke-width="1.6" stroke-dasharray="4 3"/>
@@ -303,7 +238,6 @@ function buildConvergenceSvg(theme, width = 620, height = 420) {
   `
 
   return `<svg width="${width}" height="${height}" viewBox="0 0 ${vw} ${vh}" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-    <!-- Guide rails -->
     <line x1="${leftX}" y1="26" x2="${leftX}" y2="${vh - 10}" stroke="${c.line}" stroke-width="1" stroke-dasharray="2 5"/>
     <line x1="${midX}" y1="26" x2="${midX}" y2="${vh - 10}" stroke="${c.line}" stroke-width="1" stroke-dasharray="2 5"/>
     <line x1="${midX + 54}" y1="${midY}" x2="${outX - 28}" y2="${midY}" stroke="${c.green}" stroke-width="2"/>
@@ -313,25 +247,21 @@ function buildConvergenceSvg(theme, width = 620, height = 420) {
     ${nodes.join('\n')}
     ${labels.join('\n')}
 
-    <!-- Deliberation hub -->
     <circle cx="${midX}" cy="${midY}" r="74" fill="${c.surface}" stroke="${c.lineStrong}" stroke-width="1.2"/>
     <circle cx="${midX}" cy="${midY}" r="54" fill="${c.raised}" stroke="${c.blueBorder}" stroke-width="1.6"/>
     ${conflictArcs}
-    <text x="${midX}" y="${midY - 6}" text-anchor="middle" font-family="'Martian Mono', monospace" font-size="11.5" font-weight="700" fill="${c.ink}">16–32 SEATS</text>
+    <text x="${midX}" y="${midY - 6}" text-anchor="middle" font-family="'Martian Mono', monospace" font-size="11" font-weight="700" fill="${c.ink}">ROUTED SEATS</text>
     <text x="${midX}" y="${midY + 12}" text-anchor="middle" font-family="'Martian Mono', monospace" font-size="9.5" fill="${c.blueText}">--DEBATE</text>
 
-    <!-- Verdict node -->
     <circle cx="${outX}" cy="${midY}" r="26" fill="${c.greenSoft}" stroke="${c.green}" stroke-width="2"/>
     <circle cx="${outX}" cy="${midY}" r="8" fill="${c.green}"/>
     <text x="${outX}" y="${midY - 38}" text-anchor="middle" font-family="'Martian Mono', monospace" font-size="10.5" font-weight="700" fill="${c.green}">VERDICT</text>
     <text x="${outX}" y="${midY + 42}" text-anchor="middle" font-family="'Martian Mono', monospace" font-size="9" fill="${c.ink2}">CITED STANCES</text>
 
-    <!-- Named dissent callout -->
     <circle cx="${outX - 10}" cy="${midY + 72}" r="5.5" fill="${c.amber}"/>
     <text x="${outX - 10}" y="${midY + 92}" text-anchor="middle" font-family="'Martian Mono', monospace" font-size="9.5" font-weight="600" fill="${c.amber}">NAMED DISSENT</text>
 
-    <!-- Column headers -->
-    <text x="${leftX}" y="14" text-anchor="end" font-family="'Martian Mono', monospace" font-size="9.5" letter-spacing="1.1" fill="${c.ink3}">${departments} DEPTS · ${personas}</text>
+    <text x="${leftX}" y="14" text-anchor="end" font-family="'Martian Mono', monospace" font-size="9.5" letter-spacing="1.1" fill="${c.ink3}">DEPARTMENTS</text>
     <text x="${midX}" y="14" text-anchor="middle" font-family="'Martian Mono', monospace" font-size="9.5" letter-spacing="1.1" fill="${c.ink3}">CONFLICT ROUTING</text>
     <text x="${outX}" y="14" text-anchor="middle" font-family="'Martian Mono', monospace" font-size="9.5" letter-spacing="1.1" fill="${c.ink3}">DECISION</text>
   </svg>`
@@ -447,41 +377,36 @@ h1 .accent {
   align-items: center;
   justify-content: flex-end;
 }
-.telemetry {
+.pillars {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   border-top: 1px solid ${c.line};
   background: ${c.surface};
 }
-.t-cell {
-  padding: 18px 28px;
+.p-cell {
+  padding: 16px 28px;
   border-right: 1px solid ${c.line};
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 4px;
 }
-.t-cell:last-child { border-right: none; }
-.t-top {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-}
-.t-num {
-  font-size: 28px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  color: ${c.ink};
-}
-.t-lbl {
-  font-size: 11px;
+.p-cell:last-child { border-right: none; }
+.p-kicker {
+  font-size: 10px;
   font-weight: 600;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.14em;
   color: ${c.blueText};
 }
-.t-sub {
+.p-title {
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: ${c.ink};
+}
+.p-sub {
   font-size: 11px;
   color: ${c.ink3};
-  letter-spacing: 0.03em;
+  letter-spacing: 0.02em;
 }
 </style>
 </head>
@@ -494,10 +419,10 @@ h1 .accent {
           <div class="brand-row">
             ${cocoMarkSvg(theme, 34)}
             <span class="brand-name mono">COCO SUPER INTELLIGENCE</span>
-            <span class="pill mono"><span class="pill-dot"></span>v${version} · OPEN-CORE · NO TELEMETRY</span>
+            <span class="pill mono"><span class="pill-dot"></span>APACHE-2.0 CORE · LOCAL STATE</span>
           </div>
-          <h1>Summon an advisory board<br>of <span class="accent">${personas}</span> world-class minds.</h1>
-          <p class="sub">Conflict-routed expert debate with cited stances and named dissent — paired with ${skills} skills, ${commands} commands, and disk-persistent state in your coding agent.</p>
+          <h1>Summon an advisory board<br>of <span class="accent">expert personas.</span></h1>
+          <p class="sub">Conflict-routed expert debate with cited stances and named dissent, inside your coding agent.</p>
           <div class="cmd-row">
             <div class="cmd-box mono"><span class="cmd-prompt">$</span> npx cocosuperintelligence</div>
             <div class="cmd-meta mono">FILES STAY ON YOUR MACHINE · APACHE-2.0 CORE</div>
@@ -507,22 +432,26 @@ h1 .accent {
           ${buildConvergenceSvg(theme, 620, 420)}
         </div>
       </div>
-      <div class="telemetry">
-        <div class="t-cell">
-          <div class="t-top"><span class="t-num mono">${personas}</span><span class="t-lbl mono">PERSONAS</span></div>
-          <div class="t-sub mono">${departments} departments · ${totalCells} cells · cited stances</div>
+      <div class="pillars">
+        <div class="p-cell">
+          <div class="p-kicker mono">SUPER INTELLIGENCE</div>
+          <div class="p-title">Advisory Board</div>
+          <div class="p-sub mono">Conflict-routed debate · cited stances</div>
         </div>
-        <div class="t-cell">
-          <div class="t-top"><span class="t-num mono">${skills}</span><span class="t-lbl mono">SKILLS</span></div>
-          <div class="t-sub mono">${deliveredSkills} default install · ${agents} subagents</div>
+        <div class="p-cell">
+          <div class="p-kicker mono">WORKFLOWS</div>
+          <div class="p-title">Agent Skills</div>
+          <div class="p-sub mono">Structured procedures · checks &amp; templates</div>
         </div>
-        <div class="t-cell">
-          <div class="t-top"><span class="t-num mono">${commands}</span><span class="t-lbl mono">COMMANDS</span></div>
-          <div class="t-sub mono">${shippedCommands} shipped (/team + 7) · ${generatedSiCommands} /SI-*</div>
+        <div class="p-cell">
+          <div class="p-kicker mono">EXECUTION</div>
+          <div class="p-title">Slash Commands</div>
+          <div class="p-sub mono">/team pipelines · generated /SI-* panels</div>
         </div>
-        <div class="t-cell">
-          <div class="t-top"><span class="t-num mono">${adapters} / ${mcpHarnesses}</span><span class="t-lbl mono">TOOLS</span></div>
-          <div class="t-sub mono">${adapters} adapters · ${mcpHarnesses} MCP harnesses</div>
+        <div class="p-cell">
+          <div class="p-kicker mono">INTEGRATION</div>
+          <div class="p-title">Coding Tools</div>
+          <div class="p-sub mono">Install adapters · local stdio MCP</div>
         </div>
       </div>
     </div>
@@ -537,37 +466,34 @@ function buildLoopHtml(theme) {
   const H = 380
   const steps = [
     {
-      num: '01',
       tag: 'INSTALL ONCE',
       accent: c.blueText,
       accentBg: c.blueSoft,
       accentBorder: c.blueBorder,
       cmd: '$ npx cocosuperintelligence',
       title: 'Wire into the coding tool you already use',
-      body: `Clones pinned release v${version} with dry-run plans, atomic rollback, exclusive flock, and zero overwritten user files. Supports ${adapters} install adapters plus zero-dep stdio MCP across ${mcpHarnesses} harnesses.`,
-      foot: `${deliveredSkills} OF ${skills} SKILLS DEFAULT · REVERSIBLE UNINSTALL`,
+      body: 'Clones the latest pinned release with dry-run plans, flock locking, rollback on error, and backups. Ships native install adapters plus a local stdio MCP server.',
+      foot: 'DRY-RUN PLANS · MANIFEST UNINSTALL',
     },
     {
-      num: '02',
       tag: 'CONVENE THE BOARD',
       accent: c.amber,
       accentBg: c.amberSoft,
       accentBorder: c.amberBorder,
-      cmd: '/SI-Decide --debate "REST -> GraphQL?"',
+      cmd: '/SI-Decide --debate "REST -&gt; GraphQL?"',
       title: 'Route a conflict-balanced expert panel',
-      body: `Stage A embeds your question locally (with keyword fallback) across ${departments} departments and ${totalCells} cells. Stage B seats 16–32 of ${personas} personas along declared conflict pairs to surface cited stances and named dissent.`,
-      foot: `MAX 4 DEBATE ROUNDS · INLINE [EXTRAPOLATED] CHECK`,
+      body: 'Stage A embeds your prompt locally with keyword fallback across departments and cells. Stage B seats opposing personas along declared conflict pairs to surface cited stances and named dissent.',
+      foot: 'CONFLICT-PAIR ROUNDS · INLINE [EXTRAPOLATED] FLAG',
     },
     {
-      num: '03',
-      tag: 'SHIP & PERSIST',
+      tag: 'SHIP &amp; PERSIST',
       accent: c.green,
       accentBg: c.greenSoft,
       accentBorder: c.greenBorder,
       cmd: '/team:ship  ·  /gsd-execute-phase',
-      title: 'Execute with hard gates that survive /clear',
-      body: `Hand the verdict to 4-layer /team squads (7 verification gates, clean-checkout verifier, fail-closed hooks), GSD phases (.planning/), Brain & M0 local SQLite, and .goal.md — all on your disk.`,
-      foot: `41 SUBAGENTS · 7 HARD GATES · NO TELEMETRY`,
+      title: 'Execute with gates that survive /clear',
+      body: 'Hand the verdict to layered /team squads (plan approval, mechanical verification gates, clean-checkout checks), GSD phases (.planning/), Brain &amp; M0 local SQLite, and .goal.md — all on your disk.',
+      foot: 'LOCAL SQLITE MEMORY · GATED PIPELINES',
     },
   ]
 
@@ -671,7 +597,7 @@ ${baseCss(W, H, theme)}
     <div class="dot-grid"></div>
     <div class="wrap">
       <div class="hdr">
-        <div class="hdr-left mono">FROM HARD QUESTION TO VERIFIED SHIP — ON YOUR MACHINE</div>
+        <div class="hdr-left mono">FROM HARD QUESTION TO GATED DELIVERY — ON YOUR MACHINE</div>
         <div class="hdr-right mono">LOCAL FILES &amp; STATE · YOUR AGENT KEEPS ITS OWN MODEL PROVIDER</div>
       </div>
       <div class="cards">
@@ -679,7 +605,7 @@ ${baseCss(W, H, theme)}
           <div class="card">
             <div>
               <div class="c-top">
-                <span class="c-step mono" style="color:${s.accent};background:${s.accentBg};border:1px solid ${s.accentBorder};">${s.num} · ${s.tag}</span>
+                <span class="c-step mono" style="color:${s.accent};background:${s.accentBg};border:1px solid ${s.accentBorder};">${s.tag}</span>
               </div>
               <div class="c-cmd mono">${s.cmd}</div>
               <div class="c-title">${s.title}</div>
@@ -699,24 +625,20 @@ function buildBoardGridHtml(theme) {
   const c = PALETTES[theme]
   const W = 1600
   const H = 540
-  const row1 = deptRows.slice(0, 5)
-  const row2 = deptRows.slice(5, 9)
-  const row3 = deptRows.slice(9, 13)
+  const row1 = DEPT_META.slice(0, 5)
+  const row2 = DEPT_META.slice(5, 9)
+  const row3 = DEPT_META.slice(9, 13)
 
   function renderTile(d) {
-    const pct = Math.round((d.count / maxDeptCount) * 100)
     return `
       <div class="tile">
         <div class="tile-head">
           <span class="tile-prefix mono">${d.prefix}</span>
-          <span class="tile-cells mono">${d.cells} CELLS</span>
+          <span class="tile-code mono">${d.short}</span>
         </div>
-        <div class="tile-mid">
-          <div class="tile-name">${d.name}</div>
-          <div class="tile-count mono">${d.count}</div>
-        </div>
+        <div class="tile-name">${d.name}</div>
         <div class="tile-focus">${d.focus}</div>
-        <div class="bar-track"><div class="bar-fill" style="width:${pct}%"></div></div>
+        <div class="tile-rule${d.active ? ' active' : ''}"></div>
       </div>
     `
   }
@@ -755,7 +677,7 @@ ${baseCss(W, H, theme)}
   letter-spacing: -0.02em;
   color: ${c.ink};
 }
-.hdr-counts {
+.hdr-sub {
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.12em;
@@ -788,7 +710,7 @@ ${baseCss(W, H, theme)}
 .tile {
   background: ${c.surface};
   border: 1px solid ${c.lineStrong};
-  padding: 13px 15px 12px 15px;
+  padding: 14px 16px 12px 16px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -804,47 +726,33 @@ ${baseCss(W, H, theme)}
   font-weight: 600;
   color: ${c.blueText};
 }
-.tile-cells {
+.tile-code {
   font-size: 9.5px;
   color: ${c.ink3};
-  letter-spacing: 0.06em;
-}
-.tile-mid {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
+  letter-spacing: 0.08em;
 }
 .tile-name {
-  font-size: 16px;
+  font-size: 17px;
   font-weight: 700;
   letter-spacing: -0.015em;
-  color: ${c.ink};
-}
-.tile-count {
-  font-size: 24px;
-  font-weight: 700;
-  letter-spacing: -0.03em;
   color: ${c.ink};
 }
 .tile-focus {
   font-size: 11.5px;
   color: ${c.ink2};
-  margin-top: 2px;
+  margin-top: 4px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.bar-track {
-  margin-top: 8px;
+.tile-rule {
+  margin-top: 10px;
   width: 100%;
-  height: 3px;
+  height: 2px;
   background: ${c.barTrack};
-  overflow: hidden;
 }
-.bar-fill {
-  height: 100%;
-  background: ${c.blue};
+.tile-rule.active {
+  background: ${c.blueBorder};
 }
 .ftr {
   display: flex;
@@ -863,9 +771,9 @@ ${baseCss(W, H, theme)}
       <div class="hdr">
         <div class="hdr-title">
           <span class="hdr-main">The Super Intelligence Advisory Board</span>
-          <span class="hdr-counts mono">${personas} PERSONAS · ${departments} DEPARTMENTS · ${totalCells} CELLS</span>
+          <span class="hdr-sub mono">SPECIALIST DEPARTMENTS · EXPERTISE CELLS</span>
         </div>
-        <div class="hdr-right mono">${generatedSiCommands} GENERATED /SI-* COMMANDS · STAGE-A EMBED + KEYWORD FALLBACK</div>
+        <div class="hdr-right mono">GENERATED /SI-* COMMANDS · LOCAL EMBED + KEYWORD FALLBACK</div>
       </div>
       <div class="rows">
         <div class="row-5">${row1.map(renderTile).join('')}</div>
@@ -873,8 +781,8 @@ ${baseCss(W, H, theme)}
         <div class="row-4">${row3.map(renderTile).join('')}</div>
       </div>
       <div class="ftr mono">
-        <span>MODELED ON PUBLIC WRITING · CITED STANCES · NOT INDIVIDUAL VIEWS OR ENDORSEMENT</span>
-        <span>0.40 DOMAIN FIT · 0.30 CELL COVERAGE · 0.30 PRODUCTIVE CONFLICT</span>
+        <span>MODELED ON PUBLIC WRITING · NOT INDIVIDUAL VIEWS OR ENDORSEMENT</span>
+        <span>DOMAIN FIT · CELL COVERAGE · PRODUCTIVE CONFLICT</span>
       </div>
     </div>
   </div>
@@ -983,8 +891,8 @@ ${baseCss(W, H, theme)}
             ${cocoMarkSvg('dark', 36)}
             <span class="og-eyebrow mono">COCO RESEARCH · COCO SUPER INTELLIGENCE</span>
           </div>
-          <div class="og-title">Summon an advisory<br>board of <span class="accent">${personas}</span><br>world-class minds.</div>
-          <div class="og-sub">${skills} agent skills, ${commands} commands, and conflict-routed expert panels inside the AI coding tool you already run.</div>
+          <div class="og-title">Summon an advisory<br>board of <span class="accent">expert<br>personas.</span></div>
+          <div class="og-sub">Agent skills, slash commands, and conflict-routed expert panels inside the AI coding tool you already run.</div>
           <div class="og-cmd mono"><span style="color:${c.blueText}">$</span> npx cocosuperintelligence</div>
         </div>
         <div class="og-right">
@@ -992,8 +900,8 @@ ${baseCss(W, H, theme)}
         </div>
       </div>
       <div class="og-foot mono">
-        <div><strong>${personas}</strong> PERSONAS<span class="sep">|</span><strong>${skills}</strong> SKILLS<span class="sep">|</span><strong>${commands}</strong> COMMANDS<span class="sep">|</span><strong>${adapters}</strong> ADAPTERS</div>
-        <div style="color:${c.blueText}">OPEN-CORE · NO TELEMETRY</div>
+        <div><strong>ADVISORY BOARD</strong><span class="sep">|</span><strong>AGENT SKILLS</strong><span class="sep">|</span><strong>SLASH COMMANDS</strong><span class="sep">|</span><strong>LOCAL MCP</strong></div>
+        <div style="color:${c.blueText}">APACHE-2.0 CORE · LOCAL STATE</div>
       </div>
     </div>
   </div>
@@ -1012,12 +920,48 @@ const JOBS = [
 if (!readmeOnly) {
   JOBS.push({
     id: 'social-preview',
-    rel: 'docs/ab/cleo-social-preview.png',
+    rel: 'docs/readme/social-preview.png',
     width: 1280,
     height: 640,
     html: () => buildSocialPreviewHtml(),
     auxiliary: true,
   })
+}
+
+function extractVisibleText(html) {
+  const bodyMatch = html.match(/<body[^>]*>([\s\S]*?)<\/body>/i)
+  const body = bodyMatch ? bodyMatch[1] : html
+  const stripped = body
+    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<!--[\s\S]*?-->/g, ' ')
+    .replace(/<br\s*\/?>/gi, ' ')
+    .replace(/<[^>]+>/g, '\n')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&nbsp;/g, ' ')
+  return stripped
+    .split(/\n+/)
+    .map((s) => s.replace(/\s+/g, ' ').trim())
+    .filter(Boolean)
+}
+
+if (dumpText) {
+  const out = {}
+  for (const job of JOBS) {
+    out[job.rel] = extractVisibleText(job.html())
+  }
+  console.log(JSON.stringify(out, null, 2))
+  process.exit(0)
+}
+
+const candidates = chromeCandidates()
+const CHROME = candidates.find((p) => existsSync(p))
+if (!CHROME) {
+  const looked = candidates.length ? candidates.join(', ') : process.platform
+  console.error('Chrome not found. Set CHROME_PATH to the browser binary. Looked for: ' + looked)
+  process.exit(1)
 }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
@@ -1135,6 +1079,7 @@ try {
   await cdp(sock, 'Runtime.enable')
 
   const assetRecords = {}
+  const auxRecords = {}
   for (const job of JOBS) {
     const htmlFile = path.join(userDataDir, `${job.id}.html`)
     writeFileSync(htmlFile, job.html(), 'utf8')
@@ -1173,36 +1118,30 @@ try {
     const outPath = path.join(repoRoot, job.rel)
     mkdirSync(path.dirname(outPath), { recursive: true })
     writeFileSync(outPath, pngBuf)
-    if (!job.auxiliary) {
-      assetRecords[job.rel] = { width: job.width, height: job.height, sha256 }
-    }
+    const rec = { width: job.width, height: job.height, sha256 }
+    if (job.auxiliary) auxRecords[job.rel] = rec
+    else assetRecords[job.rel] = rec
     console.log(`${job.rel} (${job.width}x${job.height}, sha256=${sha256.slice(0, 12)})`)
   }
 
   const heroDark = assetRecords['docs/readme/hero-dark.png']
   const meta = {
-    schema: 2,
+    schema: 3,
     image: 'docs/readme/hero-dark.png',
     width: heroDark.width,
     height: heroDark.height,
     sha256: heroDark.sha256,
-    counts: {
-      personas,
-      departments,
-      cells: totalCells,
-      skills,
-      delivered_skills: deliveredSkills,
-      commands,
-      agents,
-      adapters,
-      mcp_harnesses: mcpHarnesses,
+    headline: HERO_HEADLINE,
+    alt: HERO_ALT,
+    policy: {
+      counts_in_images: false,
+      version_in_images: false,
     },
-    by_department: byDept,
-    text: countsLine,
     assets: assetRecords,
+    ...(Object.keys(auxRecords).length ? { auxiliary_assets: auxRecords } : {}),
   }
   writeFileSync(outMeta, JSON.stringify(meta, null, 2) + '\n', 'utf8')
-  console.log(`docs/readme/hero-counts.json ("${countsLine}")`)
+  console.log(`docs/readme/hero-counts.json ("${HERO_HEADLINE}")`)
 
   sock.close()
 } catch (err) {

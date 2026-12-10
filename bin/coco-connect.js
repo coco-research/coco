@@ -244,9 +244,9 @@ function writeAtomic(filePath, buf) {
 
 function printList(catalog) {
   const pad = (s, n) => String(s).padEnd(n, ' ');
-  process.stdout.write(`${pad('TOOL', 18)}${pad('LEVEL', 10)}${pad('FORMAT', 8)}CONFIG PATH\n`);
+  process.stdout.write(`${pad('TOOL', 18)}${pad('LEVEL', 10)}${pad('FORMAT', 8)}${pad('CHECKED', 12)}CONFIG PATH\n`);
   for (const c of catalog) {
-    process.stdout.write(`${pad(c.id, 18)}${pad(c.level, 10)}${pad(c.format, 8)}${c.config_path}\n`);
+    process.stdout.write(`${pad(c.id, 18)}${pad(c.level, 10)}${pad(c.format, 8)}${pad(c.checked || '-', 12)}${c.config_path}\n`);
   }
 }
 

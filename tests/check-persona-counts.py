@@ -86,7 +86,7 @@ else:
     else:
         pass_(f'{README}: department table row sum ({row_sum}) matches')
 
-check_one('package.json', r'advisory board of (\d+) world-class minds', 'description persona claim')
+check_one('package.json', r'advisory board of (\d+) expert personas', 'description persona claim')
 check_one('agents/README.md', r'the \*\*(\d+) Super Intelligence personas\*\*', 'personas bullet')
 check_one('docs/install.md', r'`superintelligence` \| (\d+)-persona expert board', 'system bundles row')
 check_one('docs/INDEX.md', r'(\d+)-persona expert board \(', 'by-system-bundle line')

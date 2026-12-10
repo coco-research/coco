@@ -27,24 +27,50 @@ def _cell(value: str) -> str:
     return str(value).replace("|", "\\|").strip()
 
 
+def _join_names(names: list[str]) -> str:
+    if len(names) == 1:
+        return names[0]
+    if len(names) == 2:
+        return f"{names[0]} and {names[1]}"
+    return f"{', '.join(names[:-1])} and {names[-1]}"
+
+
 def render_table(connectors: list[dict]) -> str:
     """Render the Markdown table matching FRAME 705 from connector rows."""
     lines = [
         "| Tool | How Coco connects | Checked |",
         "|---|---|---|",
     ]
+    tested_names: list[str] = []
     for row in connectors:
         cid = row.get("id", "<unknown>")
         name = row.get("name")
         level = row.get("level")
         checked = row.get("checked")
+        caveat = row.get("caveat")
         if not name:
             raise ValueError(f"connector {cid!r} missing 'name'")
         if level not in LEVEL_DESCRIPTIONS:
             raise ValueError(f"connector {cid!r} has unknown level {level!r}")
         if not checked:
             raise ValueError(f"connector {cid!r} missing 'checked'")
-        lines.append(f"| {_cell(name)} | {_cell(LEVEL_DESCRIPTIONS[level])} | {_cell(checked)} |")
+        if caveat is not None and not isinstance(caveat, str):
+            raise ValueError(f"connector {cid!r} has non-string 'caveat'")
+        tool_name = _cell(name)
+        if level == "tested":
+            tested_names.append(tool_name)
+        tool_cell = f"{tool_name} · {_cell(caveat)}" if caveat and caveat.strip() else tool_name
+        lines.append(f"| {tool_cell} | {_cell(LEVEL_DESCRIPTIONS[level])} | {_cell(checked)} |")
+    if not tested_names:
+        raise ValueError("connectors catalog must include at least one row with level 'tested'")
+    verb = "was" if len(tested_names) == 1 else "were"
+    legend = (
+        f"Checked: {_join_names(tested_names)} {verb} tested by running in the real tool "
+        "(marked `tested`); the others were checked against the tool's documented "
+        "config file (`config`) or docs (`docs`)."
+    )
+    lines.append("")
+    lines.append(legend)
     return "\n".join(lines)
 
 

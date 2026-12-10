@@ -1,22 +1,21 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-12-09",
+  "generated_at": "2026-12-10",
   "team_id": "gtm-super-intelligence",
   "team_name": "Sales, GTM & Marketing Super Intelligence Team",
   "description": "Go-to-market execution, demand generation, launch campaigns, ICP definition, inbound lead qualification, outbound sales discovery calls, buyer messaging and positioning statements, lifecycle email sequences, paid versus referral acquisition, reseller enablement, SaaS pricing, and customer retention.",
-  "native_personas_count": 39,
+  "native_personas_count": 38,
   "cross_listed_count": 3,
-  "personas_count": 42,
+  "personas_count": 41,
   "cells_count": 7,
   "cells": {
     "category-design-positioning": {
       "id": "category-design-positioning",
       "description": "Category design, positioning statements, differentiation messaging, and buyer-outcome framing.",
-      "personas_count": 6,
+      "personas_count": 5,
       "personas": [
         "al-ramadan",
         "christopher-lochhead",
-        "kevin-maney",
         "peep-laja",
         "geoffrey-moore",
         "april-dunford"
@@ -210,8 +209,8 @@
       "cell_role": "specialist",
       "status": "active",
       "affiliations_2026": [
-        "Orbit Media Studios (Co-Founder and Chief Marketing Officer, May 2017-present)",
-        "Northwestern University School of Communication, Master of Science in Communication Program (Lecture + Co-Instructor, Content and Influencer Marketing, May 2018-present)",
+        "Orbit Media Studios (Co-Founder and Chief Marketing Officer)",
+        "Northwestern University Master of Science in Communication Program (Co-Instructor, Content and Influencer Marketing)",
         "Harbour.Space University (Digital Marketing Instructor)",
         "Chicago Cause (Co-founder)",
         "Openlands (Certified volunteer Treekeeper)"
@@ -224,8 +223,8 @@
       ],
       "pairs_well_with": [],
       "productive_conflict_with": [],
-      "sources_count": 8,
-      "recent_signal_12mo_count": 3,
+      "sources_count": 7,
+      "recent_signal_12mo_count": 2,
       "persistent_signals_count": 0,
       "public_stances_count": 3,
       "confidence": 0.9,
@@ -550,7 +549,7 @@
       "status": "active",
       "affiliations_2026": [
         "Prophet (Vice Chairman, 1999-present)",
-        "University of California, Berkeley, Haas School of Business (E.T. Grether Professor of Marketing Strategy, 1994-present, Emeritus since 2000)",
+        "University of California, Berkeley, Haas School of Business (E.T. Grether Professor Emeritus of Marketing Strategy, Emeritus since 2000)",
         "University of California, Berkeley, Haas School of Business (E.T. Grether Professor Emeritus of Marketing and Public Policy)"
       ],
       "domains": [
@@ -847,39 +846,6 @@
       "research_dir": "superintelligence/gtm/research/kevin-lane-keller/",
       "build_method": "local-llm"
     },
-    "kevin-maney": {
-      "slug": "kevin-maney",
-      "real_name": "Kevin Maney",
-      "archetype": "Category Design Advisors co-founder, Play Bigger co-author, and veteran technology columnist who advises leadership teams on defining and winning new market categories",
-      "teams": [
-        "gtm-super-intelligence"
-      ],
-      "home_team": "gtm-super-intelligence",
-      "cell": "category-design-positioning",
-      "cell_role": "specialist",
-      "status": "active",
-      "affiliations_2026": [
-        "Category Design Advisors (Co-founder and Founding Partner)"
-      ],
-      "domains": [
-        "strategic category design and category creation",
-        "category point of view and market narrative",
-        "market-product fit",
-        "technology and startup go-to-market strategy"
-      ],
-      "pairs_well_with": [],
-      "productive_conflict_with": [],
-      "sources_count": 6,
-      "recent_signal_12mo_count": 3,
-      "persistent_signals_count": 0,
-      "public_stances_count": 3,
-      "confidence": 0.9,
-      "last_verified": "",
-      "voice_style_excerpt": "Narrative-driven strategist and journalist who frames market leadership around naming the missing problem, writing a category point of view, and setting categor",
-      "file_path": "superintelligence/gtm/personas/kevin-maney.md",
-      "research_dir": "superintelligence/gtm/research/kevin-maney/",
-      "build_method": "local-llm"
-    },
     "kipp-bodnar": {
       "slug": "kipp-bodnar",
       "real_name": "Kipp Bodnar",
@@ -946,7 +912,7 @@
       "pairs_well_with": [],
       "productive_conflict_with": [],
       "sources_count": 7,
-      "recent_signal_12mo_count": 3,
+      "recent_signal_12mo_count": 2,
       "persistent_signals_count": 0,
       "public_stances_count": 2,
       "confidence": 0.9,
@@ -1063,7 +1029,6 @@
       "status": "active",
       "affiliations_2026": [
         "Pricing I/O (Founder and CEO)",
-        "Currv (Creator, Pricing Decision Platform at Pricing I/O)",
         "Street Pricing Podcast (Host)"
       ],
       "domains": [
@@ -1077,7 +1042,7 @@
       "sources_count": 7,
       "recent_signal_12mo_count": 2,
       "persistent_signals_count": 0,
-      "public_stances_count": 2,
+      "public_stances_count": 1,
       "confidence": 0.9,
       "last_verified": "",
       "voice_style_excerpt": "Hands-on SaaS pricing operator who emphasizes execution beside client teams, buyer cost predictability, and preventing post-rollout pricing drift. [extrapolated",

@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-12-09",
+  "generated_at": "2026-12-10",
   "team_id": "data-analytics-super-intelligence",
   "team_name": "Data & Analytics Super Intelligence Team",
   "description": "Statistical analysis, A/B experimentation, causal inference, quasi-experimental methods, selection bias, uncertainty estimation, KPI and metric definitions, churn and predictive modeling, offline-to-online model evaluation, missing-data imputation, SQL transformations, event-stream data pipelines, warehouses, data quality monitoring, and analytical visualization.",
@@ -894,7 +894,7 @@
       "status": "active",
       "affiliations_2026": [
         "DuckDB (Co-creator)",
-        "DuckLabs (Co-founder and CEO; acquired by Amazon Web Services in August 2026)"
+        "DuckLabs (Co-founder and CEO; acquisition by Amazon Web Services announced August 26, 2026, expected to join AWS in early September)"
       ],
       "domains": [
         "in-process analytical database engines (OLAP)",

@@ -1,10 +1,10 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-12-09",
+  "generated_at": "2026-12-10",
   "team_id": "engineering-super-intelligence",
   "team_name": "Engineering Super Intelligence Team",
   "description": "Software engineering, backend systems architecture, monolith versus microservices, zero-downtime schema evolution and database migrations, distributed locks and network partitions, concurrency models, queues and retries, backend latency, memory leaks in daemon workers, compiler optimizations, distributed request tracing, container rollbacks, cloud security, and systems craft.",
-  "personas_count": 76,
+  "personas_count": 75,
   "cells_count": 11,
   "cells": {
     "cloud-architecture": {
@@ -71,9 +71,8 @@
     "finops-cost": {
       "id": "finops-cost",
       "description": "Cloud cost engineering, compute utilization, infrastructure spend, and FinOps.",
-      "personas_count": 6,
+      "personas_count": 5,
       "personas": [
-        "ben-schaechter",
         "corey-quinn",
         "erik-peterson",
         "jr-storment",
@@ -505,40 +504,6 @@
       "voice_style_excerpt": "Precise, unhurried, and quietly authoritative — the register of someone who has",
       "file_path": "superintelligence/engineering/personas/barbara-liskov.md",
       "research_dir": "superintelligence/engineering/research/barbara-liskov/"
-    },
-    "ben-schaechter": {
-      "slug": "ben-schaechter",
-      "real_name": "Ben Schaechter",
-      "archetype": "Vantage co-founder and CEO and FinOps Foundation Governing Board member who unifies multi-cloud, SaaS, CI/CD, and AI token telemetry into developer-accessible cost attribution",
-      "teams": [
-        "engineering-super-intelligence"
-      ],
-      "home_team": "engineering",
-      "cell": "finops-cost",
-      "cell_role": "specialist",
-      "status": "active",
-      "affiliations_2026": [
-        "Vantage (Co-founder and CEO)",
-        "FinOps Foundation (Governing Board Member)"
-      ],
-      "domains": [
-        "multi-cloud and SaaS cost observability",
-        "AI token spend attribution and OpenTelemetry FinOps",
-        "Model Context Protocol and agentic FinOps workflows",
-        "CI/CD and developer infrastructure cost optimization",
-        "automated cloud commitment management"
-      ],
-      "pairs_well_with": [],
-      "productive_conflict_with": [],
-      "sources_count": 9,
-      "recent_signal_12mo_count": 2,
-      "persistent_signals_count": 0,
-      "public_stances_count": 3,
-      "confidence": 0.9,
-      "last_verified": "",
-      "voice_style_excerpt": "Pragmatic product-builder CEO who translates sprawling multi-cloud, SaaS, CI/CD, and AI token billing feeds into structured developer and finance telemetry. [ex",
-      "file_path": "superintelligence/engineering/personas/ben-schaechter.md",
-      "research_dir": "superintelligence/engineering/research/ben-schaechter/"
     },
     "ben-treynor-sloss": {
       "slug": "ben-treynor-sloss",

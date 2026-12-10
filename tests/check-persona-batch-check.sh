@@ -379,6 +379,254 @@ PY
   else
     fail_ "[$sh_bin] missing file arg expected exit 2, got $rc: $out"
   fi
+
+  # Cases 5a-5j: Synthetic date-gate fixture (made-up person, fixed pinned date, 0 network)
+  date_repo="$TMP_DIR/date-repo-$RANDOM"
+  make_temp_repo "$date_repo"
+  "$REAL_PYTHON3" - "$date_repo/systems/superintelligence/gtm/registry.json" <<'PY'
+import json, pathlib, sys
+p = pathlib.Path(sys.argv[1])
+data = json.loads(p.read_text(encoding="utf-8"))
+data["personas"]["maya-kestrel"] = {"slug": "maya-kestrel", "cell": "demand-generation"}
+p.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+PY
+
+  write_synth_persona() {
+    local dst_md="$1"
+    local aff_line="$2"
+    local sig1_date="$3"
+    local sig2_date="$4"
+    local sig2_block=""
+    if [ "$sig2_date" = "__UNDATED__" ]; then
+      sig2_block=$(printf '  - title: "Kestrel on Synthetic Metrics"\n    url: https://example.invalid/post-2')
+    else
+      sig2_block=$(printf '  - title: "Kestrel on Synthetic Metrics"\n    date: "%s"\n    url: https://example.invalid/post-2' "$sig2_date")
+    fi
+    cat > "$dst_md" <<EOF
+---
+slug: maya-kestrel
+teams: [gtm-super-intelligence]
+home_team: gtm-super-intelligence
+cell: demand-generation
+cell_role: specialist
+real_name: Maya Kestrel
+archetype: Synthetic pricing analyst used strictly for offline test verification
+status: active
+affiliations_2026:
+  - Northstar Labs (Principal Analyst)
+past_affiliations:
+  - ${aff_line}
+domains:
+  - synthetic demand modeling
+signature_moves:
+  - Model unit economics before scaling spend
+public_stances:
+  - stance: "Synthetic cohorts should be tested against fixed baselines."
+    evidence_url: https://example.invalid/bio
+voice_style: Clear analytical style. [extrapolated]
+confidence: 0.9
+sources:
+  - https://example.invalid/bio
+  - https://example.invalid/1999.01234
+  - https://example.invalid/post-1
+  - https://example.invalid/post-2
+canonical_works:
+  - title: "Synthetic Demand Guide"
+    kind: book
+    year: 2022
+    url: https://example.invalid/bio
+recent_signal_12mo:
+  - title: "Kestrel Releases Synthetic Benchmark"
+    date: "${sig1_date}"
+    url: https://example.invalid/post-1
+${sig2_block}
+---
+
+# Maya Kestrel
+
+> *Illustrative AI persona — not affiliated with or endorsed by the person named. Synthesized from public writings, talks, and documented positions.*
+
+Maya Kestrel leads synthetic demand analysis at Northstar Labs.
+EOF
+  }
+
+  synth_md="$date_repo/systems/superintelligence/gtm/personas/maya-kestrel.md"
+  ev_base="$TMP_DIR/date-ev-$RANDOM"
+  mkdir -p "$ev_base/maya-kestrel"
+
+  write_synth_claims() {
+    local app_quote="$1"
+    cat > "$ev_base/maya-kestrel/claims.tsv" <<EOF
+c01	Harbor Institute appointment	https://example.invalid/bio	${app_quote}
+c02	Canonical book year	https://example.invalid/bio	Published Synthetic Demand Guide in 2022.
+EOF
+  }
+
+  write_synth_manifest() {
+    cat > "$ev_base/manifest.tsv"
+  }
+
+  # Case 5a (GREEN): single exact range (two-digit end year expanded) + in-window full dates
+  write_synth_persona "$synth_md" "Harbor Institute (Senior Fellow, 2018-2021)" "2026-04-10" "2025-06-15"
+  write_synth_claims "Senior Fellow at Harbor Institute, 2018-21"
+  write_synth_manifest <<'EOF'
+2026-06-15T12:00:00Z	maya-kestrel	bio.html	https://example.invalid/bio	200	https://example.invalid/bio	text/html	100
+EOF
+  out=$(cd "$date_repo" && STUB_LINKS_RC=0 STUB_CURL_RC=0 STUB_ROUTER_RC=0 \
+    COCO_EMBED_URL="http://127.0.0.1:11434/v1/embeddings" \
+    "$sh_bin" scripts/persona-batch-check.sh --evidence-dir "$ev_base" gtm systems/superintelligence/gtm/personas/maya-kestrel.md 2>&1)
+  rc=$?
+  if [ "$rc" -eq 0 ] \
+     && printf '%s\n' "$out" | grep -q "^ok dates$" \
+     && printf '%s\n' "$out" | grep -q "pinned_date=2026-06-15" \
+     && printf '%s\n' "$out" | grep -q "checked=4 failed=0"; then
+    pass "[$sh_bin] date gate GREEN: exact range + in-window full date -> exit 0"
+  else
+    fail_ "[$sh_bin] date gate GREEN exact case failed (rc=$rc): $out"
+  fi
+
+  # Case 5b (GREEN): two-date manifest span uses latest date (2026-06-15, not 2026-06-10) + spaced en-dash
+  write_synth_persona "$synth_md" "Harbor Institute (Senior Fellow, 2018-2021)" "2026-06-12" "2025-06-15"
+  write_synth_claims "Senior Fellow at Harbor Institute, 2018 – 2021"
+  write_synth_manifest <<'EOF'
+2026-06-10T09:00:00Z	maya-kestrel	bio.html	https://example.invalid/bio	200	https://example.invalid/bio	text/html	100
+2026-06-10T09:01:00Z	maya-kestrel	post1.html	https://example.invalid/post-1	200	https://example.invalid/post-1	text/html	100
+2026-06-15T12:00:00Z	maya-kestrel	post2.html	https://example.invalid/post-2	200	https://example.invalid/post-2	text/html	100
+EOF
+  out=$(cd "$date_repo" && STUB_LINKS_RC=0 STUB_CURL_RC=0 STUB_ROUTER_RC=0 \
+    COCO_EMBED_URL="http://127.0.0.1:11434/v1/embeddings" \
+    "$sh_bin" scripts/persona-batch-check.sh --evidence-dir "$ev_base" gtm systems/superintelligence/gtm/personas/maya-kestrel.md 2>&1)
+  rc=$?
+  if [ "$rc" -eq 0 ] \
+     && printf '%s\n' "$out" | grep -q "^ok dates$" \
+     && printf '%s\n' "$out" | grep -q "pinned_date=2026-06-15" \
+     && printf '%s\n' "$out" | grep -q "2026-06-10" \
+     && printf '%s\n' "$out" | grep -q "2026-06-15"; then
+    pass "[$sh_bin] date gate GREEN: two-date manifest span uses latest date -> exit 0"
+  else
+    fail_ "[$sh_bin] date gate GREEN two-date span failed (rc=$rc): $out"
+  fi
+
+  # Case 5c (RED): stretched range (2018-2023 vs quote 2018-2021)
+  write_synth_persona "$synth_md" "Harbor Institute (Senior Fellow, 2018-2023)" "2026-04-10" "2026-05-01"
+  write_synth_claims "Senior Fellow at Harbor Institute, 2018-2021"
+  write_synth_manifest <<'EOF'
+2026-06-15T12:00:00Z	maya-kestrel	bio.html	https://example.invalid/bio	200	https://example.invalid/bio	text/html	100
+EOF
+  out=$(cd "$date_repo" && STUB_LINKS_RC=0 STUB_CURL_RC=0 STUB_ROUTER_RC=0 \
+    COCO_EMBED_URL="http://127.0.0.1:11434/v1/embeddings" \
+    "$sh_bin" scripts/persona-batch-check.sh --evidence-dir "$ev_base" gtm systems/superintelligence/gtm/personas/maya-kestrel.md 2>&1)
+  rc=$?
+  if [ "$rc" -eq 1 ] && printf '%s\n' "$out" | grep -q "^FAIL dates:" && printf '%s\n' "$out" | grep -q "2018-2023"; then
+    pass "[$sh_bin] date gate RED: stretched range fails -> exit 1"
+  else
+    fail_ "[$sh_bin] date gate RED stretched range failed (rc=$rc): $out"
+  fi
+
+  # Case 5d (RED): quote holding two appointments
+  write_synth_persona "$synth_md" "Harbor Institute (Senior Fellow, 2018-2021)" "2026-04-10" "2026-05-01"
+  write_synth_claims "Senior Fellow, 2018-2021; Director, 2021-2024"
+  out=$(cd "$date_repo" && STUB_LINKS_RC=0 STUB_CURL_RC=0 STUB_ROUTER_RC=0 \
+    COCO_EMBED_URL="http://127.0.0.1:11434/v1/embeddings" \
+    "$sh_bin" scripts/persona-batch-check.sh --evidence-dir "$ev_base" gtm systems/superintelligence/gtm/personas/maya-kestrel.md 2>&1)
+  rc=$?
+  if [ "$rc" -eq 1 ] && printf '%s\n' "$out" | grep -q "^FAIL dates:" && printf '%s\n' "$out" | grep -q "2018-2021"; then
+    pass "[$sh_bin] date gate RED: quote with two appointments fails -> exit 1"
+  else
+    fail_ "[$sh_bin] date gate RED two-appointment quote failed (rc=$rc): $out"
+  fi
+
+  # Case 5e (RED): recent_signal_12mo item 4 days before cutoff (2025-06-11 vs cutoff 2025-06-15)
+  write_synth_persona "$synth_md" "Harbor Institute (Senior Fellow, 2018-2021)" "2026-04-10" "2025-06-11"
+  write_synth_claims "Senior Fellow at Harbor Institute, 2018-2021"
+  out=$(cd "$date_repo" && STUB_LINKS_RC=0 STUB_CURL_RC=0 STUB_ROUTER_RC=0 \
+    COCO_EMBED_URL="http://127.0.0.1:11434/v1/embeddings" \
+    "$sh_bin" scripts/persona-batch-check.sh --evidence-dir "$ev_base" gtm systems/superintelligence/gtm/personas/maya-kestrel.md 2>&1)
+  rc=$?
+  if [ "$rc" -eq 1 ] && printf '%s\n' "$out" | grep -q "^FAIL dates:" && printf '%s\n' "$out" | grep -q "2025-06-11"; then
+    pass "[$sh_bin] date gate RED: item 4 days before cutoff fails -> exit 1"
+  else
+    fail_ "[$sh_bin] date gate RED 4-days-before-cutoff failed (rc=$rc): $out"
+  fi
+
+  # Case 5f (RED): straddling month (2025-06 against cutoff 2025-06-15)
+  write_synth_persona "$synth_md" "Harbor Institute (Senior Fellow, 2018-2021)" "2026-04-10" "2025-06"
+  out=$(cd "$date_repo" && STUB_LINKS_RC=0 STUB_CURL_RC=0 STUB_ROUTER_RC=0 \
+    COCO_EMBED_URL="http://127.0.0.1:11434/v1/embeddings" \
+    "$sh_bin" scripts/persona-batch-check.sh --evidence-dir "$ev_base" gtm systems/superintelligence/gtm/personas/maya-kestrel.md 2>&1)
+  rc=$?
+  if [ "$rc" -eq 1 ] && printf '%s\n' "$out" | grep -q "^FAIL dates:" && printf '%s\n' "$out" | grep -q "2025-06"; then
+    pass "[$sh_bin] date gate RED: straddling month fails -> exit 1"
+  else
+    fail_ "[$sh_bin] date gate RED straddling month failed (rc=$rc): $out"
+  fi
+
+  # Case 5g (RED): undated recent_signal_12mo item
+  write_synth_persona "$synth_md" "Harbor Institute (Senior Fellow, 2018-2021)" "2026-04-10" "__UNDATED__"
+  out=$(cd "$date_repo" && STUB_LINKS_RC=0 STUB_CURL_RC=0 STUB_ROUTER_RC=0 \
+    COCO_EMBED_URL="http://127.0.0.1:11434/v1/embeddings" \
+    "$sh_bin" scripts/persona-batch-check.sh --evidence-dir "$ev_base" gtm systems/superintelligence/gtm/personas/maya-kestrel.md 2>&1)
+  rc=$?
+  if [ "$rc" -eq 1 ] && printf '%s\n' "$out" | grep -q "^FAIL dates:" && printf '%s\n' "$out" | grep -qi "undated"; then
+    pass "[$sh_bin] date gate RED: undated recent item fails -> exit 1"
+  else
+    fail_ "[$sh_bin] date gate RED undated item failed (rc=$rc): $out"
+  fi
+
+  # Case 5g2 (RED): year-only recent_signal_12mo item
+  write_synth_persona "$synth_md" "Harbor Institute (Senior Fellow, 2018-2021)" "2026-04-10" "2026"
+  out=$(cd "$date_repo" && STUB_LINKS_RC=0 STUB_CURL_RC=0 STUB_ROUTER_RC=0 \
+    COCO_EMBED_URL="http://127.0.0.1:11434/v1/embeddings" \
+    "$sh_bin" scripts/persona-batch-check.sh --evidence-dir "$ev_base" gtm systems/superintelligence/gtm/personas/maya-kestrel.md 2>&1)
+  rc=$?
+  if [ "$rc" -eq 1 ] && printf '%s\n' "$out" | grep -q "^FAIL dates:" && printf '%s\n' "$out" | grep -q "year-only date 2026"; then
+    pass "[$sh_bin] date gate RED: year-only recent item fails -> exit 1"
+  else
+    fail_ "[$sh_bin] date gate RED year-only item failed (rc=$rc): $out"
+  fi
+
+  # Case 5h (RED): missing manifest.tsv -> fails closed with "no pinned date"
+  write_synth_persona "$synth_md" "Harbor Institute (Senior Fellow, 2018-2021)" "2026-04-10" "2026-05-01"
+  rm -f "$ev_base/manifest.tsv"
+  out=$(cd "$date_repo" && STUB_LINKS_RC=0 STUB_CURL_RC=0 STUB_ROUTER_RC=0 \
+    COCO_EMBED_URL="http://127.0.0.1:11434/v1/embeddings" \
+    "$sh_bin" scripts/persona-batch-check.sh --evidence-dir "$ev_base" gtm systems/superintelligence/gtm/personas/maya-kestrel.md 2>&1)
+  rc=$?
+  if [ "$rc" -eq 1 ] && printf '%s\n' "$out" | grep -q "^FAIL dates: no pinned date$"; then
+    pass "[$sh_bin] date gate RED: missing manifest -> FAIL dates: no pinned date, exit 1"
+  else
+    fail_ "[$sh_bin] date gate RED missing manifest failed (rc=$rc): $out"
+  fi
+
+  # Case 5i (RED): manifest with no HTTP 200 rows -> fails closed with "no pinned date"
+  write_synth_manifest <<'EOF'
+2026-06-15T12:00:00Z	maya-kestrel	bio.html	https://example.invalid/bio	404	https://example.invalid/bio	text/html	0
+2026-06-15T12:01:00Z	maya-kestrel	post1.html	https://example.invalid/post-1	403	https://example.invalid/post-1	text/html	0
+EOF
+  out=$(cd "$date_repo" && STUB_LINKS_RC=0 STUB_CURL_RC=0 STUB_ROUTER_RC=0 \
+    COCO_EMBED_URL="http://127.0.0.1:11434/v1/embeddings" \
+    "$sh_bin" scripts/persona-batch-check.sh --evidence-dir "$ev_base" gtm systems/superintelligence/gtm/personas/maya-kestrel.md 2>&1)
+  rc=$?
+  if [ "$rc" -eq 1 ] && printf '%s\n' "$out" | grep -q "^FAIL dates: no pinned date$"; then
+    pass "[$sh_bin] date gate RED: manifest with no 200 rows -> FAIL dates: no pinned date, exit 1"
+  else
+    fail_ "[$sh_bin] date gate RED no-200 manifest failed (rc=$rc): $out"
+  fi
+
+  # Case 5j (RED): manifest with an unparseable date row -> fails closed with "no pinned date"
+  write_synth_manifest <<'EOF'
+2026-06-15T12:00:00Z	maya-kestrel	bio.html	https://example.invalid/bio	200	https://example.invalid/bio	text/html	100
+not-a-date	maya-kestrel	post1.html	https://example.invalid/post-1	200	https://example.invalid/post-1	text/html	100
+EOF
+  out=$(cd "$date_repo" && STUB_LINKS_RC=0 STUB_CURL_RC=0 STUB_ROUTER_RC=0 \
+    COCO_EMBED_URL="http://127.0.0.1:11434/v1/embeddings" \
+    "$sh_bin" scripts/persona-batch-check.sh --evidence-dir "$ev_base" gtm systems/superintelligence/gtm/personas/maya-kestrel.md 2>&1)
+  rc=$?
+  if [ "$rc" -eq 1 ] && printf '%s\n' "$out" | grep -q "^FAIL dates: no pinned date$"; then
+    pass "[$sh_bin] date gate RED: unparseable manifest date row -> FAIL dates: no pinned date, exit 1"
+  else
+    fail_ "[$sh_bin] date gate RED unparseable date row failed (rc=$rc): $out"
+  fi
 done
 
 if [ "$fail" -eq 0 ]; then

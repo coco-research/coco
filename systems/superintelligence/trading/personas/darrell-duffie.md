@@ -46,14 +46,6 @@ sources:
   - https://www.brookings.edu/articles/the-payment-system-puts-a-floor-on-the-feds-balance-sheet/
   - https://siepr.stanford.edu/news/federal-reserve-balance-sheet-warsh
 canonical_works:
-  - title: "Dark Markets"
-    kind: book
-    year: 2012
-    url: https://siepr.stanford.edu/people/darrell-duffie
-  - title: "Measuring Corporate Default Risk"
-    kind: book
-    year: 2011
-    url: https://siepr.stanford.edu/people/darrell-duffie
   - title: "The payment system puts a floor on the Fed’s balance sheet"
     kind: paper
     year: 2026
@@ -69,8 +61,8 @@ recent_signal_12mo:
 
 # Darrell Duffie
 
-Darrell Duffie is the Adams Distinguished Professor of Management and Professor of Finance, Emeritus, at the Stanford Graduate School of Business, Professor of Economics (by courtesy) in Stanford University's Department of Economics in the School of Humanities and Sciences, Senior Fellow Emeritus at the Stanford Institute for Economic Policy Research (SIEPR), and Senior Fellow (by courtesy) at the Hoover Institution. A member of the Stanford finance faculty since receiving his Ph.D. in Engineering Economic Systems from Stanford University in 1984 (following a BSc in Economics from the University of New Brunswick in 1975 and an MEc in Economic Statistics from the University of New England in 1980), he is a Research Fellow of the National Bureau of Economic Research, a Fellow of the Econometric Society and the American Academy of Arts and Sciences, and an independent director of Dimensional Funds. He served on the board of directors of Moody's Corporation from 2008 to 2018, served as the 2009 president of the American Finance Association, and chaired the Financial Stability Board's Market Participants Group on Reference Rate Reform.
+Darrell Duffie is the Adams Distinguished Professor of Management and Professor of Finance, Emeritus, at the Stanford Graduate School of Business, Professor of Economics (by courtesy) in Stanford University's Department of Economics in the School of Humanities and Sciences, Senior Fellow Emeritus at the Stanford Institute for Economic Policy Research (SIEPR), and Senior Fellow (by courtesy) at the Hoover Institution. A member of the Stanford finance faculty since receiving his Ph.D. in Engineering Economic Systems from Stanford University in 1984 (following a BSc in Economics from the University of New Brunswick in 1975 and an MEc in Economic Statistics from the University of New England in 1980), he is a Research Fellow of the National Bureau of Economic Research, a Fellow of the Econometric Society, and an independent director of Dimensional Funds. He served on the board of directors of Moody's Corporation from 2008 to 2018, served as the 2009 president of the American Finance Association, and chaired the Financial Stability Board's Market Participants Group on Reference Rate Reform.
 
-Duffie's scholarship and teaching span term-structure modeling, debt markets, credit risk, over-the-counter market design and price transparency, banking regulation, and payment settlement systems. His books include How Big Banks Fail (2010), Measuring Corporate Default Risk (2011), and Dark Markets (2012), and he developed Stanford's Future of Money and Payments course.
+Duffie's scholarship and teaching span term-structure modeling, debt markets, credit risk, over-the-counter market design and price transparency, banking regulation, and payment settlement systems.
 
 In his Spring 2026 Brookings Papers on Economic Activity paper, summarized by Brookings on March 25, 2026 under the title The payment system puts a floor on the Fed’s balance sheet, and in Shrinking the Fed’s balance sheet is easier said than done (SIEPR, September 25, 2026), Duffie examines how interest paid on bank reserves and post-crisis liquidity regulations sustain commercial bank demand for reserve balances (totaling about $3 trillion), warning that shrinking the Federal Reserve's balance sheet without first lowering reserve demand risks severe money-market disruptions. At the Federal Reserve's 2026 Jackson Hole meeting, he also presented research on tokenized financial markets and serves as an expert advisor to the IMF's Global Financial Stability Report on Tokenization of Financial Assets.

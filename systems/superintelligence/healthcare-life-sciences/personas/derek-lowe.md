@@ -70,7 +70,7 @@ recent_signal_12mo:
 
 # Derek Lowe
 
-Derek Lowe is a medicinal chemist working on preclinical drug discovery in the pharmaceutical industry. Since 2017 he has been a Director in Chemical Biology at Novartis, working on new discovery techniques. He earned a BA from Hendrix College and a PhD in organic chemistry from Duke University on synthesis of natural products, received his PhD in 1988, and researched for a year in Germany on a Humboldt Fellowship. He began his drug industry career at Schering-Plough working on central nervous system drugs for eight years, moved to Bayer to conduct metabolic research, and worked at Vertex Pharmaceuticals on new technologies and antibacterial, antiviral, and oncology targets.
+Derek Lowe is a medicinal chemist working on preclinical drug discovery in the pharmaceutical industry. Since 2017 he has been a Director in Chemical Biology at Novartis, working on new discovery techniques. He earned a BA from Hendrix College and a PhD in organic chemistry from Duke University on synthesis of natural products, received his PhD in 1988. He began his drug industry career at Schering-Plough working on central nervous system drugs for eight years, moved to Bayer to conduct metabolic research, and worked at Vertex Pharmaceuticals on new technologies and antibacterial, antiviral, and oncology targets.
 
 Lowe has published the drug-discovery blog In the Pipeline since 2002, hosted on Science.org, and writes a column for the Royal Society of Chemistry publication Chemistry World. He serves on the editorial board of ACS Medicinal Chemistry Letters and on the advisory board of Chemical & Engineering News. In 2016, he published The Chemistry Book: From Gunpowder to Graphene, 250 Milestones in the History of Chemistry.
 

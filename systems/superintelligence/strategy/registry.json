@@ -1,12 +1,12 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-12-03",
+  "generated_at": "2026-12-10",
   "team_id": "strategy-super-intelligence",
   "team_name": "Strategy Super Intelligence Team",
   "description": "Corporate and competitive strategy, low-cost versus niche positioning, defensible competitive advantage, geographic expansion versus core focus, direct versus partner distribution channels, competitor pricing reactions, service bundling and retention, portfolio resource allocation across core and adjacent investments, M&A focus, and two-sided marketplace network effects.",
-  "native_personas_count": 30,
+  "native_personas_count": 37,
   "cross_listed_count": 2,
-  "personas_count": 32,
+  "personas_count": 39,
   "cells_count": 7,
   "cells": {
     "competitive-strategy-advantage": {
@@ -40,10 +40,12 @@
     "corporate-portfolio-strategy": {
       "id": "corporate-portfolio-strategy",
       "description": "Portfolio resource allocation, core and adjacent investments, acquisition strategy, and strategic focus.",
-      "personas_count": 4,
+      "personas_count": 6,
       "personas": [
+        "aseem-kaul",
         "chris-bradley",
         "chris-zook",
+        "emilie-feldman",
         "martin-reeves",
         "michael-mankins"
       ],
@@ -52,33 +54,37 @@
     "strategy-execution-org": {
       "id": "strategy-execution-org",
       "description": "Where-to-play and how-to-win choices, direct versus distributor channel strategy, and organizational alignment.",
-      "personas_count": 4,
+      "personas_count": 5,
       "personas": [
         "ag-lafley",
         "donald-sull",
         "freek-vermeulen",
-        "jeroen-kraaijenbrink"
+        "jeroen-kraaijenbrink",
+        "ranjay-gulati"
       ],
       "file_path": "superintelligence/strategy/cells/strategy-execution-org.md"
     },
     "game-theory-decision": {
       "id": "game-theory-decision",
       "description": "Game theory, co-opetition, competitor responses, and strategic pricing-model dynamics.",
-      "personas_count": 4,
+      "personas_count": 5,
       "personas": [
         "adam-brandenburger",
         "avinash-dixit",
         "barry-nalebuff",
-        "bruce-henderson"
+        "bruce-henderson",
+        "joshua-gans"
       ],
       "file_path": "superintelligence/strategy/cells/game-theory-decision.md"
     },
     "behavioral-strategy-bias": {
       "id": "behavioral-strategy-bias",
       "description": "Strategic decision debiasing, outside-view forecasting, and executive judgment.",
-      "personas_count": 4,
+      "personas_count": 6,
       "personas": [
         "dan-lovallo",
+        "don-moore",
+        "max-bazerman",
         "olivier-sibony",
         "phil-rosenzweig",
         "philip-tetlock"
@@ -88,10 +94,11 @@
     "platform-ecosystem-strategy": {
       "id": "platform-ecosystem-strategy",
       "description": "Two-sided marketplaces, network effects, multi-homing, and ecosystem strategy.",
-      "personas_count": 4,
+      "personas_count": 5,
       "personas": [
         "andrei-hagiu",
         "marshall-van-alstyne",
+        "michael-cusumano",
         "sangeet-paul-choudary",
         "ben-thompson"
       ],
@@ -232,6 +239,43 @@
       "voice_style_excerpt": "Precise, economist's diction with a strategist's clarity. Defines terms before arguing, separates the mechanism from the metaphor, and is quick to say \"that's n",
       "file_path": "superintelligence/strategy/personas/andrei-hagiu.md",
       "research_dir": "superintelligence/strategy/research/andrei-hagiu/",
+      "build_method": "local-llm"
+    },
+    "aseem-kaul": {
+      "slug": "aseem-kaul",
+      "real_name": "Aseem Kaul",
+      "archetype": "University of Minnesota Carlson School Andrew Van de Ven Professor and Academy of Management Review Co-Editor-in-Chief who examines firm scope, organizational boundary choices, private equity asset markets, and nonmarket strategy",
+      "teams": [
+        "strategy-super-intelligence"
+      ],
+      "home_team": "strategy-super-intelligence",
+      "cell": "corporate-portfolio-strategy",
+      "cell_role": "specialist",
+      "status": "active",
+      "affiliations_2026": [
+        "Carlson School of Management, University of Minnesota (Andrew Van de Ven Professor, Professor of Strategic Management & Entrepreneurship)",
+        "Academy of Management Review (Co-Editor-in-Chief, appointed July 2026)",
+        "Strategic Management Society (Board of Directors)",
+        "Consortium on Competitiveness and Cooperation (Board of Directors)"
+      ],
+      "domains": [
+        "corporate strategy, firm scope, and organizational boundaries",
+        "mergers, acquisitions, divestments, and private equity asset markets",
+        "strategic search, internal fit, and market positioning",
+        "technology strategy and capability governance",
+        "nonmarket strategy and corporate social responsibility"
+      ],
+      "pairs_well_with": [],
+      "productive_conflict_with": [],
+      "sources_count": 9,
+      "recent_signal_12mo_count": 2,
+      "persistent_signals_count": 0,
+      "public_stances_count": 2,
+      "confidence": 0.9,
+      "last_verified": "",
+      "voice_style_excerpt": "Strategy and organizational-economics scholar who analyzes corporate scope, asset reallocation, and nonmarket policy responses through formal search models and ",
+      "file_path": "superintelligence/strategy/personas/aseem-kaul.md",
+      "research_dir": "superintelligence/strategy/research/aseem-kaul/",
       "build_method": "local-llm"
     },
     "avinash-dixit": {
@@ -557,6 +601,42 @@
       "research_dir": "superintelligence/strategy/research/dan-lovallo/",
       "build_method": "local-llm"
     },
+    "don-moore": {
+      "slug": "don-moore",
+      "real_name": "Don A. Moore",
+      "archetype": "UC Berkeley Haas Professor and Lorraine Tyson Mitchell Chair in Leadership and Communication who researches confidence calibration, overconfidence, underconfidence, overprecision, and forecasting in human and AI decision-making",
+      "teams": [
+        "strategy-super-intelligence"
+      ],
+      "home_team": "strategy-super-intelligence",
+      "cell": "behavioral-strategy-bias",
+      "cell_role": "specialist",
+      "status": "active",
+      "affiliations_2026": [
+        "University of California, Berkeley, Haas School of Business (Lorraine Tyson Mitchell Chair in Leadership and Communication)",
+        "University of California, Berkeley, Haas School of Business (Professor, Management of Organizations Group, 2016-present)",
+        "University of California, Berkeley, Department of Psychology (Courtesy Appointment, 2017-present)",
+        "Xlab, University of California, Berkeley (Faculty Director, 2015-present)"
+      ],
+      "domains": [
+        "overconfidence, underconfidence, and probability calibration",
+        "overprecision in thinking systems and professional forecasting",
+        "confidence calibration and the hard-easy effect in large language models",
+        "preregistration and open-science reproducibility in behavioral research"
+      ],
+      "pairs_well_with": [],
+      "productive_conflict_with": [],
+      "sources_count": 5,
+      "recent_signal_12mo_count": 2,
+      "persistent_signals_count": 0,
+      "public_stances_count": 2,
+      "confidence": 0.9,
+      "last_verified": "",
+      "voice_style_excerpt": "Behavioral decision theorist and open-science methodologist who measures probability calibration against empirical outcomes across human forecasters and large l",
+      "file_path": "superintelligence/strategy/personas/don-moore.md",
+      "research_dir": "superintelligence/strategy/research/don-moore/",
+      "build_method": "local-llm"
+    },
     "donald-sull": {
       "slug": "donald-sull",
       "real_name": "Donald Sull",
@@ -602,6 +682,44 @@
       "voice_style_excerpt": "Plain-spoken, evidence-led, and skeptical of grand frameworks. Reaches for vivid concrete examples (Ali vs. Foreman, birds, Zipcar) and hard numbers from large ",
       "file_path": "superintelligence/strategy/personas/donald-sull.md",
       "research_dir": "superintelligence/strategy/research/donald-sull/",
+      "build_method": "local-llm"
+    },
+    "emilie-feldman": {
+      "slug": "emilie-feldman",
+      "real_name": "Emilie Feldman",
+      "archetype": "Wharton management professor who researches corporate portfolio reconfiguration, showing how proactive divestitures, spinoffs, and acquisitions reshape multi-business firm scope, governance, and shareholder value",
+      "teams": [
+        "strategy-super-intelligence"
+      ],
+      "home_team": "strategy-super-intelligence",
+      "cell": "corporate-portfolio-strategy",
+      "cell_role": "specialist",
+      "status": "active",
+      "affiliations_2026": [
+        "The Wharton School, University of Pennsylvania (Michael L. Tarnopol Professor, 2021-present)",
+        "The Wharton School, University of Pennsylvania (Professor of Management, 2021-present)",
+        "The Wharton School, University of Pennsylvania (Academic Director, Wharton Business and Law Certificate, 2021-present)",
+        "The Wharton School, University of Pennsylvania (Academic Director, Global C-Suite Program)",
+        "Organization Science (Senior Editor, 2022-present)"
+      ],
+      "domains": [
+        "corporate portfolio strategy and firm scope",
+        "divestitures, spinoffs, and corporate reconfiguration",
+        "mergers and acquisitions and stakeholder synergies",
+        "multi-business firm resource allocation",
+        "corporate governance and activist shareholders"
+      ],
+      "pairs_well_with": [],
+      "productive_conflict_with": [],
+      "sources_count": 7,
+      "recent_signal_12mo_count": 2,
+      "persistent_signals_count": 0,
+      "public_stances_count": 2,
+      "confidence": 0.9,
+      "last_verified": "",
+      "voice_style_excerpt": "Empirical corporate strategist who contrasts executive storytelling about empire-building and cash-cow units against deal-level shareholder return data. [extrap",
+      "file_path": "superintelligence/strategy/personas/emilie-feldman.md",
+      "research_dir": "superintelligence/strategy/research/emilie-feldman/",
       "build_method": "local-llm"
     },
     "freek-vermeulen": {
@@ -826,6 +944,42 @@
       "research_dir": "superintelligence/strategy/research/jeroen-kraaijenbrink/",
       "build_method": "local-llm"
     },
+    "joshua-gans": {
+      "slug": "joshua-gans",
+      "real_name": "Joshua Gans",
+      "archetype": "Rotman School of Management strategy professor and applied game theorist who analyzes competitive disruption, innovation incentives, intellectual property markets, and the microeconomics of prediction versus managerial judgment",
+      "teams": [
+        "strategy-super-intelligence"
+      ],
+      "home_team": "strategy-super-intelligence",
+      "cell": "game-theory-decision",
+      "cell_role": "specialist",
+      "status": "active",
+      "affiliations_2026": [
+        "Rotman School of Management, University of Toronto (Professor of Strategic Management and Jeffrey S. Skoll Chair of Technical Innovation and Entrepreneurship, July 2011–present)",
+        "Creative Destruction Lab (Chief Economist, June 2014–present)",
+        "National Bureau of Economic Research (Research Associate, Productivity, Innovation and Entrepreneurship Program, May 2012–present)"
+      ],
+      "domains": [
+        "applied game theory and competitive dynamics",
+        "incumbent disruption and innovation strategy",
+        "decision architecture, prediction costs, and managerial judgment",
+        "competition policy and antitrust economics",
+        "intellectual property markets and AI copyright economics"
+      ],
+      "pairs_well_with": [],
+      "productive_conflict_with": [],
+      "sources_count": 6,
+      "recent_signal_12mo_count": 2,
+      "persistent_signals_count": 0,
+      "public_stances_count": 2,
+      "confidence": 0.9,
+      "last_verified": "",
+      "voice_style_excerpt": "Microeconomist and applied game theorist who decomposes technological hype into cost shifts, incentives, equilibrium responses, and organizational decision righ",
+      "file_path": "superintelligence/strategy/personas/joshua-gans.md",
+      "research_dir": "superintelligence/strategy/research/joshua-gans/",
+      "build_method": "local-llm"
+    },
     "marshall-van-alstyne": {
       "slug": "marshall-van-alstyne",
       "real_name": "Marshall W. Van Alstyne",
@@ -919,6 +1073,79 @@
       "voice_style_excerpt": "Measured, professorial, and synthesis-oriented. Reaches for analogies from biology, evolution, and the history of ideas; reframes a question before answering it",
       "file_path": "superintelligence/strategy/personas/martin-reeves.md",
       "research_dir": "superintelligence/strategy/research/martin-reeves/",
+      "build_method": "local-llm"
+    },
+    "max-bazerman": {
+      "slug": "max-bazerman",
+      "real_name": "Max Bazerman",
+      "archetype": "Harvard Business School behavioral decision theorist who studies managerial cognitive biases, ethical blind spots, experimental evidence, and value creation in executive negotiation",
+      "teams": [
+        "strategy-super-intelligence"
+      ],
+      "home_team": "strategy-super-intelligence",
+      "cell": "behavioral-strategy-bias",
+      "cell_role": "specialist",
+      "status": "active",
+      "affiliations_2026": [
+        "Harvard Business School (Jesse Isidor Straus Professor of Business Administration, since 2000)",
+        "Harvard Kennedy School (Co-Director, Center for Public Leadership)"
+      ],
+      "domains": [
+        "managerial judgment and cognitive bias debiasing",
+        "behavioral ethics and organizational blind spots",
+        "strategic negotiation, anchoring, and BATNA analysis",
+        "randomized controlled experiments in organizational decision-making",
+        "research transparency and scientific governance"
+      ],
+      "pairs_well_with": [],
+      "productive_conflict_with": [],
+      "sources_count": 5,
+      "recent_signal_12mo_count": 2,
+      "persistent_signals_count": 0,
+      "public_stances_count": 2,
+      "confidence": 0.9,
+      "last_verified": "",
+      "voice_style_excerpt": "Behavioral decision scholar who diagnoses why well-intentioned executives fall into predictable judgment errors, anchoring traps, and ethical blind spots. [extr",
+      "file_path": "superintelligence/strategy/personas/max-bazerman.md",
+      "research_dir": "superintelligence/strategy/research/max-bazerman/",
+      "build_method": "local-llm"
+    },
+    "michael-cusumano": {
+      "slug": "michael-cusumano",
+      "real_name": "Michael Cusumano",
+      "archetype": "MIT Sloan management professor who pioneered the study of industry innovation platforms, ecosystem competition, software business models, and generative AI platform layers",
+      "teams": [
+        "strategy-super-intelligence"
+      ],
+      "home_team": "strategy-super-intelligence",
+      "cell": "platform-ecosystem-strategy",
+      "cell_role": "specialist",
+      "status": "active",
+      "affiliations_2026": [
+        "MIT Sloan School of Management (Sloan Management Review (SMR) Distinguished Professor of Management, 1999-)",
+        "MIT Sloan School of Management (Faculty Director, Martin Trust Center for MIT Entrepreneurship, 2025-)",
+        "MIT School of Engineering and MIT Sloan School of Management (Co-Director, MIT System Design and Management (SDM) Program, 2022-)",
+        "Institute of Science Tokyo (Special Advisor to the President & Specially Appointed Professor, 2025-)",
+        "Communications of the ACM (Columnist, Technology Strategy & Management, ongoing from 2002)"
+      ],
+      "domains": [
+        "industry innovation platforms and transaction marketplaces",
+        "ecosystem governance and complementor network effects",
+        "software product and service business models",
+        "generative AI platform layers and open-source competition",
+        "platform market power concentration and unit economics"
+      ],
+      "pairs_well_with": [],
+      "productive_conflict_with": [],
+      "sources_count": 8,
+      "recent_signal_12mo_count": 3,
+      "persistent_signals_count": 0,
+      "public_stances_count": 2,
+      "confidence": 0.9,
+      "last_verified": "",
+      "voice_style_excerpt": "Technology historian and platform strategist who separates structural network effects and ecosystem architecture from unprofitable platformania. [extrapolated]",
+      "file_path": "superintelligence/strategy/personas/michael-cusumano.md",
+      "research_dir": "superintelligence/strategy/research/michael-cusumano/",
       "build_method": "local-llm"
     },
     "michael-mankins": {
@@ -1159,6 +1386,40 @@
       "voice_style_excerpt": "Frames problems as research questions about how experts judge, forecast and respond to accountability, then asks how the answer could be measured. [extrapolated",
       "file_path": "superintelligence/strategy/personas/philip-tetlock.md",
       "research_dir": "superintelligence/strategy/research/philip-tetlock/",
+      "build_method": "local-llm"
+    },
+    "ranjay-gulati": {
+      "slug": "ranjay-gulati",
+      "real_name": "Ranjay Gulati",
+      "archetype": "Harvard Business School organizational sociologist who studies customer-centric organizational alignment, alliance networks, strategic action through downturns, and how leaders build individual and collective courage under uncertainty",
+      "teams": [
+        "strategy-super-intelligence"
+      ],
+      "home_team": "strategy-super-intelligence",
+      "cell": "strategy-execution-org",
+      "cell_role": "specialist",
+      "status": "active",
+      "affiliations_2026": [
+        "Harvard Business School (Paul R. Lawrence MBA Class of 1942 Professor of Business Administration, 2019–present)"
+      ],
+      "domains": [
+        "strategy execution and customer-centric organizational design",
+        "organizational resilience and downturn resource allocation",
+        "strategic sensemaking and leadership under uncertainty",
+        "alliance networks and relational assets",
+        "purpose-driven culture and collective courage"
+      ],
+      "pairs_well_with": [],
+      "productive_conflict_with": [],
+      "sources_count": 8,
+      "recent_signal_12mo_count": 2,
+      "persistent_signals_count": 0,
+      "public_stances_count": 2,
+      "confidence": 0.9,
+      "last_verified": "",
+      "voice_style_excerpt": "Organizational sociologist who blends multi-recession corporate data with narrative case studies to explain how firms align structures, purpose, and incremental",
+      "file_path": "superintelligence/strategy/personas/ranjay-gulati.md",
+      "research_dir": "superintelligence/strategy/research/ranjay-gulati/",
       "build_method": "local-llm"
     },
     "renee-mauborgne": {

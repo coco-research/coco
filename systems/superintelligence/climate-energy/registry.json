@@ -1,17 +1,18 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-12-02",
+  "generated_at": "2026-12-10",
   "team_id": "climate-energy-super-intelligence",
   "team_name": "Climate & Energy Super Intelligence Team",
   "description": "Climate science, clean energy transition, electric power grids, battery storage, heat pumps and electrification, industrial decarbonization, methane and emissions mitigation, carbon removal and carbon markets, lifecycle assessment, circular materials and waste reduction, ESG reporting, and environmental regulation.",
-  "personas_count": 34,
+  "personas_count": 40,
   "cells_count": 7,
   "cells": {
     "carbon-markets-climate-finance": {
       "id": "carbon-markets-climate-finance",
       "description": "Carbon markets, offset integrity, durable carbon removal, and climate transition finance.",
-      "personas_count": 5,
+      "personas_count": 6,
       "personas": [
+        "barbara-haya",
         "charlotte-streck",
         "christiana-figueres",
         "henry-derwent",
@@ -23,23 +24,25 @@
     "climate-modeling-science": {
       "id": "climate-modeling-science",
       "description": "Climate modeling, atmospheric physics, emissions pathways, and warming attribution.",
-      "personas_count": 5,
+      "personas_count": 6,
       "personas": [
         "friederike-otto",
         "gavin-schmidt",
         "joeri-rogelj",
         "katharine-hayhoe",
-        "michael-mann"
+        "michael-mann",
+        "zeke-hausfather"
       ],
       "file_path": "superintelligence/climate-energy/cells/climate-modeling-science.md"
     },
     "energy-transition-renewables": {
       "id": "energy-transition-renewables",
       "description": "Solar, wind, heat pumps, electrification, industrial process heat, and renewable economics.",
-      "personas_count": 5,
+      "personas_count": 6,
       "personas": [
         "amory-lovins",
         "fatih-birol",
+        "hannah-ritchie",
         "kelly-gallagher",
         "michael-liebreigh",
         "tony-seba"
@@ -49,12 +52,13 @@
     "environmental-policy-regulation": {
       "id": "environmental-policy-regulation",
       "description": "Environmental regulation, methane abatement, water and land use, and emissions standards.",
-      "personas_count": 5,
+      "personas_count": 6,
       "personas": [
         "gina-mccarthy",
         "johan-rockstrom",
         "leah-stokes",
         "mary-robinson",
+        "meredith-fowlie",
         "michael-greenstone"
       ],
       "file_path": "superintelligence/climate-energy/cells/environmental-policy-regulation.md"
@@ -62,12 +66,13 @@
     "esg-corporate-sustainability": {
       "id": "esg-corporate-sustainability",
       "description": "Corporate sustainability reporting, greenhouse gas inventories, Scope 1-3 accounting, and ESG materiality.",
-      "personas_count": 5,
+      "personas_count": 6,
       "personas": [
         "alex-edmans",
         "george-serafeim",
         "rebecca-henderson",
         "robert-eccles",
+        "shivaram-rajgopal",
         "tensie-whelan"
       ],
       "file_path": "superintelligence/climate-energy/cells/esg-corporate-sustainability.md"
@@ -75,12 +80,13 @@
     "grid-infrastructure-storage": {
       "id": "grid-infrastructure-storage",
       "description": "Electric power grids, renewable balancing, battery chemistries, utility storage, and fleet charging infrastructure.",
-      "personas_count": 4,
+      "personas_count": 5,
       "personas": [
         "jesse-jenkins",
         "jigar-shah",
         "mateo-jaramillo",
-        "ramez-naam"
+        "ramez-naam",
+        "shirley-meng"
       ],
       "file_path": "superintelligence/climate-energy/cells/grid-infrastructure-storage.md"
     },
@@ -110,6 +116,12 @@
       "real_name": "Amory B. Lovins",
       "cell": "energy-transition-renewables",
       "file_path": "superintelligence/climate-energy/personas/amory-lovins.md"
+    },
+    "barbara-haya": {
+      "slug": "barbara-haya",
+      "real_name": "Barbara Haya",
+      "cell": "carbon-markets-climate-finance",
+      "file_path": "superintelligence/climate-energy/personas/barbara-haya.md"
     },
     "charlotte-streck": {
       "slug": "charlotte-streck",
@@ -158,6 +170,12 @@
       "real_name": "Gina McCarthy",
       "cell": "environmental-policy-regulation",
       "file_path": "superintelligence/climate-energy/personas/gina-mccarthy.md"
+    },
+    "hannah-ritchie": {
+      "slug": "hannah-ritchie",
+      "real_name": "Hannah Ritchie",
+      "cell": "energy-transition-renewables",
+      "file_path": "superintelligence/climate-energy/personas/hannah-ritchie.md"
     },
     "henry-derwent": {
       "slug": "henry-derwent",
@@ -231,6 +249,12 @@
       "cell": "grid-infrastructure-storage",
       "file_path": "superintelligence/climate-energy/personas/mateo-jaramillo.md"
     },
+    "meredith-fowlie": {
+      "slug": "meredith-fowlie",
+      "real_name": "Meredith Fowlie",
+      "cell": "environmental-policy-regulation",
+      "file_path": "superintelligence/climate-energy/personas/meredith-fowlie.md"
+    },
     "michael-greenstone": {
       "slug": "michael-greenstone",
       "real_name": "Michael Greenstone",
@@ -285,6 +309,18 @@
       "cell": "sustainability-tech-circularity",
       "file_path": "superintelligence/climate-energy/personas/roland-geyer.md"
     },
+    "shirley-meng": {
+      "slug": "shirley-meng",
+      "real_name": "Y. Shirley Meng",
+      "cell": "grid-infrastructure-storage",
+      "file_path": "superintelligence/climate-energy/personas/shirley-meng.md"
+    },
+    "shivaram-rajgopal": {
+      "slug": "shivaram-rajgopal",
+      "real_name": "Shivaram Rajgopal",
+      "cell": "esg-corporate-sustainability",
+      "file_path": "superintelligence/climate-energy/personas/shivaram-rajgopal.md"
+    },
     "tensie-whelan": {
       "slug": "tensie-whelan",
       "real_name": "Tensie Whelan",
@@ -302,6 +338,12 @@
       "real_name": "William McDonough",
       "cell": "sustainability-tech-circularity",
       "file_path": "superintelligence/climate-energy/personas/william-mcdonough.md"
+    },
+    "zeke-hausfather": {
+      "slug": "zeke-hausfather",
+      "real_name": "Zeke Hausfather",
+      "cell": "climate-modeling-science",
+      "file_path": "superintelligence/climate-energy/personas/zeke-hausfather.md"
     }
   }
 }

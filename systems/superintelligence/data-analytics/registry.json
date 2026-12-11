@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-12-10",
+  "generated_at": "2026-12-11",
   "team_id": "data-analytics-super-intelligence",
   "team_name": "Data & Analytics Super Intelligence Team",
   "description": "Statistical analysis, A/B experimentation, causal inference, quasi-experimental methods, selection bias, uncertainty estimation, KPI and metric definitions, churn and predictive modeling, offline-to-online model evaluation, missing-data imputation, SQL transformations, event-stream data pipelines, warehouses, data quality monitoring, and analytical visualization.",
@@ -516,7 +516,7 @@
     "claus-wilke": {
       "slug": "claus-wilke",
       "real_name": "Claus O. Wilke",
-      "archetype": "University of Texas at Austin professor of integrative biology and statistics and data science, author of Fundamentals of Data Visualization, and author of the cowplot, ggridges, and ggtext R packages for ggplot2",
+      "archetype": "University of Texas at Austin professor of integrative biology and statistics and data science, author of Fundamentals of Data Visualization",
       "teams": [
         "data-analytics-super-intelligence"
       ],
@@ -532,7 +532,7 @@
       "domains": [
         "statistical graphics and figure design principles",
         "uncertainty visualization, error bars, and hypothetical outcome plots",
-        "R data visualization packages for ggplot2 (cowplot, ggridges, ggtext)",
+        "R data visualization packages for ggplot2",
         "narrative structure in scientific communication",
         "computational evolutionary biology, bioinformatics, and biostatistics"
       ],
@@ -1386,8 +1386,7 @@
       "affiliations_2026": [
         "Monash University, Department of Econometrics & Business Statistics (Vice-Chancellor’s Distinguished Professor, 2026–)",
         "Australian Academy of Science (Elected Fellow)",
-        "Academy of the Social Sciences in Australia (Elected Fellow)",
-        "International Institute of Forecasters (Fellow)"
+        "Academy of the Social Sciences in Australia (Elected Fellow)"
       ],
       "domains": [
         "exponential smoothing (ETS) and ARIMA time-series forecasting",
@@ -1400,8 +1399,8 @@
       ],
       "pairs_well_with": [],
       "productive_conflict_with": [],
-      "sources_count": 5,
-      "recent_signal_12mo_count": 3,
+      "sources_count": 4,
+      "recent_signal_12mo_count": 2,
       "persistent_signals_count": 0,
       "public_stances_count": 2,
       "confidence": 0.9,
@@ -1666,7 +1665,7 @@
       ],
       "pairs_well_with": [],
       "productive_conflict_with": [],
-      "sources_count": 9,
+      "sources_count": 8,
       "recent_signal_12mo_count": 2,
       "persistent_signals_count": 0,
       "public_stances_count": 2,

@@ -460,6 +460,10 @@ EOF
 c01	Harbor Institute appointment	https://example.invalid/bio	${app_quote}
 c02	Canonical book year	https://example.invalid/bio	Published Synthetic Demand Guide in 2022.
 EOF
+    cat > "$ev_base/maya-kestrel/carries.tsv" <<EOF
+c01	other	
+c02	other	
+EOF
   }
 
   write_synth_manifest() {
@@ -626,6 +630,503 @@ EOF
     pass "[$sh_bin] date gate RED: unparseable manifest date row -> FAIL dates: no pinned date, exit 1"
   else
     fail_ "[$sh_bin] date gate RED unparseable date row failed (rc=$rc): $out"
+  fi
+
+  # Cases 6a-6k: Synthetic carry-gate fixture (made-up persons, 0 network)
+  write_synth_manifest <<'EOF'
+2026-06-15T12:00:00Z	maya-kestrel	bio.html	https://example.invalid/bio	200	https://example.invalid/bio	text/html	100
+2026-06-15T12:01:00Z	clara-mendez	bio.html	https://example.invalid/bio	200	https://example.invalid/bio	text/html	100
+EOF
+  write_synth_persona "$synth_md" "Harbor Institute (Senior Fellow, 2018-2021)" "2026-04-10" "2026-05-01"
+
+  run_carry_case() {
+    local slug_path="$1"
+    cd "$date_repo" && STUB_LINKS_RC=0 STUB_CURL_RC=0 STUB_ROUTER_RC=0 \
+      COCO_EMBED_URL="http://127.0.0.1:11434/v1/embeddings" \
+      "$sh_bin" scripts/persona-batch-check.sh --evidence-dir "$ev_base" gtm "$slug_path" 2>&1
+  }
+
+  # Case 6a (RED, rule 3): authorship from a copyright footer quote
+  cat > "$ev_base/maya-kestrel/claims.tsv" <<'EOF'
+c01	Harbor Institute appointment	https://example.invalid/bio	Senior Fellow at Harbor Institute, 2018-2021
+c02	Canonical book year	https://example.invalid/bio	Published Synthetic Demand Guide in 2022.
+c03	Newsletter co-author	https://example.invalid/bio	© 2026 Maya Kestrel and Jonas Reid
+EOF
+  cat > "$ev_base/maya-kestrel/carries.tsv" <<'EOF'
+c01	other	
+c02	other	
+c03	authorship	Maya Kestrel and Jonas Reid
+EOF
+  out=$(run_carry_case systems/superintelligence/gtm/personas/maya-kestrel.md)
+  rc=$?
+  if [ "$rc" -eq 1 ] && printf '%s\n' "$out" | grep -q "^FAIL carry:" && printf '%s\n' "$out" | grep -q "\[rule 3\] row=c03"; then
+    pass "[$sh_bin] carry RED (rule 3): copyright footer authorship fails -> exit 1"
+  else
+    fail_ "[$sh_bin] carry RED rule 3 failed (rc=$rc): $out"
+  fi
+
+  # Case 6b (RED, rule 4): authorship span missing surname exits 1
+  cat > "$ev_base/maya-kestrel/claims.tsv" <<'EOF'
+c01	Harbor Institute appointment	https://example.invalid/bio	Senior Fellow at Harbor Institute, 2018-2021
+c02	Canonical book year	https://example.invalid/bio	Published Synthetic Demand Guide in 2022.
+c03	Report authorship	https://example.invalid/bio	Advisory Panel on Synthetic Forecasting Report
+EOF
+  cat > "$ev_base/maya-kestrel/carries.tsv" <<'EOF'
+c01	other	
+c02	other	
+c03	authorship	Advisory Panel on Synthetic Forecasting
+EOF
+  out=$(run_carry_case systems/superintelligence/gtm/personas/maya-kestrel.md)
+  rc=$?
+  if [ "$rc" -eq 1 ] && printf '%s\n' "$out" | grep -q "^FAIL carry:" && printf '%s\n' "$out" | grep -q "\[rule 4\] row=c03 authorship span missing surname Kestrel"; then
+    pass "[$sh_bin] carry RED (rule 4): authorship span without surname fails -> exit 1"
+  else
+    fail_ "[$sh_bin] carry RED rule 4 authorship failed (rc=$rc): $out"
+  fi
+
+  # Case 6b2 (GREEN, rule 4): role span missing surname exits 0 and prints WARN + role_warns=1
+  cat > "$ev_base/maya-kestrel/carries.tsv" <<'EOF'
+c01	other	
+c02	other	
+c03	role	Advisory Panel on Synthetic Forecasting
+EOF
+  out=$(run_carry_case systems/superintelligence/gtm/personas/maya-kestrel.md)
+  rc=$?
+  if [ "$rc" -eq 0 ] && printf '%s\n' "$out" | grep -q "^ok carry$" && printf '%s\n' "$out" | grep -q "^carry: role_warns=1$" \
+     && printf '%s\n' "$out" | grep -q "^carry: WARN .*maya-kestrel.md:- \[rule 4\] row=c03 role span missing surname Kestrel$"; then
+    pass "[$sh_bin] carry GREEN (rule 4): role span without surname warns only -> exit 0"
+  else
+    fail_ "[$sh_bin] carry GREEN rule 4 role warn failed (rc=$rc): $out"
+  fi
+
+  # Case 6c (RED, rule 2): authorship row with span NONE
+  cat > "$ev_base/maya-kestrel/claims.tsv" <<'EOF'
+c01	Harbor Institute appointment	https://example.invalid/bio	Senior Fellow at Harbor Institute, 2018-2021
+c02	Canonical book year	https://example.invalid/bio	Published Synthetic Demand Guide in 2022.
+c03	Package authorship	https://example.invalid/bio	Northstar Utilities: synthetic cohort toolkit
+EOF
+  cat > "$ev_base/maya-kestrel/carries.tsv" <<'EOF'
+c01	other	
+c02	other	
+c03	authorship	NONE
+EOF
+  out=$(run_carry_case systems/superintelligence/gtm/personas/maya-kestrel.md)
+  rc=$?
+  if [ "$rc" -eq 1 ] && printf '%s\n' "$out" | grep -q "^FAIL carry:" && printf '%s\n' "$out" | grep -q "\[rule 2\] row=c03"; then
+    pass "[$sh_bin] carry RED (rule 2): authorship with NONE span fails -> exit 1"
+  else
+    fail_ "[$sh_bin] carry RED rule 2 NONE failed (rc=$rc): $out"
+  fi
+
+  # Case 6d (RED, rule 5): frontmatter title with year tied to "taught ... since" span
+  write_synth_persona "$synth_md" "Harbor University (Professor of Forecasting, since 2016)" "2026-04-10" "2026-05-01"
+  cat > "$ev_base/maya-kestrel/claims.tsv" <<'EOF'
+c01	Harbor teaching since 2016	https://example.invalid/bio	Maya Kestrel is Professor of Forecasting at Harbor University, where she has taught at Harbor since 2016.
+c02	Canonical book year	https://example.invalid/bio	Published Synthetic Demand Guide in 2022.
+EOF
+  cat > "$ev_base/maya-kestrel/carries.tsv" <<'EOF'
+c01	dated-title	taught at Harbor since 2016
+c02	other	
+EOF
+  out=$(run_carry_case systems/superintelligence/gtm/personas/maya-kestrel.md)
+  rc=$?
+  if [ "$rc" -eq 1 ] && printf '%s\n' "$out" | grep -q "^FAIL carry:" && printf '%s\n' "$out" | grep -q "maya-kestrel.md:13 \[rule 5\] row=c01"; then
+    pass "[$sh_bin] carry RED (rule 5): dated-title mismatch on frontmatter title line fails -> exit 1"
+  else
+    fail_ "[$sh_bin] carry RED rule 5 failed (rc=$rc): $out"
+  fi
+
+  # Case 6e (RED, rule 2): non-verbatim span (case difference counts)
+  write_synth_persona "$synth_md" "Harbor Institute (Senior Fellow, 2018-2021)" "2026-04-10" "2026-05-01"
+  cat > "$ev_base/maya-kestrel/claims.tsv" <<'EOF'
+c01	Harbor Institute appointment	https://example.invalid/bio	Senior Fellow at Harbor Institute, 2018-2021
+c02	Canonical book year	https://example.invalid/bio	Published Synthetic Demand Guide in 2022.
+c03	Byline credit	https://example.invalid/bio	By Maya Kestrel, Principal Analyst
+EOF
+  cat > "$ev_base/maya-kestrel/carries.tsv" <<'EOF'
+c01	other	
+c02	other	
+c03	authorship	by maya kestrel
+EOF
+  out=$(run_carry_case systems/superintelligence/gtm/personas/maya-kestrel.md)
+  rc=$?
+  if [ "$rc" -eq 1 ] && printf '%s\n' "$out" | grep -q "^FAIL carry:" && printf '%s\n' "$out" | grep -q "\[rule 2\] row=c03"; then
+    pass "[$sh_bin] carry RED (rule 2): non-verbatim span fails -> exit 1"
+  else
+    fail_ "[$sh_bin] carry RED rule 2 non-verbatim failed (rc=$rc): $out"
+  fi
+
+  # Case 6f (RED, rule 1): claims row with no carries line
+  cat > "$ev_base/maya-kestrel/claims.tsv" <<'EOF'
+c01	Harbor Institute appointment	https://example.invalid/bio	Senior Fellow at Harbor Institute, 2018-2021
+c02	Canonical book year	https://example.invalid/bio	Published Synthetic Demand Guide in 2022.
+c03	Untagged claim	https://example.invalid/bio	Northstar Labs synthetic benchmark note
+EOF
+  cat > "$ev_base/maya-kestrel/carries.tsv" <<'EOF'
+c01	other	
+c02	other	
+EOF
+  out=$(run_carry_case systems/superintelligence/gtm/personas/maya-kestrel.md)
+  rc=$?
+  if [ "$rc" -eq 1 ] && printf '%s\n' "$out" | grep -q "^FAIL carry:" && printf '%s\n' "$out" | grep -q "\[rule 1\] row=c03"; then
+    pass "[$sh_bin] carry RED (rule 1): missing carries line fails -> exit 1"
+  else
+    fail_ "[$sh_bin] carry RED rule 1 failed (rc=$rc): $out"
+  fi
+
+  # Case 6g (GREEN): byline authorship row
+  cat > "$ev_base/maya-kestrel/claims.tsv" <<'EOF'
+c01	Harbor Institute appointment	https://example.invalid/bio	Senior Fellow at Harbor Institute, 2018-2021
+c02	Canonical book year	https://example.invalid/bio	Published Synthetic Demand Guide in 2022.
+c03	Byline authorship	https://example.invalid/bio	By Maya Kestrel, Principal Analyst
+EOF
+  cat > "$ev_base/maya-kestrel/carries.tsv" <<'EOF'
+c01	other	
+c02	other	
+c03	authorship	By Maya Kestrel
+EOF
+  out=$(run_carry_case systems/superintelligence/gtm/personas/maya-kestrel.md)
+  rc=$?
+  if [ "$rc" -eq 0 ] && printf '%s\n' "$out" | grep -q "^ok carry$"; then
+    pass "[$sh_bin] carry GREEN: byline authorship passes -> exit 0"
+  else
+    fail_ "[$sh_bin] carry GREEN byline authorship failed (rc=$rc): $out"
+  fi
+
+  # Case 6h (GREEN): role naming the person
+  cat > "$ev_base/maya-kestrel/claims.tsv" <<'EOF'
+c01	Harbor Institute appointment	https://example.invalid/bio	Senior Fellow at Harbor Institute, 2018-2021
+c02	Canonical book year	https://example.invalid/bio	Published Synthetic Demand Guide in 2022.
+c03	Role at Northstar	https://example.invalid/bio	Maya Kestrel serves as Principal Analyst at Northstar Labs.
+EOF
+  cat > "$ev_base/maya-kestrel/carries.tsv" <<'EOF'
+c01	other	
+c02	other	
+c03	role	Maya Kestrel serves as Principal Analyst
+EOF
+  out=$(run_carry_case systems/superintelligence/gtm/personas/maya-kestrel.md)
+  rc=$?
+  if [ "$rc" -eq 0 ] && printf '%s\n' "$out" | grep -q "^ok carry$"; then
+    pass "[$sh_bin] carry GREEN: role naming person passes -> exit 0"
+  else
+    fail_ "[$sh_bin] carry GREEN role failed (rc=$rc): $out"
+  fi
+
+  # Case 6i (GREEN): dated title printed as one span in the line
+  cat > "$ev_base/maya-kestrel/claims.tsv" <<'EOF'
+c01	Harbor Institute appointment	https://example.invalid/bio	Maya Kestrel served as Senior Fellow at Harbor Institute, 2018-21.
+c02	Canonical book year	https://example.invalid/bio	Published Synthetic Demand Guide in 2022.
+EOF
+  cat > "$ev_base/maya-kestrel/carries.tsv" <<'EOF'
+c01	dated-title	Senior Fellow at Harbor Institute, 2018-21
+c02	other	
+EOF
+  out=$(run_carry_case systems/superintelligence/gtm/personas/maya-kestrel.md)
+  rc=$?
+  if [ "$rc" -eq 0 ] && printf '%s\n' "$out" | grep -q "^ok carry$"; then
+    pass "[$sh_bin] carry GREEN: dated-title one-span match passes -> exit 0"
+  else
+    fail_ "[$sh_bin] carry GREEN dated-title failed (rc=$rc): $out"
+  fi
+
+  # Case 6j (GREEN): row of kind other
+  cat > "$ev_base/maya-kestrel/claims.tsv" <<'EOF'
+c01	Harbor Institute appointment	https://example.invalid/bio	Senior Fellow at Harbor Institute, 2018-2021
+c02	Canonical book year	https://example.invalid/bio	Published Synthetic Demand Guide in 2022.
+EOF
+  cat > "$ev_base/maya-kestrel/carries.tsv" <<'EOF'
+c01	other	
+c02	other	
+EOF
+  out=$(run_carry_case systems/superintelligence/gtm/personas/maya-kestrel.md)
+  rc=$?
+  if [ "$rc" -eq 0 ] && printf '%s\n' "$out" | grep -q "^ok carry$"; then
+    pass "[$sh_bin] carry GREEN: kind other passes -> exit 0"
+  else
+    fail_ "[$sh_bin] carry GREEN other failed (rc=$rc): $out"
+  fi
+
+  # Case 6k (GREEN): accented surname in real_name (with Jr. suffix stripped + uppercase possessive match)
+  "$REAL_PYTHON3" - "$date_repo/systems/superintelligence/gtm/registry.json" <<'PY'
+import json, pathlib, sys
+p = pathlib.Path(sys.argv[1])
+data = json.loads(p.read_text(encoding="utf-8"))
+data["personas"]["clara-mendez"] = {"slug": "clara-mendez", "cell": "demand-generation"}
+p.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+PY
+  accent_md="$date_repo/systems/superintelligence/gtm/personas/clara-mendez.md"
+  sed -e 's/^slug: maya-kestrel$/slug: clara-mendez/' \
+      -e 's/^real_name: Maya Kestrel$/real_name: "Clara Méndez, Jr."/' \
+      -e 's/# Maya Kestrel/# Clara Méndez/' \
+      -e 's/Maya Kestrel/Clara Méndez/g' \
+      -e 's/Kestrel/Méndez/g' \
+      "$synth_md" > "$accent_md"
+  mkdir -p "$ev_base/clara-mendez"
+  cat > "$ev_base/clara-mendez/claims.tsv" <<'EOF'
+c01	Harbor Institute appointment	https://example.invalid/bio	Senior Fellow at Harbor Institute, 2018-2021
+c02	Canonical book year	https://example.invalid/bio	Published Synthetic Demand Guide in 2022.
+c03	Accented credit	https://example.invalid/bio	MÉNDEZ's synthetic demand brief was adopted by Northstar Labs.
+EOF
+  cat > "$ev_base/clara-mendez/carries.tsv" <<'EOF'
+c01	other	
+c02	other	
+c03	credit	MÉNDEZ's synthetic demand brief
+EOF
+  out=$(run_carry_case systems/superintelligence/gtm/personas/clara-mendez.md)
+  rc=$?
+  if [ "$rc" -eq 0 ] && printf '%s\n' "$out" | grep -q "^ok carry$"; then
+    pass "[$sh_bin] carry GREEN: accented surname with Jr. suffix and uppercase possessive passes -> exit 0"
+  else
+    fail_ "[$sh_bin] carry GREEN accented surname failed (rc=$rc): $out"
+  fi
+
+  # Cases 6l-6m (Rule 4 NFKD diacritic fold): accented real_name Lucía Ortíz vs ASCII Ortiz (GREEN) and Ortega (RED)
+  "$REAL_PYTHON3" - "$date_repo/systems/superintelligence/gtm/registry.json" <<'PY'
+import json, pathlib, sys
+p = pathlib.Path(sys.argv[1])
+data = json.loads(p.read_text(encoding="utf-8"))
+data["personas"]["lucia-ortiz"] = {"slug": "lucia-ortiz", "cell": "demand-generation"}
+p.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+PY
+  ortiz_md="$date_repo/systems/superintelligence/gtm/personas/lucia-ortiz.md"
+  sed -e 's/^slug: maya-kestrel$/slug: lucia-ortiz/' \
+      -e 's/^real_name: Maya Kestrel$/real_name: "Lucía Ortíz"/' \
+      -e 's/# Maya Kestrel/# Lucía Ortíz/' \
+      -e 's/Maya Kestrel/Lucía Ortíz/g' \
+      -e 's/Kestrel/Ortíz/g' \
+      "$synth_md" > "$ortiz_md"
+  mkdir -p "$ev_base/lucia-ortiz"
+  printf '2026-06-15T12:02:00Z\tlucia-ortiz\tbio.html\thttps://example.invalid/bio\t200\thttps://example.invalid/bio\ttext/html\t100\n' >> "$ev_base/manifest.tsv"
+  printf 'c01\tAppt\thttps://example.invalid/bio\tSenior Fellow at Harbor Institute, 2018-2021\nc02\tBook\thttps://example.invalid/bio\tPublished Synthetic Demand Guide in 2022.\nc03\tPaper\thttps://example.invalid/bio\tBy Lucia Ortiz, Synthetic Forecasting Review\n' > "$ev_base/lucia-ortiz/claims.tsv"
+  printf 'c01\tother\t\nc02\tother\t\nc03\tauthorship\tBy Lucia Ortiz\n' > "$ev_base/lucia-ortiz/carries.tsv"
+  out=$(run_carry_case systems/superintelligence/gtm/personas/lucia-ortiz.md)
+  rc=$?
+  if [ "$rc" -eq 0 ] && printf '%s\n' "$out" | grep -q "^ok carry$"; then
+    pass "[$sh_bin] carry GREEN (rule 4 fold): accented real_name Lucía Ortíz matches ASCII Ortiz -> exit 0"
+  else
+    fail_ "[$sh_bin] carry GREEN rule 4 fold failed (rc=$rc): $out"
+  fi
+
+  printf 'c01\tAppt\thttps://example.invalid/bio\tSenior Fellow at Harbor Institute, 2018-2021\nc02\tBook\thttps://example.invalid/bio\tPublished Synthetic Demand Guide in 2022.\nc03\tPaper\thttps://example.invalid/bio\tBy Lucia Ortega, Synthetic Forecasting Review\n' > "$ev_base/lucia-ortiz/claims.tsv"
+  printf 'c01\tother\t\nc02\tother\t\nc03\tauthorship\tBy Lucia Ortega\n' > "$ev_base/lucia-ortiz/carries.tsv"
+  out=$(run_carry_case systems/superintelligence/gtm/personas/lucia-ortiz.md)
+  rc=$?
+  if [ "$rc" -eq 1 ] && printf '%s\n' "$out" | grep -q "^FAIL carry:" && printf '%s\n' "$out" | grep -q "\[rule 4\] row=c03"; then
+    pass "[$sh_bin] carry RED (rule 4 fold): accented real_name Lucía Ortíz rejects Ortega -> exit 1"
+  else
+    fail_ "[$sh_bin] carry RED rule 4 fold failed (rc=$rc): $out"
+  fi
+
+  # Cases 6n-6t (Rule 5 tightened: scan set, stop list, prefix match, abbreviation)
+  check_r5_case() {
+    local label="$1" want_rc="$2" aff="$3" extra_body="$4" q1="$5" sp1="$6"
+    write_synth_persona "$synth_md" "$aff" "2026-04-10" "2026-05-01"
+    if [ -n "$extra_body" ]; then
+      printf '\n%s\n' "$extra_body" >> "$synth_md"
+    fi
+    printf 'c01\tDated title\thttps://example.invalid/bio\t%s\nc02\tBook\thttps://example.invalid/bio\tPublished Synthetic Demand Guide in 2022.\n' "$q1" > "$ev_base/maya-kestrel/claims.tsv"
+    printf 'c01\tdated-title\t%s\nc02\tother\t\n' "$sp1" > "$ev_base/maya-kestrel/carries.tsv"
+    out=$(run_carry_case systems/superintelligence/gtm/personas/maya-kestrel.md)
+    rc=$?
+    if [ "$want_rc" -eq 0 ]; then
+      if [ "$rc" -eq 0 ] && printf '%s\n' "$out" | grep -q "^ok carry$"; then
+        pass "[$sh_bin] $label"
+      else
+        fail_ "[$sh_bin] $label failed (rc=$rc): $out"
+      fi
+    else
+      if [ "$rc" -eq 1 ] && printf '%s\n' "$out" | grep -q "^FAIL carry:" && printf '%s\n' "$out" | grep -q "\[rule 5\] row=c01"; then
+        pass "[$sh_bin] $label"
+      else
+        fail_ "[$sh_bin] $label failed (rc=$rc): $out"
+      fi
+    fi
+  }
+
+  # 6n (RED, scan set): dated-title year on past_affiliations line with different title -> exit 1
+  check_r5_case "carry RED (rule 5 scan set): affiliations line with different title -> exit 1" 1 \
+    "Harbor Institute (Director of Policy, 2018-2021)" "" \
+    "Fellow at Harbor Institute, 2018-2021" "Fellow at Harbor Institute, 2018-2021"
+
+  # 6o (GREEN, scan set): dated-title year 2022 on canonical_works year: 2022 & signal sentence with no title word -> exit 0
+  write_synth_persona "$synth_md" "Harbor Institute (Senior Fellow, 2018-2021)" "2026-04-10" "2026-05-01"
+  printf '\nIn 2022, Kestrel released a synthetic demand benchmark.\n' >> "$synth_md"
+  printf 'c01\tAppt\thttps://example.invalid/bio\tSenior Fellow at Harbor Institute, 2018-2021\nc02\tChair 2022\thttps://example.invalid/bio\tChair of Forecasting (2022)\n' > "$ev_base/maya-kestrel/claims.tsv"
+  printf 'c01\tother\t\nc02\tdated-title\tChair of Forecasting (2022)\n' > "$ev_base/maya-kestrel/carries.tsv"
+  out=$(run_carry_case systems/superintelligence/gtm/personas/maya-kestrel.md)
+  rc=$?
+  if [ "$rc" -eq 0 ] && printf '%s\n' "$out" | grep -q "^ok carry$"; then
+    pass "[$sh_bin] carry GREEN (rule 5 scan set): canonical_works year and unrelated signal sentence skipped -> exit 0"
+  else
+    fail_ "[$sh_bin] carry GREEN rule 5 scan set failed (rc=$rc): $out"
+  fi
+
+  # 6p (GREEN, stop list): only missing words are stop words (served, from) -> exit 0
+  check_r5_case "carry GREEN (rule 5 stop list): stop-word-only delta passes -> exit 0" 0 \
+    "Harbor Institute (Senior Fellow, 2018-2021)" "" \
+    "served as Senior Fellow at Harbor Institute from 2018-2021" "served as Senior Fellow at Harbor Institute from 2018-2021"
+
+  # 6q (RED, stop list): missing word is a title word (Dean) -> exit 1
+  check_r5_case "carry RED (rule 5 stop list): missing title word Dean fails -> exit 1" 1 \
+    "Harbor Institute (Senior Fellow, 2018-2021)" "" \
+    "served as Dean at Harbor Institute from 2018-2021" "served as Dean at Harbor Institute from 2018-2021"
+
+  # 6r (GREEN, prefix match): co-directed matches Co-Director (>=6 shared, <=3 left) -> exit 0
+  check_r5_case "carry GREEN (rule 5 prefix): co-directed matches Co-Director -> exit 0" 0 \
+    "Synthetic Program (Co-Director, 2018-2021)" "" \
+    "co-directed the Synthetic Program, 2018-2021" "co-directed the Synthetic Program, 2018-2021"
+
+  # 6s (RED, prefix match): Professor vs Profit only (4-char shared start) -> exit 1
+  check_r5_case "carry RED (rule 5 prefix): Professor rejects Profit (4-char start) -> exit 1" 1 \
+    "Harbor Analytics (Profit Lead, 2018-2021)" "" \
+    "Professor of Harbor Analytics, 2018-2021" "Professor of Harbor Analytics, 2018-2021"
+
+  # 6t (RED, abbreviation): NYC vs New York City only -> exit 1
+  check_r5_case "carry RED (rule 5 abbreviation): NYC rejects New York City -> exit 1" 1 \
+    "New York City Advisory Panel (2018-2021)" "" \
+    "NYC Advisory Panel, 2018-2021" "NYC Advisory Panel, 2018-2021"
+
+  # 6u-6w (Fix A: inline affiliations_2026 and past_affiliations key lines)
+  check_inline_affil_case() {
+    local label="$1" want_rc="$2" aff26="$3" past="$4" q1="$5" sp1="$6"
+    write_synth_persona "$synth_md" "Northstar Labs (Analyst)" "2026-04-10" "2026-05-01"
+    "$REAL_PYTHON3" - "$synth_md" "$aff26" "$past" <<'PY'
+import pathlib, re, sys
+p = pathlib.Path(sys.argv[1])
+txt = p.read_text(encoding="utf-8")
+txt = re.sub(r"affiliations_2026:\n  - [^\n]+", f"affiliations_2026: {sys.argv[2]}", txt, count=1)
+txt = re.sub(r"past_affiliations:\n  - [^\n]+", f"past_affiliations: {sys.argv[3]}", txt, count=1)
+p.write_text(txt, encoding="utf-8")
+PY
+    printf 'c01\tDated title\thttps://example.invalid/bio\t%s\nc02\tBook\thttps://example.invalid/bio\tPublished Synthetic Demand Guide in 2022.\n' "$q1" > "$ev_base/maya-kestrel/claims.tsv"
+    printf 'c01\tdated-title\t%s\nc02\tother\t\n' "$sp1" > "$ev_base/maya-kestrel/carries.tsv"
+    out=$(run_carry_case systems/superintelligence/gtm/personas/maya-kestrel.md)
+    rc=$?
+    if [ "$want_rc" -eq 0 ]; then
+      if [ "$rc" -eq 0 ] && printf '%s\n' "$out" | grep -q "^ok carry$"; then
+        pass "[$sh_bin] $label"
+      else
+        fail_ "[$sh_bin] $label failed (rc=$rc): $out"
+      fi
+    else
+      if [ "$rc" -eq 1 ] && printf '%s\n' "$out" | grep -q "^FAIL carry:" && printf '%s\n' "$out" | grep -q "\[rule 5\] row=c01"; then
+        pass "[$sh_bin] $label"
+      else
+        fail_ "[$sh_bin] $label failed (rc=$rc): $out"
+      fi
+    fi
+  }
+
+  check_inline_affil_case "carry GREEN (rule 5 inline aff26): matching inline affiliations_2026 -> exit 0" 0 \
+    '["Harbor Institute (Senior Fellow, 2018-2021)"]' '["Northstar Labs (Analyst)"]' \
+    "Senior Fellow at Harbor Institute, 2018-2021" "Senior Fellow at Harbor Institute, 2018-2021"
+  check_inline_affil_case "carry RED (rule 5 inline aff26): mismatched inline affiliations_2026 -> exit 1" 1 \
+    '["Harbor Institute (Director of Policy, 2018-2021)"]' '["Northstar Labs (Analyst)"]' \
+    "Fellow at Harbor Institute, 2018-2021" "Fellow at Harbor Institute, 2018-2021"
+  check_inline_affil_case "carry RED (rule 5 inline past): mismatched inline past_affiliations -> exit 1" 1 \
+    '["Northstar Labs (Principal Analyst)"]' '["Harbor Institute (Director of Policy, 2018-2021)"]' \
+    "Fellow at Harbor Institute, 2018-2021" "Fellow at Harbor Institute, 2018-2021"
+
+  # 6x-6y (Fix B: body blockquote lines are scanned when carrying a title word)
+  check_quote_body_case() {
+    local label="$1" want_rc="$2" quote_line="$3"
+    write_synth_persona "$synth_md" "Northstar Labs (Analyst, 2014-2016)" "2026-04-10" "2026-05-01"
+    printf '\n%s\n' "$quote_line" >> "$synth_md"
+    printf 'c01\tPast\thttps://example.invalid/bio\tAnalyst at Northstar Labs, 2014-2016\nc02\tBook\thttps://example.invalid/bio\tPublished Synthetic Demand Guide in 2022.\nc03\tDean\thttps://example.invalid/bio\tDean at Harbor Institute, 2018-2021\n' > "$ev_base/maya-kestrel/claims.tsv"
+    printf 'c01\tother\t\nc02\tother\t\nc03\tdated-title\tDean at Harbor Institute, 2018-2021\n' > "$ev_base/maya-kestrel/carries.tsv"
+    out=$(run_carry_case systems/superintelligence/gtm/personas/maya-kestrel.md)
+    rc=$?
+    if [ "$want_rc" -eq 0 ]; then
+      if [ "$rc" -eq 0 ] && printf '%s\n' "$out" | grep -q "^ok carry$"; then
+        pass "[$sh_bin] $label"
+      else
+        fail_ "[$sh_bin] $label failed (rc=$rc): $out"
+      fi
+    else
+      if [ "$rc" -eq 1 ] && printf '%s\n' "$out" | grep -q "^FAIL carry:" && printf '%s\n' "$out" | grep -q "\[rule 5\] row=c03"; then
+        pass "[$sh_bin] $label"
+      else
+        fail_ "[$sh_bin] $label failed (rc=$rc): $out"
+      fi
+    fi
+  }
+
+  check_quote_body_case "carry RED (rule 5 body quote): blockquote with mismatched title fails -> exit 1" 1 \
+    "> In 2018-2021, Kestrel worked at Harbor Institute."
+  check_quote_body_case "carry GREEN (rule 5 body quote): blockquote with matching title passes -> exit 0" 0 \
+    "> In 2018-2021, Kestrel served as Dean at Harbor Institute."
+
+  # 6z1-6z12 (1617 + 1619: Fix 1-5 + rule 1 & finding 6 RED branches)
+  check_r1_red() {
+    local label="$1" want_pat="$2" claims_body="$3" carries_body="$4" forbid_pat="${5:-}" md_mode="${6:-}"
+    local past_aff="Harbor Institute (Senior Fellow, 2018-2021)"
+    [ "$md_mode" = "aff26" ] && past_aff="Northstar Labs (Analyst)"
+    write_synth_persona "$synth_md" "$past_aff" "2026-04-10" "2026-05-01"
+    [ "$md_mode" = "no_rn" ] && { grep -v '^real_name:' "$synth_md" > "$synth_md.tmp" && mv "$synth_md.tmp" "$synth_md"; }
+    [ "$md_mode" = "aff26" ] && { sed 's/Northstar Labs (Principal Analyst)/Harbor Institute (Senior Fellow, 2018-2021)/' "$synth_md" > "$synth_md.tmp" && mv "$synth_md.tmp" "$synth_md"; }
+    if [ "$claims_body" = "__RM__" ]; then rm -f "$ev_base/maya-kestrel/claims.tsv"; else printf '%s\n' "$claims_body" > "$ev_base/maya-kestrel/claims.tsv"; fi
+    if [ "$carries_body" = "__RM__" ]; then rm -f "$ev_base/maya-kestrel/carries.tsv"; else printf '%s\n' "$carries_body" > "$ev_base/maya-kestrel/carries.tsv"; fi
+    out=$(run_carry_case systems/superintelligence/gtm/personas/maya-kestrel.md)
+    rc=$?
+    if [ "$rc" -eq 1 ] && printf '%s\n' "$out" | grep -q "^FAIL carry:" && printf '%s\n' "$out" | grep -qF "$want_pat" && { [ -z "$forbid_pat" ] || ! printf '%s\n' "$out" | grep -qF "$forbid_pat"; }; then
+      pass "[$sh_bin] $label"
+    else
+      fail_ "[$sh_bin] $label failed (rc=$rc): $out"
+    fi
+  }
+  base_claims=$(printf 'c01\tAppt\thttps://example.invalid/bio\tSenior Fellow at Harbor Institute, 2018-2021\nc02\tBook\thttps://example.invalid/bio\tPublished Synthetic Demand Guide in 2022.')
+  base_carries=$(printf 'c01\tother\t\nc02\tother\t')
+
+  check_r1_red "carry RED (rule 1 malformed claims): 3-field claims row fails -> exit 1" \
+    "[rule 1] row=c03 malformed claims.tsv line" \
+    "$(printf '%s\nc03\tTruncated\thttps://example.invalid/bio' "$base_claims")" "$base_carries"
+  check_r1_red "carry RED (rule 1 malformed carries): 2-field carries row fails once -> exit 1" \
+    "[rule 1] row=c01 malformed carries.tsv line" \
+    "$base_claims" "$(printf 'c01\tother\nc02\tother\t')" "row=c01 missing carries.tsv line"
+  check_r1_red "carry RED (rule 1 unknown kind): bogus kind fails -> exit 1" \
+    "[rule 1] row=c01 unknown kind 'bogus'" \
+    "$base_claims" "$(printf 'c01\tbogus\t\nc02\tother\t')"
+  check_r1_red "carry RED (rule 1 orphan carries id): carries id not in claims fails -> exit 1" \
+    "[rule 1] row=c99 carries row id not in claims.tsv" \
+    "$base_claims" "$(printf '%s\nc99\tother\t' "$base_carries")"
+  check_r1_red "carry RED (rule 1 missing carries.tsv): absent carries file fails -> exit 1" \
+    "[rule 1] row=c01 missing carries.tsv line" "$base_claims" "__RM__"
+  check_r1_red "carry RED (rule 1 missing claims.tsv): absent claims file fails -> exit 1" \
+    "[rule 1] row=- missing claims.tsv" "__RM__" "$base_carries"
+  check_r1_red "carry RED (fix 4 rule 5 date-only span): date-only span on affiliations_2026 fails -> exit 1" \
+    "[rule 5] row=c01 dated-title tie failed for 2018-2021" \
+    "$base_claims" "$(printf 'c01\tdated-title\t2018-2021\nc02\tother\t')" "" "aff26"
+  check_r1_red "carry RED (rule 4 missing real_name): authorship without real_name fails -> exit 1" \
+    "[rule 4] row=c02 missing real_name" \
+    "$(printf 'c01\tAppt\thttps://example.invalid/bio\tSenior Fellow at Harbor Institute, 2018-2021\nc02\tBook\thttps://example.invalid/bio\tBy Maya Kestrel, Synthetic Demand Guide in 2022.')" \
+    "$(printf 'c01\tother\t\nc02\tauthorship\tBy Maya Kestrel')" "" "no_rn"
+  check_r1_red "carry RED (rule 4 credit surname): credit span lacking surname fails -> exit 1" \
+    "[rule 4] row=c02 credit span missing surname Kestrel" \
+    "$(printf 'c01\tAppt\thttps://example.invalid/bio\tSenior Fellow at Harbor Institute, 2018-2021\nc02\tBook\thttps://example.invalid/bio\tEditorial board published Synthetic Demand Guide in 2022.')" \
+    "$(printf 'c01\tother\t\nc02\tcredit\tEditorial board published')"
+  check_r1_red "carry RED (rule 3 span copyright): copyright in span only fails -> exit 1" \
+    "[rule 3] row=c02 authorship footer/copyright marker" \
+    "$base_claims" "$(printf 'c01\tother\t\nc02\tauthorship\tCopyright 2022 Maya Kestrel')"
+  check_r1_red "carry RED (rule 2 dated-title NONE): dated-title NONE span fails -> exit 1" \
+    "[rule 2] row=c01 dated-title empty or NONE span" \
+    "$base_claims" "$(printf 'c01\tdated-title\tNONE\nc02\tother\t')"
+
+  # Fix 2 RED: non-verbatim dated-title on affiliations_2026 emits [rule 2] only, no [rule 5]
+  write_synth_persona "$synth_md" "Northstar Labs (Analyst)" "2026-04-10" "2026-05-01"
+  "$REAL_PYTHON3" - "$synth_md" <<'PY'
+import pathlib, re, sys
+p = pathlib.Path(sys.argv[1])
+txt = re.sub(r"affiliations_2026:\n  - [^\n]+", 'affiliations_2026: ["Harbor Institute (Senior Fellow, 2018-2021)"]', p.read_text(encoding="utf-8"), count=1)
+p.write_text(txt, encoding="utf-8")
+PY
+  printf '%s\n' "$base_claims" > "$ev_base/maya-kestrel/claims.tsv"
+  printf 'c01\tdated-title\tsenior fellow at harbor institute, 2018-2021\nc02\tother\t\n' > "$ev_base/maya-kestrel/carries.tsv"
+  out=$(run_carry_case systems/superintelligence/gtm/personas/maya-kestrel.md)
+  rc=$?
+  if [ "$rc" -eq 1 ] && printf '%s\n' "$out" | grep -q "\[rule 2\] row=c01" && ! printf '%s\n' "$out" | grep -q "\[rule 5\]"; then
+    pass "[$sh_bin] carry RED (fix 2): non-verbatim dated-title emits rule 2 only, no rule 5 -> exit 1"
+  else
+    fail_ "[$sh_bin] carry RED fix 2 failed (rc=$rc): $out"
   fi
 done
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Batch verification gate for Super Intelligence persona edits.
 # Usage: scripts/persona-batch-check.sh [--evidence-dir <dir>] <dept> <files...>
-# Prints 4 status lines (checker, links, router-eval, count-sync), plus dates
+# Prints 4 status lines (checker, links, router-eval, count-sync), plus dates and carry
 # status and per-file counts when --evidence-dir is given.
 # Exit codes: 0 = all ok, 1 = one or more checks failed, 2 = usage/input error.
 set -u
@@ -230,9 +230,18 @@ if [ "$has_evidence_dir" -eq 1 ]; then
 from __future__ import annotations
 import calendar
 import datetime
+import locale
 import re
 import sys
+import unicodedata
 from pathlib import Path
+
+for _loc in ("C.UTF-8", "en_US.UTF-8", "UTF-8"):
+    try:
+        locale.setlocale(locale.LC_CTYPE, _loc)
+        break
+    except locale.Error:
+        continue
 
 root = Path(sys.argv[1])
 ev_dir = Path(sys.argv[2])
@@ -496,7 +505,417 @@ for pl in per_file_lines:
     print(pl)
 for h in hits:
     print(h)
-sys.exit(1 if total_failed else 0)
+
+# Check (c): carry — verifies <slug>/carries.tsv spans against claims.tsv and persona lines
+VALID_CARRY_KINDS = ("authorship", "credit", "role", "dated-title", "other")
+PERSON_FAIL_KINDS = {"authorship", "credit"}
+PERSON_WARN_KINDS = {"role"}
+FOOTER_KINDS = {"authorship", "credit"}
+FOOTER_RE = re.compile(r"\u00a9|\(c\)|copyright|all\s+rights\s+reserved", re.IGNORECASE)
+NAME_SUFFIXES = {"jr", "sr", "ii", "iii"}
+WORD_RE = re.compile(r"[^\W\d_]+(?:-[^\W\d_]+)*", re.UNICODE)
+RULE5_STOP_WORDS = (
+    "from",
+    "been",
+    "current",
+    "currently",
+    "serving",
+    "served",
+    "elected",
+    "since",
+    "until",
+    "present",
+    "with",
+    "that",
+    "this",
+    "where",
+    "when",
+    "while",
+    "during",
+    "between",
+    "starting",
+    "also",
+    "were",
+    "have",
+    "held",
+    "into",
+    "after",
+    "before",
+    "through",
+    "there",
+    "their",
+    "they",
+    "them",
+    "being",
+    "having",
+    "what",
+    "which",
+    "whose",
+    "whom",
+)
+RULE5_STOP_SET = frozenset(RULE5_STOP_WORDS)
+ABBREV_END_RE = re.compile(
+    r"(?:^|\s)(?:[A-Z]|(?:[A-Za-z]{1,2}\.){1,}[A-Za-z]{1,2}|Dr|Prof|Mr|Mrs|Ms|Jr|Sr|St|No|Vol|al|Inc|Ltd|vs|etc)\.$",
+    re.IGNORECASE,
+)
+
+
+def norm_ws(s: str) -> str:
+    return re.sub(r"\s+", " ", s).strip()
+
+
+def fold_diacritics(s: str) -> str:
+    nfkd = unicodedata.normalize("NFKD", s)
+    return "".join(ch for ch in nfkd if not unicodedata.combining(ch)).casefold()
+
+
+def extract_surname(lines: list[str], fm_end: int) -> str | None:
+    if fm_end <= 0:
+        return None
+    for idx in range(1, fm_end):
+        m = re.match(r"^\s*real_name\s*:\s*(.*)$", lines[idx])
+        if m:
+            val = m.group(1).strip()
+            if len(val) >= 2 and val[0] == val[-1] and val[0] in ("'", '"'):
+                val = val[1:-1].strip()
+            tokens = [t.strip(",.;:") for t in val.split() if t.strip(",.;:")]
+            while len(tokens) > 1 and tokens[-1].casefold() in NAME_SUFFIXES:
+                tokens.pop()
+            return tokens[-1] if tokens else None
+    return None
+
+
+def surname_in_span(surname: str, span: str) -> bool:
+    s_norm = fold_diacritics(surname)
+    t_norm = fold_diacritics(span)
+    pat = re.compile(
+        rf"(?<!\w){re.escape(s_norm)}(?:['\u2019]s|['\u2019])?(?!\w)",
+        re.UNICODE,
+    )
+    return pat.search(t_norm) is not None
+
+
+def extract_title_words(span: str) -> list[str]:
+    rest = DATE_EXPR_RE.sub(" ", span)
+    out: list[str] = []
+    for raw_tok in WORD_RE.findall(rest):
+        if len(raw_tok) >= 4 or (len(raw_tok) == 3 and raw_tok.isupper()):
+            cf = fold_diacritics(raw_tok)
+            if cf not in RULE5_STOP_SET and raw_tok != "III":
+                out.append(cf)
+    return list(dict.fromkeys(out))
+
+
+def extract_line_words(text: str) -> list[str]:
+    clean = URL_RE.sub(" ", text)
+    return list(dict.fromkeys(fold_diacritics(t) for t in WORD_RE.findall(clean)))
+
+
+def word_matches(span_w: str, line_w: str) -> bool:
+    if span_w == line_w:
+        return True
+    run = 0
+    for ca, cb in zip(span_w, line_w):
+        if ca == cb:
+            run += 1
+        else:
+            break
+    shorter = min(len(span_w), len(line_w))
+    return run >= 6 and (shorter - run) <= 3
+
+
+def word_in_line(span_w: str, line_words: list[str]) -> bool:
+    return any(word_matches(span_w, lw) for lw in line_words)
+
+
+def split_sentences(text: str) -> list[str]:
+    parts = re.split(r"(?<=[.!?])\s+(?=[A-Z0-9\"'(])", text)
+    merged: list[str] = []
+    for part in parts:
+        if merged and ABBREV_END_RE.search(merged[-1]):
+            merged[-1] = merged[-1] + " " + part
+        else:
+            merged.append(part)
+    return merged
+
+
+def load_claims_rows(base: Path, slug: str) -> tuple[bool, list[tuple[str, str]], list[tuple[int, str]]]:
+    claims_path = base / slug / "claims.tsv"
+    if not claims_path.is_file() or claims_path.is_symlink():
+        return False, [], []
+    rows: list[tuple[str, str]] = []
+    malformed: list[tuple[int, str]] = []
+    for lineno, ln in enumerate(claims_path.read_text(encoding="utf-8").splitlines(), start=1):
+        if not ln.strip() or ln.startswith("#"):
+            continue
+        parts = ln.split("\t")
+        if len(parts) != 4:
+            rid = parts[0].strip() if parts and parts[0].strip() else "-"
+            malformed.append((lineno, rid))
+            continue
+        rows.append((parts[0].strip(), parts[3]))
+    return True, rows, malformed
+
+
+def load_carries_lines(base: Path, slug: str) -> tuple[bool, list[tuple[int, list[str]]]]:
+    carries_path = base / slug / "carries.tsv"
+    if not carries_path.is_file() or carries_path.is_symlink():
+        return False, []
+    parsed: list[tuple[int, list[str]]] = []
+    for lineno, ln in enumerate(carries_path.read_text(encoding="utf-8").splitlines(), start=1):
+        if not ln.strip() or ln.startswith("#"):
+            continue
+        parsed.append((lineno, ln.split("\t")))
+    return True, parsed
+
+
+carry_per_file: list[str] = []
+carry_hits: list[str] = []
+carry_warns: list[str] = []
+carry_total_checked = 0
+carry_total_failed = 0
+carry_total_role_warns = 0
+
+for rel in rel_files:
+    p = root / rel
+    slug = p.stem
+    lines = p.read_text(encoding="utf-8").splitlines()
+    fm_end = -1
+    if lines and lines[0].strip() == "---":
+        for idx in range(1, len(lines)):
+            if lines[idx].strip() == "---":
+                fm_end = idx
+                break
+    affil_lines: set[int] = set()
+    affil_key_lines: set[int] = set()
+    if fm_end > 0:
+        for idx in range(1, fm_end):
+            if lines[idx].startswith(("affiliations_2026:", "past_affiliations:")):
+                affil_lines.add(idx)
+                affil_key_lines.add(idx)
+                for j in range(idx + 1, fm_end):
+                    if lines[j] and not lines[j].startswith((" ", "\t")):
+                        break
+                    if lines[j].strip():
+                        affil_lines.add(j)
+
+    claims_ok, claim_rows, malformed_claims = load_claims_rows(ev_dir, slug)
+    carries_ok, carry_lines = load_carries_lines(ev_dir, slug)
+    kind_counts = {k: 0 for k in VALID_CARRY_KINDS}
+    unknown_count = 0
+    missing_count = 0
+    f_spans_checked = 0
+    f_carry_failed = 0
+    f_role_warns = 0
+
+    if not claims_ok:
+        f_carry_failed += 1
+        carry_hits.append(f"carry: FAIL {rel}:- [rule 1] row=- missing claims.tsv")
+    else:
+        for lineno, rid in malformed_claims:
+            f_carry_failed += 1
+            carry_hits.append(
+                f"carry: FAIL {rel}:- [rule 1] row={rid} malformed claims.tsv line {lineno}"
+            )
+        claims_map = {cid: quote for cid, quote in claim_rows}
+        carries_by_id: dict[str, list[tuple[str, str]]] = {}
+        malformed_carries_ids: set[str] = set()
+        if carries_ok:
+            for lineno, parts in carry_lines:
+                if len(parts) != 3:
+                    f_carry_failed += 1
+                    rid = parts[0].strip() if parts and parts[0].strip() else "-"
+                    if rid != "-":
+                        malformed_carries_ids.add(rid)
+                    carry_hits.append(
+                        f"carry: FAIL {rel}:- [rule 1] row={rid} malformed carries.tsv line {lineno}"
+                    )
+                    continue
+                cid, kind, span = parts[0].strip(), parts[1].strip(), parts[2]
+                if cid not in claims_map:
+                    f_carry_failed += 1
+                    carry_hits.append(
+                        f"carry: FAIL {rel}:- [rule 1] row={cid} carries row id not in claims.tsv"
+                    )
+                    continue
+                carries_by_id.setdefault(cid, []).append((kind, span))
+
+        surname = extract_surname(lines, fm_end)
+        dated_title_by_expr: dict[str, list[tuple[str, str, bool]]] = {}
+
+        for cid, quote in claim_rows:
+            entries = carries_by_id.get(cid, [])
+            if not entries:
+                if cid in malformed_carries_ids:
+                    continue
+                missing_count += 1
+                f_carry_failed += 1
+                carry_hits.append(f"carry: FAIL {rel}:- [rule 1] row={cid} missing carries.tsv line")
+                continue
+
+            seen_kinds: set[str] = set()
+            for kind, span in entries:
+                if kind not in VALID_CARRY_KINDS:
+                    unknown_count += 1
+                    f_carry_failed += 1
+                    carry_hits.append(f"carry: FAIL {rel}:- [rule 1] row={cid} unknown kind {kind!r}")
+                    continue
+                if kind not in seen_kinds:
+                    kind_counts[kind] += 1
+                    seen_kinds.add(kind)
+                if kind == "other":
+                    continue
+
+                f_spans_checked += 1
+                n_span = norm_ws(span)
+                n_quote = norm_ws(quote)
+                span_verbatim_ok = True
+
+                # Rule 2: non-empty, non-NONE, verbatim substring (whitespace collapsed, case counts)
+                if not n_span or n_span == "NONE":
+                    span_verbatim_ok = False
+                    f_carry_failed += 1
+                    carry_hits.append(f"carry: FAIL {rel}:- [rule 2] row={cid} {kind} empty or NONE span")
+                elif n_span not in n_quote:
+                    span_verbatim_ok = False
+                    f_carry_failed += 1
+                    carry_hits.append(f"carry: FAIL {rel}:- [rule 2] row={cid} {kind} span not verbatim in quote")
+
+                # Rule 3: footer/copyright rule on authorship and credit
+                if kind in FOOTER_KINDS:
+                    if FOOTER_RE.search(quote) or (n_span not in ("", "NONE") and FOOTER_RE.search(span)):
+                        f_carry_failed += 1
+                        carry_hits.append(
+                            f"carry: FAIL {rel}:- [rule 3] row={cid} {kind} footer/copyright marker"
+                        )
+
+                # Rule 4: surname rule (FAIL on authorship/credit; report-only WARN on role; NFKD diacritic fold)
+                if kind in PERSON_FAIL_KINDS and n_span not in ("", "NONE"):
+                    if not surname:
+                        f_carry_failed += 1
+                        carry_hits.append(f"carry: FAIL {rel}:1 [rule 4] row={cid} missing real_name")
+                    elif not surname_in_span(surname, n_span):
+                        f_carry_failed += 1
+                        carry_hits.append(
+                            f"carry: FAIL {rel}:- [rule 4] row={cid} {kind} span missing surname {surname}"
+                        )
+                elif kind in PERSON_WARN_KINDS and n_span not in ("", "NONE"):
+                    if not surname:
+                        f_role_warns += 1
+                        carry_warns.append(
+                            f"carry: WARN {rel}:1 [rule 4] row={cid} role span missing surname -"
+                        )
+                    elif not surname_in_span(surname, n_span):
+                        f_role_warns += 1
+                        carry_warns.append(
+                            f"carry: WARN {rel}:- [rule 4] row={cid} role span missing surname {surname}"
+                        )
+
+                if kind == "dated-title":
+                    for de in dict.fromkeys(extract_date_exprs(quote)):
+                        dated_title_by_expr.setdefault(de, []).append((cid, n_span, span_verbatim_ok))
+
+        # Rule 5: dated-title tie on affiliations_2026/past_affiliations lines and title-word body sentences
+        if dated_title_by_expr:
+            for idx in sorted(affil_lines):
+                scan = lines[idx]
+                if idx in affil_key_lines:
+                    km = YAML_KEY_RE.match(scan)
+                    if km:
+                        scan = km.group(1)
+                line_exprs = extract_date_exprs(scan)
+                if not line_exprs:
+                    continue
+                line_words = extract_line_words(scan)
+                for expr in dict.fromkeys(line_exprs):
+                    cands = dated_title_by_expr.get(expr)
+                    if not cands:
+                        continue
+                    if not any(ok_verb for _cid, _ns, ok_verb in cands):
+                        continue
+                    f_spans_checked += 1
+                    matched = False
+                    for _cid, n_span, ok_verb in cands:
+                        if not ok_verb:
+                            continue
+                        if expr not in extract_date_exprs(n_span):
+                            continue
+                        req_words = extract_title_words(n_span)
+                        if req_words and all(word_in_line(w, line_words) for w in req_words):
+                            matched = True
+                            break
+                    if not matched:
+                        f_carry_failed += 1
+                        rids = ",".join(dict.fromkeys(c[0] for c in cands))
+                        carry_hits.append(
+                            f"carry: FAIL {rel}:{idx + 1} [rule 5] row={rids} dated-title tie failed for {expr}"
+                        )
+
+            body_start = fm_end + 1 if fm_end >= 0 else 0
+            for idx in range(body_start, len(lines)):
+                raw = lines[idx].strip()
+                if not raw:
+                    continue
+                for sent in split_sentences(raw):
+                    sent_exprs = extract_date_exprs(sent)
+                    if not sent_exprs:
+                        continue
+                    sent_words = extract_line_words(sent)
+                    for expr in dict.fromkeys(sent_exprs):
+                        cands = dated_title_by_expr.get(expr)
+                        if not cands:
+                            continue
+                        # Scan-set gate: sentence must carry at least one title word from a matching row's span
+                        in_scan_set = False
+                        for _cid, n_span, ok_verb in cands:
+                            if not ok_verb:
+                                continue
+                            tws = extract_title_words(n_span)
+                            if tws and any(word_in_line(w, sent_words) for w in tws):
+                                in_scan_set = True
+                                break
+                        if not in_scan_set:
+                            continue
+                        f_spans_checked += 1
+                        matched = False
+                        for _cid, n_span, ok_verb in cands:
+                            if not ok_verb:
+                                continue
+                            if expr not in extract_date_exprs(n_span):
+                                continue
+                            req_words = extract_title_words(n_span)
+                            if req_words and all(word_in_line(w, sent_words) for w in req_words):
+                                matched = True
+                                break
+                        if not matched:
+                            f_carry_failed += 1
+                            rids = ",".join(dict.fromkeys(c[0] for c in cands))
+                            carry_hits.append(
+                                f"carry: FAIL {rel}:{idx + 1} [rule 5] row={rids} dated-title tie failed for {expr}"
+                            )
+
+    carry_total_checked += f_spans_checked
+    carry_total_failed += f_carry_failed
+    carry_total_role_warns += f_role_warns
+    kinds_str = ",".join(f"{k}:{kind_counts[k]}" for k in VALID_CARRY_KINDS)
+    carry_per_file.append(
+        f"carry: {rel} kinds={kinds_str},missing:{missing_count},unknown:{unknown_count} "
+        f"spans_checked={f_spans_checked} failed={f_carry_failed} role_warns={f_role_warns}"
+    )
+
+if carry_total_failed == 0:
+    print("ok carry")
+else:
+    print(f"FAIL carry: {carry_total_failed} of {carry_total_checked} checked spans failed")
+print(f"carry: role_warns={carry_total_role_warns}")
+for cpl in carry_per_file:
+    print(cpl)
+for ch in carry_hits:
+    print(ch)
+for cw in carry_warns:
+    print(cw)
+
+sys.exit(1 if (total_failed or carry_total_failed) else 0)
 PY
   )
   dates_rc=$?

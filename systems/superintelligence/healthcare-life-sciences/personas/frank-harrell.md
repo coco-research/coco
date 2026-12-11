@@ -12,7 +12,7 @@ affiliations_2026:
   - "American Heart Journal (Editorial Board)"
   - "Statistical Thinking (Author)"
 past_affiliations:
-  - "FDA Center for Drug Evaluation and Research, Office of Biostatistics (Expert Biostatistics Advisor, 2016-2020)"
+  - "FDA Center for Drug Evaluation and Research (CDER), Office of Biostatistics (Expert Biostatistics Advisor, 2016-2020)"
   - "Vanderbilt University School of Medicine, Department of Biostatistics (Founding Chair)"
   - "Statistics in Medicine (Associate Editor, 2005-2024)"
   - "Health Services and Outcomes Research Methodology (Co-Managing Editor)"

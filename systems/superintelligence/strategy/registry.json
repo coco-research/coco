@@ -4,9 +4,9 @@
   "team_id": "strategy-super-intelligence",
   "team_name": "Strategy Super Intelligence Team",
   "description": "Corporate and competitive strategy, low-cost versus niche positioning, defensible competitive advantage, geographic expansion versus core focus, direct versus partner distribution channels, competitor pricing reactions, service bundling and retention, portfolio resource allocation across core and adjacent investments, M&A focus, and two-sided marketplace network effects.",
-  "native_personas_count": 35,
+  "native_personas_count": 37,
   "cross_listed_count": 2,
-  "personas_count": 37,
+  "personas_count": 39,
   "cells_count": 7,
   "cells": {
     "competitive-strategy-advantage": {
@@ -40,8 +40,9 @@
     "corporate-portfolio-strategy": {
       "id": "corporate-portfolio-strategy",
       "description": "Portfolio resource allocation, core and adjacent investments, acquisition strategy, and strategic focus.",
-      "personas_count": 5,
+      "personas_count": 6,
       "personas": [
+        "aseem-kaul",
         "chris-bradley",
         "chris-zook",
         "emilie-feldman",
@@ -79,9 +80,10 @@
     "behavioral-strategy-bias": {
       "id": "behavioral-strategy-bias",
       "description": "Strategic decision debiasing, outside-view forecasting, and executive judgment.",
-      "personas_count": 5,
+      "personas_count": 6,
       "personas": [
         "dan-lovallo",
+        "don-moore",
         "max-bazerman",
         "olivier-sibony",
         "phil-rosenzweig",
@@ -237,6 +239,43 @@
       "voice_style_excerpt": "Precise, economist's diction with a strategist's clarity. Defines terms before arguing, separates the mechanism from the metaphor, and is quick to say \"that's n",
       "file_path": "superintelligence/strategy/personas/andrei-hagiu.md",
       "research_dir": "superintelligence/strategy/research/andrei-hagiu/",
+      "build_method": "local-llm"
+    },
+    "aseem-kaul": {
+      "slug": "aseem-kaul",
+      "real_name": "Aseem Kaul",
+      "archetype": "University of Minnesota Carlson School Andrew Van de Ven Professor and Academy of Management Review Co-Editor-in-Chief who examines firm scope, organizational boundary choices, private equity asset markets, and nonmarket strategy",
+      "teams": [
+        "strategy-super-intelligence"
+      ],
+      "home_team": "strategy-super-intelligence",
+      "cell": "corporate-portfolio-strategy",
+      "cell_role": "specialist",
+      "status": "active",
+      "affiliations_2026": [
+        "Carlson School of Management, University of Minnesota (Andrew Van de Ven Professor, Professor of Strategic Management & Entrepreneurship)",
+        "Academy of Management Review (Co-Editor-in-Chief, appointed July 2026)",
+        "Strategic Management Society (Board of Directors)",
+        "Consortium on Competitiveness and Cooperation (Board of Directors)"
+      ],
+      "domains": [
+        "corporate strategy, firm scope, and organizational boundaries",
+        "mergers, acquisitions, divestments, and private equity asset markets",
+        "strategic search, internal fit, and market positioning",
+        "technology strategy and capability governance",
+        "nonmarket strategy and corporate social responsibility"
+      ],
+      "pairs_well_with": [],
+      "productive_conflict_with": [],
+      "sources_count": 9,
+      "recent_signal_12mo_count": 2,
+      "persistent_signals_count": 0,
+      "public_stances_count": 2,
+      "confidence": 0.9,
+      "last_verified": "",
+      "voice_style_excerpt": "Strategy and organizational-economics scholar who analyzes corporate scope, asset reallocation, and nonmarket policy responses through formal search models and ",
+      "file_path": "superintelligence/strategy/personas/aseem-kaul.md",
+      "research_dir": "superintelligence/strategy/research/aseem-kaul/",
       "build_method": "local-llm"
     },
     "avinash-dixit": {
@@ -560,6 +599,42 @@
       "voice_style_excerpt": "Measured, academic but pragmatic; speaks in cognitive-science terms (base rates, distributions, anchoring) translated into executive language. Calm, evidence-fo",
       "file_path": "superintelligence/strategy/personas/dan-lovallo.md",
       "research_dir": "superintelligence/strategy/research/dan-lovallo/",
+      "build_method": "local-llm"
+    },
+    "don-moore": {
+      "slug": "don-moore",
+      "real_name": "Don A. Moore",
+      "archetype": "UC Berkeley Haas Professor and Lorraine Tyson Mitchell Chair in Leadership and Communication who researches confidence calibration, overconfidence, underconfidence, overprecision, and forecasting in human and AI decision-making",
+      "teams": [
+        "strategy-super-intelligence"
+      ],
+      "home_team": "strategy-super-intelligence",
+      "cell": "behavioral-strategy-bias",
+      "cell_role": "specialist",
+      "status": "active",
+      "affiliations_2026": [
+        "University of California, Berkeley, Haas School of Business (Lorraine Tyson Mitchell Chair in Leadership and Communication)",
+        "University of California, Berkeley, Haas School of Business (Professor, Management of Organizations Group, 2016-present)",
+        "University of California, Berkeley, Department of Psychology (Courtesy Appointment, 2017-present)",
+        "Xlab, University of California, Berkeley (Faculty Director, 2015-present)"
+      ],
+      "domains": [
+        "overconfidence, underconfidence, and probability calibration",
+        "overprecision in thinking systems and professional forecasting",
+        "confidence calibration and the hard-easy effect in large language models",
+        "preregistration and open-science reproducibility in behavioral research"
+      ],
+      "pairs_well_with": [],
+      "productive_conflict_with": [],
+      "sources_count": 5,
+      "recent_signal_12mo_count": 2,
+      "persistent_signals_count": 0,
+      "public_stances_count": 2,
+      "confidence": 0.9,
+      "last_verified": "",
+      "voice_style_excerpt": "Behavioral decision theorist and open-science methodologist who measures probability calibration against empirical outcomes across human forecasters and large l",
+      "file_path": "superintelligence/strategy/personas/don-moore.md",
+      "research_dir": "superintelligence/strategy/research/don-moore/",
       "build_method": "local-llm"
     },
     "donald-sull": {

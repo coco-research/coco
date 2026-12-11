@@ -15,7 +15,7 @@ Related indexes: [Skills](../skills/INDEX.md) · [Commands](../commands/INDEX.md
 | learning | `systems/learning/` | docs only | 0 | 0 | 0 | 12 |  |
 | m0 | [`systems/m0/`](m0/README.md) | default | 4 | 0 | 0 | 10 | Shared memory thread that carries work between tools |
 | reverse-skill | [`systems/reverse-skill/`](reverse-skill/README.md) | opt-in (`--systems reverse-skill`) | 33 | 0 | 0 | 130 | Reverse-engineering and security reference skills |
-| superintelligence | [`systems/superintelligence/`](superintelligence/README.md) | default | 13 | 0 | 0 | 1411 | Expert persona panels for reviews and decisions |
+| superintelligence | [`systems/superintelligence/`](superintelligence/README.md) | default | 13 | 0 | 0 | 1436 | Expert persona panels for reviews and decisions |
 | team | [`systems/team/`](team/README.md) | docs only | 0 | 0 | 0 | 8 |  |
 | aider | `adapters/aider/` | adapter | 0 | 0 | 0 | 2 |  |
 | amazon-q | `adapters/amazon-q/` | adapter | 0 | 0 | 0 | 2 |  |

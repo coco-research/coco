@@ -1,10 +1,10 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-09-03",
+  "generated_at": "2026-12-10",
   "team_id": "product-design-super-intelligence",
   "team_name": "Product & Design Super Intelligence Team",
   "description": "User interface and UX design, signup and checkout usability, interaction hierarchy, information architecture, typography and layout spacing, color contrast and keyboard accessibility, accessible interactions, user prototypes, usability studies, onboarding UX, error microcopy, and design-system UI states.",
-  "personas_count": 56,
+  "personas_count": 57,
   "cells_count": 8,
   "cells": {
     "product-strategy": {
@@ -107,13 +107,14 @@
     "design-systems-interaction": {
       "id": "design-systems-interaction",
       "description": "Design systems, UI component patterns, empty/loading/error/success states, and interface specs.",
-      "personas_count": 5,
+      "personas_count": 6,
       "personas": [
         "alla-kholmatova",
         "brad-frost",
         "dan-mall",
         "josh-clark",
-        "nathan-curtis"
+        "nathan-curtis",
+        "sara-soueidan"
       ],
       "cross_listed": [
         "adam-wathan"
@@ -2230,6 +2231,40 @@
       "voice_style_excerpt": "Precise, numerate, and gently deflating. Opens by calibrating the room with an uncomfortable statistic ('most of your ideas will fail — that's normal'). Reaches",
       "file_path": "superintelligence/product-design/personas/ronny-kohavi.md",
       "research_dir": "superintelligence/product-design/research/ronny-kohavi/"
+    },
+    "sara-soueidan": {
+      "slug": "sara-soueidan",
+      "real_name": "Sara Soueidan",
+      "archetype": "Independent inclusive Web UI engineer, author, educator, and creator of Practical Accessibility who writes about WCAG-conformant focus indicators, caret accessibility, and cross-browser HTML and CSS interoperability priorities",
+      "teams": [
+        "product-design-super-intelligence"
+      ],
+      "home_team": "product-design-super-intelligence",
+      "cell": "design-systems-interaction",
+      "cell_role": "specialist",
+      "status": "active",
+      "affiliations_2026": [
+        "Independent (Inclusive Web UI Engineer, Published Author, International Speaker, and Educator)",
+        "Practical Accessibility (Creator)"
+      ],
+      "domains": [
+        "accessible UI engineering (semantic HTML, ARIA, accessible names, forms)",
+        "WCAG-conformant focus indicators and keyboard navigation patterns",
+        "semantic HTML, ARIA, accessibility trees, and screen reader announcements",
+        "CSS UI properties and custom caret accessibility",
+        "cross-browser web standards and Interop prioritization"
+      ],
+      "pairs_well_with": [],
+      "productive_conflict_with": [],
+      "sources_count": 6,
+      "recent_signal_12mo_count": 2,
+      "persistent_signals_count": 0,
+      "public_stances_count": 2,
+      "confidence": 0.9,
+      "last_verified": "",
+      "voice_style_excerpt": "Independent front-end and accessibility engineer who translates W3C WCAG, ARIA, and CSS specifications into concrete keyboard, contrast, and assistive-technolog",
+      "file_path": "superintelligence/product-design/personas/sara-soueidan.md",
+      "research_dir": "superintelligence/product-design/research/sara-soueidan/"
     },
     "sara-wachter-boettcher": {
       "slug": "sara-wachter-boettcher",

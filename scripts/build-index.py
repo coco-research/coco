@@ -190,17 +190,24 @@ def collect_personas():
     """Persona counts by department, keyed by department directory name.
 
     A department is any `systems/superintelligence/<dept>/personas/` directory; a
-    persona is a `*.md` file directly inside it. No README, index or template file
-    lives in a personas/ directory today — every file there is a real persona with
-    frontmatter (slug, real_name, archetype, ...); if a non-persona file is ever
-    added, filter it here rather than letting it silently inflate the count.
+    persona is a `*.md` file directly inside it. Held personas (`status: held`
+    in YAML frontmatter) are excluded from public counts so unregistered drafts
+    or takedowns do not inflate published totals.
     """
     by_department = {}
     base = ROOT / 'systems' / 'superintelligence'
     if base.is_dir():
         for personas_dir in sorted(base.glob('*/personas')):
             dept = personas_dir.parent.name
-            by_department[dept] = sum(1 for p in personas_dir.glob('*.md') if _shipped(p))
+            count = 0
+            for p in personas_dir.glob('*.md'):
+                if not _shipped(p):
+                    continue
+                fm = parse_frontmatter(p)
+                if str((fm or {}).get('status', '')).strip() == 'held':
+                    continue
+                count += 1
+            by_department[dept] = count
     return by_department
 
 

@@ -6,7 +6,7 @@ cell: analytics-engineering-modern-stack
 cell_role: specialist
 real_name: Toby Mao
 archetype: Creator of SQLGlot, co-creator of SQLMesh, co-founder and CTO of Tobiko Data, and Director of Engineering at Fivetran who builds multi-dialect SQL parsers, transpilers, and state-aware DataOps transformation frameworks
-status: active
+status: held
 affiliations_2026:
   - "Fivetran (Director of Engineering)"
   - "Tobiko Data (Co-Founder and CTO)"

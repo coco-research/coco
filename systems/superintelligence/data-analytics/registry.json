@@ -4,9 +4,9 @@
   "team_id": "data-analytics-super-intelligence",
   "team_name": "Data & Analytics Super Intelligence Team",
   "description": "Statistical analysis, A/B experimentation, causal inference, quasi-experimental methods, selection bias, uncertainty estimation, KPI and metric definitions, churn and predictive modeling, offline-to-online model evaluation, missing-data imputation, SQL transformations, event-stream data pipelines, warehouses, data quality monitoring, and analytical visualization.",
-  "native_personas_count": 41,
+  "native_personas_count": 40,
   "cross_listed_count": 0,
-  "personas_count": 41,
+  "personas_count": 40,
   "cells_count": 7,
   "cells": {
     "data-engineering-architecture": {
@@ -26,13 +26,12 @@
     "analytics-engineering-modern-stack": {
       "id": "analytics-engineering-modern-stack",
       "description": "SQL analytics, dbt, semantic metrics layers, active-account KPIs, conversion funnels, and BI reporting.",
-      "personas_count": 6,
+      "personas_count": 5,
       "personas": [
         "benn-stancil",
         "erik-bernhardsson",
         "hannes-muhleisen",
         "jordan-tigani",
-        "toby-mao",
         "tristan-handy"
       ],
       "file_path": "superintelligence/data-analytics/cells/analytics-engineering-modern-stack.md"
@@ -1640,40 +1639,6 @@
       "voice_style_excerpt": "Precise, structured, and pedagogical — speaks in identification assumptions, estimands, and estimators. Reframes vague business questions into well-posed causal",
       "file_path": "superintelligence/data-analytics/personas/susan-athey.md",
       "research_dir": "superintelligence/data-analytics/research/susan-athey/",
-      "build_method": "local-llm"
-    },
-    "toby-mao": {
-      "slug": "toby-mao",
-      "real_name": "Toby Mao",
-      "archetype": "Creator of SQLGlot, co-creator of SQLMesh, co-founder and CTO of Tobiko Data, and Director of Engineering at Fivetran who builds multi-dialect SQL parsers, transpilers, and state-aware DataOps transformation frameworks",
-      "teams": [
-        "data-analytics-super-intelligence"
-      ],
-      "home_team": "data-analytics-super-intelligence",
-      "cell": "analytics-engineering-modern-stack",
-      "cell_role": "specialist",
-      "status": "active",
-      "affiliations_2026": [
-        "Fivetran (Director of Engineering)",
-        "Tobiko Data (Co-Founder and CTO)"
-      ],
-      "domains": [
-        "multi-dialect SQL parsing, transpilation, and AST execution",
-        "state-aware data transformation and virtual data environments",
-        "column-level lineage and incremental batch processing",
-        "Mypyc compilation and test-driven Python performance engineering"
-      ],
-      "pairs_well_with": [],
-      "productive_conflict_with": [],
-      "sources_count": 8,
-      "recent_signal_12mo_count": 2,
-      "persistent_signals_count": 0,
-      "public_stances_count": 2,
-      "confidence": 0.9,
-      "last_verified": "",
-      "voice_style_excerpt": "Systems-oriented data-infrastructure and compiler engineer who emphasizes zero-dependency Python tooling, state-aware incremental data modeling, and step-by-ste",
-      "file_path": "superintelligence/data-analytics/personas/toby-mao.md",
-      "research_dir": "superintelligence/data-analytics/research/toby-mao/",
       "build_method": "local-llm"
     },
     "tom-redman": {

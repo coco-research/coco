@@ -1,7 +1,7 @@
 {
   "team_id": "finance-super-intelligence",
   "team_name": "Finance Super Intelligence Team",
-  "description": "Corporate finance, FP&A budgeting, cash runway and burn forecasting, fixed versus usage-based cost modeling, subscription unit economics, break-even analysis, margin and CAC sensitivity, accrual revenue versus cash flow, working capital, debt versus equity financing, DCF company valuation, forensic accounting, macroeconomics, and fintech.",
+  "description": "Corporate finance, FP&A budgeting, cash runway and burn forecasting, fixed versus usage-based cost modeling, subscription unit economics, break-even analysis, margin and CAC sensitivity, accrual revenue versus cash flow, working capital, debt versus equity financing, DCF company valuation, forensic accounting, macroeconomics, fintech, pricing, ARR payback, depreciation, cloud cost reduction, and Series B equity.",
   "command_short": "Fin",
   "locked": "2026-06-01",
   "build_method": "local-first (LM Studio qwen3.6 + ddgs/trafilatura retriever); validator-gated; Claude top-up only on flagged niche",

@@ -1,6 +1,7 @@
 {
   "team_id": "trading-super-intelligence",
   "team_name": "Trading Super Intelligence Team",
+  "description": "Quantitative and macro trading, fixed-income duration, margin financing, systematic equity signals, backtesting alpha, low-latency order routing, execution slippage, options volatility, position limits, market microstructure, and derivatives.",
   "command_short": "Trade",
   "locked": "2026-06-01",
   "build_method": "local-first (LM Studio + retriever + validator); Claude top-up on flagged/pseudonymous",

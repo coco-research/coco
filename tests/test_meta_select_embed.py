@@ -1,6 +1,7 @@
 """embed() stays on loopback: proxy env vars are ignored and a 302 is refused."""
 
 import json
+import math
 import os
 import socket
 import sys
@@ -153,6 +154,132 @@ class EmbedLocalOpenerTest(unittest.TestCase):
                 meta_select.embed(["ping"])
         self.assertEqual(caught.exception.code, 302)
         self.assertEqual(hits, [])
+
+    def test_select_embed_batches_per_team_cells_into_one_request(self):
+        """Regression guard: selecting multiple teams with cells must send one batched
+        embeddings request for all cells rather than one sequential request per team."""
+        requests = []
+
+        class CountingEmbedHandler(_Quiet):
+            def do_POST(self):
+                req = json.loads(self._read().decode() or "{}")
+                inputs = req.get("input") or []
+                requests.append(list(inputs))
+                data = []
+                for text in inputs:
+                    if text == "multi-team prompt":
+                        vec = [1.0, 0.0]
+                    elif text.startswith("prof:"):
+                        vec = [0.8, 0.6]
+                    elif text.endswith(":high"):
+                        vec = [0.95, 0.3122499]
+                    elif text.endswith(":mid"):
+                        vec = [0.7, 0.7141428]
+                    else:
+                        vec = [0.4, 0.9165151]
+                    data.append({"embedding": vec})
+                body = json.dumps({"data": data}).encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+        httpd = self._serve(CountingEmbedHandler)
+        url = f"http://127.0.0.1:{httpd.server_address[1]}/v1/embeddings"
+        profs = [
+            (
+                f"t{i}",
+                f"t{i}-id",
+                f"T{i}",
+                f"prof:t{i}",
+                {f"c{i}_low": f"cell:{i}:low", f"c{i}_high": f"cell:{i}:high", f"c{i}_mid": f"cell:{i}:mid"},
+            )
+            for i in range(4)
+        ]
+        with mock.patch.object(meta_select, "EMBED_URL", url):
+            res = meta_select.select_embed("multi-team prompt", profs)
+
+        # Exactly 2 HTTP calls: 1 for [prompt + team profiles], 1 batched for all 12 cells.
+        # Sequential per-team calls would issue 1 + 4 = 5 requests and fail here.
+        self.assertEqual(len(requests), 2)
+        self.assertEqual(len(requests[0]), 5)
+        self.assertEqual(len(requests[1]), 12)
+        self.assertNotIn("multi-team prompt", requests[1])
+        self.assertEqual(len(res["teams"]), 4)
+        for i, team in enumerate(res["teams"]):
+            self.assertEqual([c["cell"] for c in team["cells"]], [f"c{i}_high", f"c{i}_mid", f"c{i}_low"])
+
+
+class SelectEmbedNearFallbackTest(unittest.TestCase):
+    def _run_with_scores(self, team_scores, prompt="mixed question"):
+        profs = [(k, f"{k}-id", k[:4].title(), f"prof:{k}", {}) for k in team_scores]
+
+        def fake_embed(texts):
+            out = []
+            for t in texts:
+                if t == prompt:
+                    out.append([1.0, 0.0])
+                elif t.startswith("prof:"):
+                    s = team_scores[t[5:]]
+                    out.append([s, math.sqrt(max(0.0, 1.0 - s * s))])
+                else:
+                    out.append([1.0, 0.0])
+            return out
+
+        with mock.patch.object(meta_select, "embed", side_effect=fake_embed):
+            return meta_select.select_embed(prompt, profs)
+
+    def test_near_floor_keeps_runners_up_within_near_capped_at_max_teams(self):
+        # Top is 0.52 (< FLOOR 0.55); 5 teams are within NEAR=0.05 (0.52..0.471), 1 outside (0.46)
+        res = self._run_with_scores({
+            "t1": 0.520,
+            "t2": 0.505,
+            "t3": 0.490,
+            "t4": 0.475,
+            "t5": 0.471,
+            "t6": 0.460,
+        })
+        self.assertEqual([t["team_key"] for t in res["teams"]], ["t1", "t2", "t3", "t4"])
+        self.assertFalse(res["delegate"])
+
+    def test_near_floor_drops_runner_up_outside_near(self):
+        # Top is 0.52 (< FLOOR), second is 0.465 (gap 0.055 > NEAR 0.05) -> only 1 team
+        res = self._run_with_scores({
+            "t1": 0.520,
+            "t2": 0.465,
+            "t3": 0.400,
+        })
+        self.assertEqual([t["team_key"] for t in res["teams"]], ["t1"])
+        self.assertFalse(res["delegate"])
+
+    def test_near_floor_keeps_ties_at_top(self):
+        res = self._run_with_scores({
+            "t1": 0.500,
+            "t2": 0.500,
+            "t3": 0.410,
+        })
+        self.assertEqual([t["team_key"] for t in res["teams"]], ["t1", "t2"])
+        self.assertFalse(res["delegate"])
+
+    def test_floor_and_delegate_margin_unchanged_when_above_floor(self):
+        # When >= 1 team clears FLOOR, runners-up below FLOOR are NOT kept even if within NEAR
+        res = self._run_with_scores({
+            "t1": 0.560,
+            "t2": 0.540,
+            "t3": 0.530,
+        })
+        self.assertEqual([t["team_key"] for t in res["teams"]], ["t1"])
+        self.assertFalse(res["delegate"])
+
+        # Clear lead >= DELEGATE_MARGIN (0.12) triggers delegate=True
+        res_del = self._run_with_scores({
+            "t1": 0.700,
+            "t2": 0.570,
+        })
+        self.assertEqual([t["team_key"] for t in res_del["teams"]], ["t1", "t2"])
+        self.assertTrue(res_del["delegate"])
+        self.assertEqual(res_del["delegate_team"], "t1-id")
 
 
 if __name__ == "__main__":

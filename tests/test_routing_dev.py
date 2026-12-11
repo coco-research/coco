@@ -55,6 +55,60 @@ class DevItemsTest(unittest.TestCase):
             capture_output=True, text=True, timeout=10)
         self.assertEqual(result.returncode, 0, result.stderr)
 
+    def test_mixed_dev_coverage_and_leak_guard(self):
+        module = checker()
+        mixed_path = ROOT / 'evals/routing/items-mixed-dev.jsonl'
+        rows = [json.loads(line) for line in mixed_path.read_text().splitlines() if line.strip()]
+        self.assertEqual(len(rows), 40)
+        self.assertTrue(all(
+            r.get('kind') == 'mixed' and r.get('split') == 'dev'
+            and isinstance(r.get('labels'), list) and 2 <= len(r['labels']) <= 3
+            for r in rows
+        ))
+        all_teams = sorted(module.team_names().keys())
+        self.assertEqual(len(all_teams), 13)
+        counts = Counter(lbl for r in rows for lbl in r['labels'])
+        self.assertEqual(set(counts.keys()), set(all_teams))
+        self.assertTrue(all(counts[t] >= 4 for t in all_teams), counts)
+
+        self.assertEqual(module.check_mixed(rows), [])
+        self.assertEqual(module.check(rows), [])
+
+        overlap_targets = [
+            ROOT / 'evals/routing/items-descriptions-dev.jsonl',
+            ROOT / 'evals/routing/items.jsonl',
+        ]
+        self.assertEqual(module.check_overlap(rows, overlap_targets), [])
+
+        planted_leak = [dict(r) for r in rows]
+        planted_leak[0]['prompt'] += ' ' + planted_leak[0]['labels'][0]
+        self.assertTrue(any('team word' in f for f in module.check_mixed(planted_leak)))
+
+        planted_dup = [dict(r) for r in rows]
+        planted_dup[0]['id'] = planted_dup[1]['id']
+        self.assertTrue(any('duplicate id' in f for f in module.check_mixed(planted_dup)))
+
+        planted_arity = [dict(r) for r in rows]
+        planted_arity[0]['labels'] = [planted_arity[0]['labels'][0]]
+        self.assertTrue(any('2-3 team keys' in f for f in module.check_mixed(planted_arity)))
+
+        planted_thin = [r for r in rows if 'trading' not in r['labels']]
+        self.assertTrue(any('trading: fewer than 4' in f for f in module.check_mixed(planted_thin)))
+
+        dev_rows = [json.loads(line) for line in
+                    (ROOT / 'evals/routing/items-descriptions-dev.jsonl').read_text().splitlines() if line.strip()]
+        planted_overlap = [dict(r) for r in rows]
+        planted_overlap[0]['prompt'] = dev_rows[0]['prompt']
+        self.assertTrue(any('overlaps with' in f for f in module.check_overlap(
+            planted_overlap, [ROOT / 'evals/routing/items-descriptions-dev.jsonl'])))
+
+        result = subprocess.run([
+            sys.executable, '-B', str(ROOT / 'evals/routing/check_items.py'),
+            str(mixed_path), '--mixed', '--against',
+            *(str(p) for p in overlap_targets)],
+            capture_output=True, text=True, timeout=10)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
 
 if __name__ == '__main__':
     unittest.main()

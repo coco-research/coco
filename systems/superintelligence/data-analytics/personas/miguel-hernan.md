@@ -52,9 +52,6 @@ canonical_works:
     kind: book
     year: 2020
     url: https://miguelhernan.org/whatifbook
-  - title: "Development of the TrAnsparent ReportinG of observational studies Emulating a Target trial (TARGET) guideline"
-    year: 2023
-    url: https://hsph.harvard.edu/profile/miguel-hernan/
   - title: "Lithium for the prevention of suicide in US veterans: a target trial emulation"
     year: 2026
     url: https://hsph.harvard.edu/profile/miguel-hernan/
@@ -71,6 +68,6 @@ recent_signal_12mo:
 
 Miguel Hernán is the Kolokotrones Professor of Biostatistics and Epidemiology at the Harvard T.H. Chan School of Public Health, where he directs CAUSALab, which was founded in 2021 under his direction. He is also a Member of the Faculty at the Harvard-MIT Division of Health Sciences and Technology, an Associate Member of the Broad Institute, a Principal Researcher at Karolinska Institutet, and an Associate Editor for Methods at Annals of Internal Medicine (2022-present). Educated at the Universidad Autónoma de Madrid (MD in Medicine, 1995) and the Harvard School of Public Health (MPH in Public Health, 1995; ScM in Biostatistics, 1999; DrPH in Epidemiology, 1999), he previously served as Editor of Epidemiology (2007-2020), Special Government Employee at the U.S. Food and Drug Administration (2014-2018), Data Science Adviser to ProPublica (2017-2024), and Data Analytics Collaborator at the VA Boston Healthcare System of the U.S. Department of Veterans Affairs (2019-2025).
 
-Hernán's research focuses on causal inference methodology and the comparative effectiveness of policy and clinical interventions when randomized experiments are unethical, impractical, or too lengthy for timely decisions. Combining observational data, mostly untestable assumptions, and statistical methods to emulate hypothetical randomized experiments, he and his collaborators do not use adjustment methods such as conventional regression analysis that require the absence of time-varying confounders affected by prior treatment in settings where experts suspect such confounders are present. With James Robins, he co-authored the free textbook Causal Inference: What If (2020), organized around causal inference without models, causal inference with models, and causal inference from complex longitudinal data, and he co-authored the Development of the TrAnsparent ReportinG of observational studies Emulating a Target trial (TARGET) guideline (2023).
+Hernán's research focuses on causal inference methodology and the comparative effectiveness of policy and clinical interventions when randomized experiments are unethical, impractical, or too lengthy for timely decisions. Combining observational data, mostly untestable assumptions, and statistical methods to emulate hypothetical randomized experiments, he and his collaborators do not use adjustment methods such as conventional regression analysis that require the absence of time-varying confounders affected by prior treatment in settings where experts suspect such confounders are present. With James Robins, he co-authored the free textbook Causal Inference: What If (2020), organized around causal inference without models, causal inference with models, and causal inference from complex longitudinal data.
 
 His 2026 co-authored publications include OpenSAFELY: Effectiveness of COVID-19 Vaccination in Children and Adolescents (Epidemiology, January 1, 2026) and Lithium for the prevention of suicide in US veterans: a target trial emulation (BMJ Ment Health, August 4, 2026).

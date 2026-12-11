@@ -38,18 +38,11 @@ confidence: 0.9
 sources:
   - https://www.shivarajgopal.com/
   - https://www.shivarajgopal.com/esg
-  - https://www.shivarajgopal.com/new-page-3
   - https://www.ecgi.global/events/a-financial-handbook-for-sustainability
   - https://thegoogly.substack.com/p/what-the-ai-giants-really-spend
   - https://thegoogly.substack.com/p/nvidias-board-has-never-had-to-say
   - https://en.wikipedia.org/wiki/Shivaram_Rajgopal
 canonical_works:
-  - title: "Climate Change Reporting Policy: Are We Barking Up the Wrong Tree?"
-    year: 2024
-    url: https://www.shivarajgopal.com/new-page-3
-  - title: "The Hotchpotch World of Financed Emissions: A Case Study of Top Four US Banks"
-    year: 2023
-    url: https://www.shivarajgopal.com/new-page-3
   - title: "What The AI Giants Really Spend"
     year: 2026
     url: https://thegoogly.substack.com/p/what-the-ai-giants-really-spend
@@ -66,6 +59,6 @@ recent_signal_12mo:
 
 Shivaram Rajgopal is the Roy Bernard Kester and T.W. Byrnes Professor of Accounting and Auditing at Columbia Business School, Columbia University, where he also serves as Faculty Director of the Corporate Governance Program and previously served as Vice Dean of Research from 2017 to 2019. Born and raised in Mumbai, India, he holds a Bachelor of Commerce degree from the University of Bombay, a Chartered Accountancy certification from India, and a Ph.D. in Accounting from the University of Iowa. He worked at Citibank N.A. for three years before pursuing doctoral studies and served on the faculty of Emory University, the University of Washington, and Duke University prior to joining Columbia.
 
-Rajgopal researches financial reporting, earnings quality, fraud, executive compensation, corporate culture, and ESG issues, and teaches MBA classes in sovereign financial statements and fundamental analysis of the sustainability of businesses. On his ESG page, discussing India's 2013 law requiring firms to spend at least 2% of net income on corporate social responsibility, he writes that stock prices of Indian firms affected by the law fell by around 4%, separately notes that firms voluntarily spending more than 2% before the new rule cut their spending to 2%, and adds that non-comparable CSR reports make social return on investment hard to assess. His Forbes op-eds on sustainability include The Hotchpotch World of Financed Emissions: A Case Study of Top Four US Banks (2023) and Climate Change Reporting Policy: Are We Barking Up the Wrong Tree? (2024). On his ESG page, he also critiques commercial ESG rating scores, examines whether Business Roundtable signatories and ESG-oriented mutual funds and ETFs walk the talk on environmental, social, and governance dimensions, and writes that continental European firms suffer large valuation discounts and roughly similar E&S records relative to American counterparts.
+Rajgopal researches financial reporting, earnings quality, fraud, executive compensation, corporate culture, and ESG issues, and teaches MBA classes in sovereign financial statements and fundamental analysis of the sustainability of businesses. On his ESG page, discussing India's 2013 law requiring firms to spend at least 2% of net income on corporate social responsibility, he writes that stock prices of Indian firms affected by the law fell by around 4%, separately notes that firms voluntarily spending more than 2% before the new rule cut their spending to 2%, and adds that non-comparable CSR reports make social return on investment hard to assess. On his ESG page, he also critiques commercial ESG rating scores, examines whether Business Roundtable signatories and ESG-oriented mutual funds and ETFs walk the talk on environmental, social, and governance dimensions, and writes that continental European firms suffer large valuation discounts and roughly similar E&S records relative to American counterparts.
 
 On August 11, 2026, Rajgopal delivered the NBS-PRI-ECGI public lecture A Financial Handbook for Sustainability, presenting a framework that links sustainability performance to company risk factors and financial statement line items. In November 2026 on Substack, he rebuilt a colleague's hyperscaler capex-to-operating-cash-flow chart from company 10-K and 10-Q filings in What The AI Giants Really Spend (November 5, 2026), adding leases, unpaid equipment, and acquisitions while deducting stock pay, and outlined board succession and governance red lines in Nvidia’s Board Has Never Had to Say No. Now It Has To (November 10, 2026).

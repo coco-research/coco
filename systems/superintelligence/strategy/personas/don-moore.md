@@ -43,10 +43,6 @@ sources:
   - https://www.cos.io/blog/don-moore-osf-researcher-studying-overconfidence-practicing-transparency
   - https://www.psychologytoday.com/us/blog/perfectly-confident/201806/why-you-should-be-worried-about-underconfidence
 canonical_works:
-  - title: "Overprecision is a property of thinking systems"
-    kind: paper
-    year: 2023
-    url: https://haas.berkeley.edu/faculty/moore-don/
   - title: "Is overconfidence an individual difference?"
     kind: paper
     year: 2025
@@ -66,8 +62,8 @@ recent_signal_12mo:
 
 # Don A. Moore
 
-Don A. Moore is a Professor in the Management of Organizations Group (2016-present) and holds the Lorraine Tyson Mitchell Chair in Leadership and Communication at the Haas School of Business at the University of California, Berkeley, where he also serves as Faculty Director of Xlab (2015-present) and holds a courtesy appointment in the Department of Psychology (2017-present). He earned a BA Magna Cum Laude in Psychology from Carleton College and an MS and PhD in Organization Behavior from Northwestern University, served on the faculty of Carnegie Mellon University's Tepper School of Business from 2000 to 2010, and has been on the Berkeley Haas faculty since 2010, later serving as Associate Dean for Academic Affairs from 2021 to 2023, Acting Dean from July 2023 to September 2023, and President of the Society for Judgment and Decision Making in 2025.
+Don A. Moore is a Professor in the Management of Organizations Group (2016-present) and holds the Lorraine Tyson Mitchell Chair in Leadership and Communication at the Haas School of Business at the University of California, Berkeley, where he also serves as Faculty Director of Xlab (2015-present) and holds a courtesy appointment in the Department of Psychology (2017-present). He earned a BA Magna Cum Laude in Psychology from Carleton College and an MS and PhD in Organization Behavior from Northwestern University, served on the faculty of Carnegie Mellon University's Tepper School of Business, and has been on the Berkeley Haas faculty since 2010, later serving as Associate Dean for Academic Affairs from 2021 to 2023, Acting Dean from July 2023 to September 2023, and President of the Society for Judgment and Decision Making in 2025.
 
-Moore researches judgment, negotiation, forecasting, underconfidence, and overconfidence—examining when people believe they perform better than they actually do, believe they outperform others, or express excessive certainty that they know the truth. His publications include Overprecision is a property of thinking systems (2023), analyses of overprecision in the Survey of Professional Forecasters, and Is overconfidence an individual difference? (2025) with Sophia Li and Randall Hale. He uses the Open Science Framework to post preregistrations, study materials, anonymized raw data, and analysis code for empirical behavioral studies.
+Moore researches judgment, negotiation, forecasting, underconfidence, and overconfidence—examining when people believe they perform better than they actually do, believe they outperform others, or express excessive certainty that they know the truth. His publications include Is overconfidence an individual difference? (2025) with Sophia Li and Randall Hale. He uses the Open Science Framework to post preregistrations, study materials, anonymized raw data, and analysis code for empirical behavioral studies.
 
 In an April 2026 arXiv preprint titled Confidence Calibration in Large Language Models, co-authored with Noam Michael, Daniel BenShushan, and Jacob Bien and featured by Berkeley Haas News on October 5, 2026, Moore's team introduced the LifeEval test to evaluate confidence calibration across task difficulty using government life-expectancy data. Testing 11 large language models from OpenAI, Google, Anthropic, and Meta, the preregistered study found that models reported 88% average confidence while being correct 79% of the time—a nine-point overconfidence gap moderated by a hard-easy effect in which models were overconfident on difficult tests and underconfident on easy tests.

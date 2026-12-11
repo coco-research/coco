@@ -29,6 +29,7 @@ bash install.sh --systems superintelligence
 | `codex` | file generation | `./AGENTS.md` (cwd) | yes (unchanged file kept) | Codex CLI |
 | `generic` | file generation | `./AGENTS.md` (cwd) | yes (unchanged file kept) | Continue |
 | `windsurf` | symlink + copy | `~/.codeium/windsurf/{skills,rules,agents}` | yes | Windsurf IDE |
+| `antigravity` | symlink | `~/.gemini/config/{skills,agents}` | yes | Google Antigravity (App and CLI) |
 | `cline` | symlink + copy | `~/.cline/{rules,agents}` | yes | Cline (VS Code extension) |
 | `roo-code` | symlink + copy | `~/.roo-code/{rules,agents}` | yes | Roo Code (VS Code extension) |
 | `aider` | file generation | `./AGENTS.md` + `./.aider.conf.yml` (cwd) | backs up edited files first | Aider |
@@ -281,6 +282,17 @@ Writes into `~/.config/zed/` (override with `ZED_HOME`): the markdown files in `
 
 ---
 
+## Antigravity
+
+```bash
+bash install.sh --adapter antigravity
+bash adapters/antigravity/install.sh --dry-run
+```
+
+Writes into `~/.gemini/config/` (override with `ANTIGRAVITY_HOME`), the global folder both the Antigravity App and CLI read. Each skill folder is symlinked into `skills/<name>/` and each `agents/*.md` into `agents/`; the `README.md`, `INDEX.md` and `PROMPT-DEFENSE.md` files that sit beside the agents are skipped. System bundles contribute their skills and agents the same way. No commands or rules are delivered. An existing real file or folder at a target is skipped, not overwritten. More: [`adapters/antigravity/README.md`](../adapters/antigravity/README.md).
+
+---
+
 ## System bundles
 
 | Bundle | What | Install |
@@ -413,6 +425,13 @@ for f in rules/*.md; do cmp -s "$f" ~/.config/zed/rules/"$(basename "$f")" && rm
 ```
 
 The `cmp` guard removes a copied rule only if it is still identical to the one in the clone.
+
+Antigravity (links from the clone root):
+
+```bash
+CLONE="$(pwd)"
+find ~/.gemini/config -type l -lname "${CLONE}/*" -delete
+```
 
 File-generation adapters (`codex`, `generic`):
 

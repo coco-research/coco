@@ -55,7 +55,7 @@ jobs:
           KNOWN_ADAPTERS = ['claude-code', 'cursor', 'codex', 'generic', 'grok',
                             'windsurf', 'zed', 'cline', 'roo-code', 'amazon-q',
                             'aider', 'github-copilot-cli', 'hermes', 'vscode',
-                            'vscode-continue', 'pi-desktop']
+                            'vscode-continue', 'pi-desktop', 'antigravity']
 
           # Fields every systems/superintelligence/<team>/SKILL.md file carries.
           # These files catalog a Superintelligence team rather than describe a

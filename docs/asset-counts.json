@@ -41,6 +41,7 @@
     "list": [
       "aider",
       "amazon-q",
+      "antigravity",
       "claude-code",
       "cline",
       "codex",
@@ -56,6 +57,6 @@
       "windsurf",
       "zed"
     ],
-    "total": 16
+    "total": 17
   }
 }

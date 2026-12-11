@@ -4,7 +4,7 @@
 
 # Coco Super Intelligence
 
-### Agent skills, slash commands, and an advisory board of 519 expert personas — right inside your AI coding session.
+### Agent skills, slash commands, and an advisory board of 569 expert personas — right inside your AI coding session.
 
 Coco Super Intelligence is a portable workflow layer for Claude Code, Cursor, Codex, and other AI coding tools (16 install adapters). Use repeatable skills, `/team` pipelines, and phased orchestration to plan, build, review, and ship — or convene a routed expert panel when a hard call needs structured debate. The full repository holds 569 personas across 13 departments, **239 skills**[^installed] and **389 commands** in the full catalog (coco 2.7.0, 2026-12-08), with disk-persistent state so plans and decisions survive every `/clear`. <!-- x-release-please-version-date -->
 

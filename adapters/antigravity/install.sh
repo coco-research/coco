@@ -19,7 +19,9 @@ CORE_ONLY=0
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --dry-run) DRY_RUN=1 ;;
-    --systems) shift; IFS=',' read -ra SYSTEMS <<< "$1" ;;
+    --systems)
+      [[ $# -ge 2 && -n "$2" && "$2" != --* ]] || { echo "--systems requires a comma-separated list" >&2; exit 1; }
+      shift; IFS=',' read -ra SYSTEMS <<< "$1" ;;
     --core-only) CORE_ONLY=1 ;;
     --help|-h) bash "$REPO_ROOT/scripts/print-usage.sh" "${BASH_SOURCE[0]}"; exit 0 ;;
     *) echo "Unknown flag: $1" >&2; exit 1 ;;
@@ -34,7 +36,7 @@ if [[ $CORE_ONLY -eq 1 ]]; then
 elif [[ ${#SYSTEMS[@]} -eq 0 ]]; then
   while IFS= read -r bundle; do
     [[ -n "$bundle" ]] && SYSTEMS+=("$bundle")
-  done < <(bash "$REPO_ROOT/scripts/installable-bundles.sh" --one-per-line 2>/dev/null || true)
+  done < <(bash "$REPO_ROOT/scripts/installable-bundles.sh" --one-per-line || true)
   if [[ ${#SYSTEMS[@]} -eq 0 ]]; then
     echo "WARNING: scripts/installable-bundles.sh listed no bundles; installing core only." >&2
   fi
@@ -53,7 +55,11 @@ link_dir() {
   [[ -L "$dst" ]] && run rm "$dst"
   run mkdir -p "$(dirname "$dst")"
   run ln -sf "$src" "$dst"
-  echo "Linked: $dst -> $src"
+  if [[ $DRY_RUN -eq 1 ]]; then
+    echo "Would link: $dst -> $src"
+  else
+    echo "Linked: $dst -> $src"
+  fi
 }
 
 echo "Coco · Antigravity adapter"
@@ -62,6 +68,7 @@ echo "Target: $TARGET_HOME"
 
 # Skills
 for skill in "$REPO_ROOT/skills"/*/; do
+  [[ -d "$skill" ]] || continue
   name=$(basename "$skill")
   link_dir "$skill" "$TARGET_HOME/skills/$name"
 done
@@ -82,6 +89,7 @@ for sys in "${SYSTEMS[@]:-}"; do
   [[ -d "$sys_dir" ]] || { echo "Unknown system: $sys" >&2; continue; }
   if [[ -d "$sys_dir/skills" ]]; then
     for s in "$sys_dir/skills"/*/; do
+      [[ -d "$s" ]] || continue
       name=$(basename "$s")
       link_dir "$s" "$TARGET_HOME/skills/$name"
     done

@@ -4,6 +4,24 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 ---
 
+## [2.8.0](https://github.com/coco-research/coco/compare/v2.7.0...v2.8.0) (2026-12-11)
+
+
+### Features
+
+* **personas:** add pinned-date checks to the persona batch gate ([#670](https://github.com/coco-research/coco/issues/670)) ([9c98559](https://github.com/coco-research/coco/commit/9c9855980cfd8ecd1276ead3f4dfd6b147852bd6))
+* **personas:** check carried evidence spans in the persona batch gate ([#677](https://github.com/coco-research/coco/issues/677)) ([7359e52](https://github.com/coco-research/coco/commit/7359e5268326a98555f6f60a60c37e96a65842c0))
+* **personas:** tighten the dated-title rule in the carry check ([#678](https://github.com/coco-research/coco/issues/678)) ([e217fd2](https://github.com/coco-research/coco/commit/e217fd24267da15e22c15497ecff89a51511536f))
+
+
+### Bug Fixes
+
+* **counts:** skip status: held personas in build-index counts ([#665](https://github.com/coco-research/coco/issues/665)) ([9382df2](https://github.com/coco-research/coco/commit/9382df2c9ce7c91c903ed4817cd3acb1cedb2f0e))
+* **personas:** drop claims their source quotes do not carry ([#679](https://github.com/coco-research/coco/issues/679)) ([d4bfb3d](https://github.com/coco-research/coco/commit/d4bfb3d48a6342c2b5fd02abdef4d48ab2b9a997))
+* **personas:** hold toby-mao until its authorship claim is sourced ([#682](https://github.com/coco-research/coco/issues/682)) ([656f968](https://github.com/coco-research/coco/commit/656f96845e1cbc9686a731af588ef81ed2df3c91))
+* **personas:** print four names the way their sources print them ([#681](https://github.com/coco-research/coco/issues/681)) ([f47fca5](https://github.com/coco-research/coco/commit/f47fca52ffa03fec69b0bca8efe11c617636bdb0))
+* **registry:** regenerate three team registries after the persona drops ([#680](https://github.com/coco-research/coco/issues/680)) ([78fa6c5](https://github.com/coco-research/coco/commit/78fa6c5c00d422ce18bd1040220e5b8f87d9ec26))
+
 ## [2.7.0](https://github.com/coco-research/coco/compare/v2.6.0...v2.7.0) (2026-12-08)
 
 

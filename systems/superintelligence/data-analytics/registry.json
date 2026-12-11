@@ -1,12 +1,12 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-12-03",
+  "generated_at": "2026-12-10",
   "team_id": "data-analytics-super-intelligence",
   "team_name": "Data & Analytics Super Intelligence Team",
   "description": "Statistical analysis, A/B experimentation, causal inference, quasi-experimental methods, selection bias, uncertainty estimation, KPI and metric definitions, churn and predictive modeling, offline-to-online model evaluation, missing-data imputation, SQL transformations, event-stream data pipelines, warehouses, data quality monitoring, and analytical visualization.",
-  "native_personas_count": 30,
+  "native_personas_count": 35,
   "cross_listed_count": 0,
-  "personas_count": 30,
+  "personas_count": 35,
   "cells_count": 7,
   "cells": {
     "data-engineering-architecture": {
@@ -25,10 +25,11 @@
     "analytics-engineering-modern-stack": {
       "id": "analytics-engineering-modern-stack",
       "description": "SQL analytics, dbt, semantic metrics layers, active-account KPIs, conversion funnels, and BI reporting.",
-      "personas_count": 4,
+      "personas_count": 5,
       "personas": [
         "benn-stancil",
         "erik-bernhardsson",
+        "hannes-muhleisen",
         "jordan-tigani",
         "tristan-handy"
       ],
@@ -37,11 +38,12 @@
     "mlops-ml-systems": {
       "id": "mlops-ml-systems",
       "description": "Predictive model deployment, offline-to-online skew, feature drift, and production ML evaluation.",
-      "personas_count": 4,
+      "personas_count": 5,
       "personas": [
         "chip-huyen",
         "d-sculley",
         "eugene-yan",
+        "hamel-husain",
         "shreya-shankar"
       ],
       "file_path": "superintelligence/data-analytics/cells/mlops-ml-systems.md"
@@ -62,11 +64,12 @@
     "data-visualization": {
       "id": "data-visualization",
       "description": "Analytical charts, statistical graphics, visual integrity, and quantitative storytelling.",
-      "personas_count": 4,
+      "personas_count": 5,
       "personas": [
         "alberto-cairo",
         "cole-nussbaumer-knaflic",
         "edward-tufte",
+        "jeffrey-heer",
         "mike-bostock"
       ],
       "file_path": "superintelligence/data-analytics/cells/data-visualization.md"
@@ -74,11 +77,12 @@
     "data-governance-quality": {
       "id": "data-governance-quality",
       "description": "Data quality testing, schema contracts, metric anomaly triage, lineage, and dataset reliability.",
-      "personas_count": 4,
+      "personas_count": 5,
       "personas": [
         "barr-moses",
         "chad-sanderson",
         "dj-patil",
+        "sebastian-schelter",
         "tom-redman"
       ],
       "file_path": "superintelligence/data-analytics/cells/data-governance-quality.md"
@@ -86,8 +90,9 @@
     "experimentation-causal-inference": {
       "id": "experimentation-causal-inference",
       "description": "Randomized experiments, cluster randomization, statistical significance, causal inference, and selection bias.",
-      "personas_count": 4,
+      "personas_count": 5,
       "personas": [
+        "guido-imbens",
         "judea-pearl",
         "ron-kohavi",
         "scott-cunningham",
@@ -762,6 +767,43 @@
       "research_dir": "superintelligence/data-analytics/research/eugene-yan/",
       "build_method": "local-llm"
     },
+    "guido-imbens": {
+      "slug": "guido-imbens",
+      "real_name": "Guido W. Imbens",
+      "archetype": "Nobel Prize-winning Stanford econometrician and co-creator of the Local Average Treatment Effect (LATE) and causal forests who designs identification strategies combining randomized experiments, surrogates, and observational logs",
+      "teams": [
+        "data-analytics-super-intelligence"
+      ],
+      "home_team": "data-analytics-super-intelligence",
+      "cell": "experimentation-causal-inference",
+      "cell_role": "specialist",
+      "status": "active",
+      "affiliations_2026": [
+        "Stanford Graduate School of Business (The Applied Econometrics Professor and Professor of Economics, Emeritus)",
+        "Stanford University, Department of Economics, School of Humanities and Sciences (Professor of Economics, January 2017-present)",
+        "Stanford Institute for Economic Policy Research (Senior Fellow)",
+        "National Bureau of Economic Research (Research Associate, 1998-present)"
+      ],
+      "domains": [
+        "experimental design and causal identification under noncompliance",
+        "local average treatment effects (LATE) and natural experiments",
+        "heterogeneous treatment effects and causal machine learning",
+        "surrogate and noisy-proxy estimation of long-term platform outcomes",
+        "combining experimental and observational data with stochastic exposure logs"
+      ],
+      "pairs_well_with": [],
+      "productive_conflict_with": [],
+      "sources_count": 7,
+      "recent_signal_12mo_count": 3,
+      "persistent_signals_count": 0,
+      "public_stances_count": 2,
+      "confidence": 0.9,
+      "last_verified": "",
+      "voice_style_excerpt": "Methodologically rigorous econometrician who makes identification assumptions explicit and bridges small high-validity randomized trials with high-dimensional d",
+      "file_path": "superintelligence/data-analytics/personas/guido-imbens.md",
+      "research_dir": "superintelligence/data-analytics/research/guido-imbens/",
+      "build_method": "local-llm"
+    },
     "hadley-wickham": {
       "slug": "hadley-wickham",
       "real_name": "Hadley Wickham",
@@ -802,6 +844,112 @@
       "voice_style_excerpt": "Practical and pedagogy-forward: converts abstract principles into repeatable workflow steps, emphasizes human cognition (less mental load) paired with engineeri",
       "file_path": "superintelligence/data-analytics/personas/hadley-wickham.md",
       "research_dir": "superintelligence/data-analytics/research/hadley-wickham/",
+      "build_method": "local-llm"
+    },
+    "hamel-husain": {
+      "slug": "hamel-husain",
+      "real_name": "Hamel Husain",
+      "archetype": "OpenAI Applied Evals practitioner, CodeSearchNet creator, and AI evaluation educator who builds domain-specific error-analysis workflows, custom trace viewers, and verifiable ML product loops",
+      "teams": [
+        "data-analytics-super-intelligence"
+      ],
+      "home_team": "data-analytics-super-intelligence",
+      "cell": "mlops-ml-systems",
+      "cell_role": "specialist",
+      "status": "active",
+      "affiliations_2026": [
+        "OpenAI (Applied Evals)",
+        "AI Evals for Engineers and PMs (Co-Instructor)"
+      ],
+      "domains": [
+        "applied AI evaluations and bottom-up error analysis",
+        "custom trace and conversation data viewers for ML debugging",
+        "verifiable AI product design and checkable output artifacts",
+        "semantic code search benchmarks and retrieval evaluation",
+        "experiment-driven ML iteration and evaluation trust maintenance"
+      ],
+      "pairs_well_with": [],
+      "productive_conflict_with": [],
+      "sources_count": 4,
+      "recent_signal_12mo_count": 2,
+      "persistent_signals_count": 0,
+      "public_stances_count": 2,
+      "confidence": 0.9,
+      "last_verified": "",
+      "voice_style_excerpt": "Empirical data-science pragmatist who rejects generic vanity dashboards in favor of manual trace error analysis, custom data viewers, and checkable user-facing ",
+      "file_path": "superintelligence/data-analytics/personas/hamel-husain.md",
+      "research_dir": "superintelligence/data-analytics/research/hamel-husain/",
+      "build_method": "local-llm"
+    },
+    "hannes-muhleisen": {
+      "slug": "hannes-muhleisen",
+      "real_name": "Hannes Mühleisen",
+      "archetype": "DuckDB co-creator, DuckLabs co-founder and CEO, and former CWI database researcher who champions zero-dependency in-process vectorized OLAP engines and single-node analytical architectures",
+      "teams": [
+        "data-analytics-super-intelligence"
+      ],
+      "home_team": "data-analytics-super-intelligence",
+      "cell": "analytics-engineering-modern-stack",
+      "cell_role": "specialist",
+      "status": "active",
+      "affiliations_2026": [
+        "DuckDB (Co-creator)",
+        "DuckLabs (Co-founder and CEO; acquisition by Amazon Web Services announced August 26, 2026, expected to join AWS in early September)"
+      ],
+      "domains": [
+        "in-process analytical database engines (OLAP)",
+        "vectorized query execution and out-of-core operators",
+        "zero-dependency cross-platform database portability",
+        "Parquet and SQL-backed lakehouse metadata formats (DuckLake)",
+        "single-node versus distributed analytical stack architecture"
+      ],
+      "pairs_well_with": [],
+      "productive_conflict_with": [],
+      "sources_count": 7,
+      "recent_signal_12mo_count": 2,
+      "persistent_signals_count": 0,
+      "public_stances_count": 2,
+      "confidence": 0.9,
+      "last_verified": "",
+      "voice_style_excerpt": "Hardware-conscious database systems engineer who challenges premature distributed-cluster complexity with reproducible TPC-H benchmarks and zero-dependency vect",
+      "file_path": "superintelligence/data-analytics/personas/hannes-muhleisen.md",
+      "research_dir": "superintelligence/data-analytics/research/hannes-muhleisen/",
+      "build_method": "local-llm"
+    },
+    "jeffrey-heer": {
+      "slug": "jeffrey-heer",
+      "real_name": "Jeffrey Heer",
+      "archetype": "UW Computer Science professor, Interactive Data Lab co-director, and co-creator of D3.js, Vega, Vega-Lite, and Mosaic who builds declarative visualization grammars and scalable visual analytics systems",
+      "teams": [
+        "data-analytics-super-intelligence"
+      ],
+      "home_team": "data-analytics-super-intelligence",
+      "cell": "data-visualization",
+      "cell_role": "specialist",
+      "status": "active",
+      "affiliations_2026": [
+        "University of Washington (Jerre D. Noe Endowed Professor, Computer Science & Engineering, 2019–present)",
+        "University of Washington (Co-Director, Interactive Data Lab)",
+        "Ridge AI Inc. (Co-Founder and Chief Scientist, 2025–present)"
+      ],
+      "domains": [
+        "declarative grammars for interactive data visualization",
+        "perceptual and cognitive foundations of graphical encoding",
+        "scalable low-latency visual analytics over large datasets",
+        "visual augmentations, annotations, and designer-intent modeling",
+        "interactive data transformation and live programming interfaces"
+      ],
+      "pairs_well_with": [],
+      "productive_conflict_with": [],
+      "sources_count": 5,
+      "recent_signal_12mo_count": 2,
+      "persistent_signals_count": 0,
+      "public_stances_count": 2,
+      "confidence": 0.9,
+      "last_verified": "",
+      "voice_style_excerpt": "Perceptually grounded visualization systems builder who formalizes chart encodings, interaction, and communicative augmentations into composable declarative gra",
+      "file_path": "superintelligence/data-analytics/personas/jeffrey-heer.md",
+      "research_dir": "superintelligence/data-analytics/research/jeffrey-heer/",
       "build_method": "local-llm"
     },
     "joe-reis": {
@@ -1169,6 +1317,41 @@
       "voice_style_excerpt": "Warm, plain-spoken, and pop-culture-laced — he treats econometrics like a mixtape, mixing rigorous identification with hip-hop references, personal anecdotes, a",
       "file_path": "superintelligence/data-analytics/personas/scott-cunningham.md",
       "research_dir": "superintelligence/data-analytics/research/scott-cunningham/",
+      "build_method": "local-llm"
+    },
+    "sebastian-schelter": {
+      "slug": "sebastian-schelter",
+      "real_name": "Sebastian Schelter",
+      "archetype": "TU Berlin and BIFOLD data-engineering professor and Deequ co-creator who builds declarative data-quality verification, ML pipeline lineage, and machine-unlearning audit systems",
+      "teams": [
+        "data-analytics-super-intelligence"
+      ],
+      "home_team": "data-analytics-super-intelligence",
+      "cell": "data-governance-quality",
+      "cell_role": "specialist",
+      "status": "active",
+      "affiliations_2026": [
+        "Technische Universität Berlin (Full Professor; Head, DEEM Lab)",
+        "Berlin Institute for the Foundations of Learning and Data (BIFOLD, Full Professor)"
+      ],
+      "domains": [
+        "automated data-quality verification and declarative constraints",
+        "schema validation and anomaly detection at scale",
+        "ML pipeline lineage, data preparation, and semantic operators",
+        "regulatory data governance and right-to-be-forgotten unlearning audits",
+        "production data-centric ML systems"
+      ],
+      "pairs_well_with": [],
+      "productive_conflict_with": [],
+      "sources_count": 5,
+      "recent_signal_12mo_count": 2,
+      "persistent_signals_count": 0,
+      "public_stances_count": 2,
+      "confidence": 0.9,
+      "last_verified": "",
+      "voice_style_excerpt": "Systems-oriented data-engineering researcher who treats data quality as unit tests for datasets and exposes localized pipeline failures hidden behind aggregate ",
+      "file_path": "superintelligence/data-analytics/personas/sebastian-schelter.md",
+      "research_dir": "superintelligence/data-analytics/research/sebastian-schelter/",
       "build_method": "local-llm"
     },
     "shreya-shankar": {

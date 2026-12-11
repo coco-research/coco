@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-12-10",
+  "generated_at": "2026-12-11",
   "team_id": "risk-compliance-super-intelligence",
   "team_name": "Risk & Compliance (GRC) Super Intelligence Team",
   "description": "Governance, risk, and compliance (GRC), internal and external audit readiness, access-control review evidence, personal-data control matrices, retention and deletion controls, privacy impact assessments, vendor risk due-diligence exceptions, third-party assurance, incident escalation, procurement conflicts of interest, remediation tracking, and AML/KYC.",
@@ -1432,7 +1432,7 @@
       ],
       "pairs_well_with": [],
       "productive_conflict_with": [],
-      "sources_count": 7,
+      "sources_count": 6,
       "recent_signal_12mo_count": 3,
       "persistent_signals_count": 0,
       "public_stances_count": 2,

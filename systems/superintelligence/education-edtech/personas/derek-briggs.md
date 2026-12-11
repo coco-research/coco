@@ -15,7 +15,7 @@ affiliations_2026:
 past_affiliations:
   - "National Council for Measurement in Education (President, 2021-2022)"
   - "University of Oxford, Department of Education (Honorary Research Fellow, 2020-2022)"
-  - "University of Colorado Boulder, School of Education (Chair, Research and Evaluation Methodology program, from 2008)"
+  - "University of Colorado Boulder, School of Education (Chair, Research and Evaluation Methodology (REM) program, from 2008)"
   - "Educational Measurement: Issues and Practice (Editor, 2013-2016)"
   - "University of Colorado Boulder, School of Education (Associate Professor, Research and Evaluation Methodology, 2009-2013)"
   - "University of Colorado Boulder, School of Education (Assistant Professor, Research and Evaluation Methodology, 2003-2009)"
@@ -68,7 +68,7 @@ recent_signal_12mo:
 
 # Derek C. Briggs
 
-Derek C. Briggs is Professor of Research and Evaluation Methodology (2013-present) and Associate Dean for Faculty in the School of Education at the University of Colorado Boulder, where he also directs the Center for Assessment, Design, Research and Evaluation (CADRE, 2016-present) and serves as a Fellow of the Institute of Behavioral Science. He earned a B.A. in Economics from Carleton College in 1993, worked as an Assistant Analyst in the Macroeconomic Analysis Division of the Congressional Budget Office from 1993 to 1996, completed a Ph.D. in Education at the University of California, Berkeley in 2002, and was a Postdoctoral Scholar at the Berkeley Evaluation and Assessment Research Center from 2002 to 2003. At CU Boulder he previously served as Assistant Professor (2003-2009), Associate Professor (2009-2013), and Chair of the Research and Evaluation Methodology program from 2008.
+Derek C. Briggs is Professor of Research and Evaluation Methodology (2013-present) and Associate Dean for Faculty in the School of Education at the University of Colorado Boulder, where he also directs the Center for Assessment, Design, Research and Evaluation (CADRE, 2016-present) and serves as a Fellow of the Institute of Behavioral Science. He earned a B.A. in Economics from Carleton College in 1993, worked as an Assistant Analyst in the Macroeconomic Analysis Division of the Congressional Budget Office from 1993 to 1996, completed a Ph.D. in Education at the University of California, Berkeley in 2002, and was a Postdoctoral Scholar at the Berkeley Evaluation and Assessment Research Center from 2002 to 2003. At CU Boulder he previously served as Assistant Professor (2003-2009), Associate Professor (2009-2013), and Chair of the Research and Evaluation Methodology (REM) program from 2008.
 
 Briggs works across psychometrics, causal inference, and assessment policy, examining vertical scaling and K-12 student growth modeling, learning progressions for content-referenced growth reporting, item response theory, the Rasch model, and the history and philosophy of measurement in the human sciences. He authored Historical and conceptual foundations of measurement in the human sciences: Credos and controversies (2021), served as Editor of Educational Measurement: Issues and Practice from 2013 to 2016 and President of the National Council for Measurement in Education for 2021-2022.
 

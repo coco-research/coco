@@ -6,7 +6,7 @@
 
 ### Agent skills, slash commands, and an advisory board of 519 expert personas — right inside your AI coding session.
 
-Coco Super Intelligence is a portable workflow layer for Claude Code, Cursor, Codex, and other AI coding tools (16 install adapters). Use repeatable skills, `/team` pipelines, and phased orchestration to plan, build, review, and ship — or convene a routed expert panel when a hard call needs structured debate. The full repository holds 594 personas across 13 departments, **239 skills**[^installed] and **389 commands** in the full catalog (coco 2.6.0, 2026-12-06), with disk-persistent state so plans and decisions survive every `/clear`. <!-- x-release-please-version-date -->
+Coco Super Intelligence is a portable workflow layer for Claude Code, Cursor, Codex, and other AI coding tools (16 install adapters). Use repeatable skills, `/team` pipelines, and phased orchestration to plan, build, review, and ship — or convene a routed expert panel when a hard call needs structured debate. The full repository holds 594 personas across 13 departments, **239 skills**[^installed] and **389 commands** in the full catalog (coco 2.7.0, 2026-12-08), with disk-persistent state so plans and decisions survive every `/clear`. <!-- x-release-please-version-date -->
 
 Open-core ([Apache-2.0 core](LICENSE) · [proprietary Super Intelligence](systems/superintelligence/LICENSE)) · files and state stay on your machine, your agent keeps its own model provider · no telemetry (optional daily GitHub version check, disable with `COCO_NO_UPDATE_CHECK=1`)
 
@@ -64,7 +64,7 @@ Open-core ([Apache-2.0 core](LICENSE) · [proprietary Super Intelligence](system
 
 Coco is not a new model or a new agent harness — it is Markdown and YAML that installs into the AI coding tool you already run. Prerequisites: `git`, `bash`, Node.js 14+ (for `npx`), and `python3` (generates the `/SI-*` commands).
 
-Install the latest pinned release (`v2.6.0`) into `./coco` and wire it into your coding tool, then open a session and run your first command: <!-- x-release-please-version -->
+Install the latest pinned release (`v2.7.0`) into `./coco` and wire it into your coding tool, then open a session and run your first command: <!-- x-release-please-version -->
 
 ```bash
 # 1. Install from your home folder (clones the pinned release into ~/coco and runs install.sh)
@@ -138,6 +138,40 @@ Most work uses skills, `/team` commands, and phased workflows — then calls an 
 </details>
 
 Full walkthrough: [`docs/getting-started.md`](docs/getting-started.md).
+
+---
+
+<a id="works-with"></a>
+
+## Works with
+
+Run `npx cocosuperintelligence connect --list` to see supported AI coding tools, or `connect <tool> --write` to wire Coco's MCP server into its config file. This table is generated from [`data/connectors.json`](data/connectors.json) by [`scripts/build-connectors-table.py`](scripts/build-connectors-table.py).
+
+<!-- coco:works-with-start -->
+| Tool | How Coco connects | Checked |
+|---|---|---|
+| OpenAI Codex CLI | tested: runs in the real tool | 2026-12-08 |
+| Claude Code | tested: runs in the real tool | 2026-12-08 |
+| Claude Desktop | config: written to the tool's documented file | 2026-11-18 |
+| Cursor | config: written to the tool's documented file | 2026-12-08 |
+| Windsurf (Devin Desktop) · docs conflict | config: written to the tool's documented file | 2026-12-08 |
+| VS Code (GitHub Copilot) | config: written to the tool's documented file | 2026-12-08 |
+| GitHub Copilot CLI | config: written to the tool's documented file | 2026-12-08 |
+| Gemini CLI | config: written to the tool's documented file | 2026-12-08 |
+| Google Antigravity | config: written to the tool's documented file | 2026-12-08 |
+| Cline | config: written to the tool's documented file | 2026-12-08 |
+| Roo Code · reportedly shut down (unverified) | config: written to the tool's documented file | 2026-12-08 |
+| Zed | config: written to the tool's documented file | 2026-12-08 |
+| OpenCode · verify against installed CLI | config: written to the tool's documented file | 2026-12-08 |
+| Kiro CLI (formerly Amazon Q) | config: written to the tool's documented file | 2026-12-08 |
+| Continue | docs: copy-paste setup | 2026-12-08 |
+| Goose | docs: copy-paste setup | 2026-12-08 |
+| Aider | docs: copy-paste setup | 2026-11-18 |
+| Hermes Agent | docs: copy-paste setup | 2026-12-08 |
+| Pi Coding Agent | docs: copy-paste setup | 2026-12-08 |
+
+Checked: OpenAI Codex CLI and Claude Code were tested by running in the real tool (marked `tested`); the others were checked against the tool's documented config file (`config`) or docs (`docs`).
+<!-- coco:works-with-end -->
 
 ---
 

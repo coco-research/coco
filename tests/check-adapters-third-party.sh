@@ -10,10 +10,11 @@ H=""
 cleanup() { [[ -n "$H" ]] && rm -rf "$H"; return 0; }
 trap cleanup EXIT
 
-adapters="amazon-q cline roo-code zed hermes windsurf vscode-continue grok vscode"
+# Every adapter directory is checked, so a new adapter is covered without editing this script.
 checked=0
-linked_total=0
-for a in $adapters; do
+agent_linkers=0
+for dir in "$ROOT"/adapters/*/; do
+  a=$(basename "$dir")
   H=$(mktemp -d)
   out=$(HOME="$H" bash "$ROOT/adapters/$a/install.sh" --dry-run 2>&1) || fail "$a --dry-run exited non-zero"
   rm -rf "$H"; H=""
@@ -21,9 +22,9 @@ for a in $adapters; do
   if grep -qE '^Linked: .*THIRD-PARTY\.md' <<<"$out"; then
     fail "$a links agents/THIRD-PARTY.md"
   fi
-  if grep -q '^Linked: ' <<<"$out"; then linked_total=$((linked_total + 1)); fi
+  if grep -qE '^Linked: .*/agents/' <<<"$out"; then agent_linkers=$((agent_linkers + 1)); fi
   checked=$((checked + 1))
 done
-# Guard against a vacuous pass: at least one adapter must report a real link.
-[[ $linked_total -gt 0 ]] || fail "no adapter reported any links; check is vacuous"
+# Guard against a vacuous pass: at least one adapter must really link an agent file.
+[[ $agent_linkers -gt 0 ]] || fail "no adapter linked any agents/*.md; check is vacuous"
 echo "PASS: $checked adapters dry-run without linking THIRD-PARTY.md"

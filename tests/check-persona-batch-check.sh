@@ -1128,6 +1128,151 @@ PY
   else
     fail_ "[$sh_bin] carry RED fix 2 failed (rc=$rc): $out"
   fi
+
+  # Rule 5 follow-up: stop words (position/time/honor), real_name token skip, min(2, len) body scan, plus rule 3/5/summary coverage
+  check_r5_case "carry GREEN (rule 5 stop list C+honor): position, time, honor ignored -> exit 0" 0 \
+    "Harbor Institute (Senior Fellow, 2018-2021)" "" \
+    "had the honor of having held that position for 1/5 time as Senior Fellow at Harbor Institute, 2018-2021" \
+    "had the honor of having held that position for 1/5 time as Senior Fellow at Harbor Institute, 2018-2021"
+  check_r5_case "carry RED (rule 5 stop list C+honor): missing title word with stop words still fails -> exit 1" 1 \
+    "Harbor Institute (Senior Fellow, 2018-2021)" "" \
+    "had the honor of having held that position for 1/5 time as Chief Economist at Harbor Institute, 2018-2021" \
+    "had the honor of having held that position for 1/5 time as Chief Economist at Harbor Institute, 2018-2021"
+
+  # F: real_name tokens (diacritic-folded first + last name) excluded from rule 5 title words
+  write_synth_persona "$synth_md" "Harbor Institute (Senior Fellow, 2018-2021)" "2026-04-10" "2026-05-01"
+  sed 's/^real_name: .*/real_name: Sofía Navarro/' "$synth_md" > "$synth_md.tmp" && mv "$synth_md.tmp" "$synth_md"
+  printf '\nShe served as Senior Fellow at Harbor Institute in 2018-2021.\n' >> "$synth_md"
+  printf 'c01\tAppt\thttps://example.invalid/bio\tSofia Navarro served as Senior Fellow at Harbor Institute, 2018-2021\nc02\tBook\thttps://example.invalid/bio\tPublished Synthetic Demand Guide in 2022.\n' > "$ev_base/maya-kestrel/claims.tsv"
+  printf 'c01\tdated-title\tSofia Navarro served as Senior Fellow at Harbor Institute, 2018-2021\nc02\tother\t\n' > "$ev_base/maya-kestrel/carries.tsv"
+  out=$(run_carry_case systems/superintelligence/gtm/personas/maya-kestrel.md)
+  rc=$?
+  if [ "$rc" -eq 0 ] && printf '%s\n' "$out" | grep -q "^ok carry$"; then
+    pass "[$sh_bin] carry GREEN (rule 5 real_name F): diacritic-folded first and last name ignored -> exit 0"
+  else
+    fail_ "[$sh_bin] carry GREEN rule 5 real_name F failed (rc=$rc): $out"
+  fi
+
+  printf 'c01\tAppt\thttps://example.invalid/bio\tSofia Navarro served as Dean at Harbor Institute, 2018-2021\nc02\tBook\thttps://example.invalid/bio\tPublished Synthetic Demand Guide in 2022.\n' > "$ev_base/maya-kestrel/claims.tsv"
+  printf 'c01\tdated-title\tSofia Navarro served as Dean at Harbor Institute, 2018-2021\nc02\tother\t\n' > "$ev_base/maya-kestrel/carries.tsv"
+  out=$(run_carry_case systems/superintelligence/gtm/personas/maya-kestrel.md)
+  rc=$?
+  if [ "$rc" -eq 1 ] && printf '%s\n' "$out" | grep -q "^FAIL carry:" && printf '%s\n' "$out" | grep -q "\[rule 5\] row=c01"; then
+    pass "[$sh_bin] carry RED (rule 5 real_name F): real_name ignored but missing title word Dean still fails -> exit 1"
+  else
+    fail_ "[$sh_bin] carry RED rule 5 real_name F failed (rc=$rc): $out"
+  fi
+
+  # Body scan-set gate: min(2, len(tws))
+  check_r5_case "carry GREEN (rule 5 body scan min2): single shared title word from multi-word span skipped -> exit 0" 0 \
+    "Harbor Institute (Dean of Policy Research, 2018-2021)" \
+    "In 2018-2021, Kestrel published a Harbor monograph on demand elasticity." \
+    "Dean of Policy Research at Harbor Institute, 2018-2021" \
+    "Dean of Policy Research at Harbor Institute, 2018-2021"
+  check_r5_case "carry RED (rule 5 body scan min2): two shared title words from multi-word span still fail -> exit 1" 1 \
+    "Harbor Institute (Dean of Policy Research, 2018-2021)" \
+    "In 2018-2021, Kestrel worked at Harbor Institute." \
+    "Dean of Policy Research at Harbor Institute, 2018-2021" \
+    "Dean of Policy Research at Harbor Institute, 2018-2021"
+
+  # min(2, len) GREEN: 1-title-word span enters scan set, passes, and counts in spans_checked (flat 2 would give spans_checked=1)
+  write_synth_persona "$synth_md" "Northstar Labs (Analyst, 2014-2016)" "2026-04-10" "2026-05-01"
+  printf '\nIn 2010, Kestrel served as Director.\n' >> "$synth_md"
+  cat > "$ev_base/maya-kestrel/claims.tsv" <<'EOF'
+c01	Past	https://example.invalid/bio	Analyst at Northstar Labs, 2014-2016
+c02	Book	https://example.invalid/bio	Published Synthetic Demand Guide in 2022.
+c03	Dir	https://example.invalid/bio	Director in 2010
+EOF
+  cat > "$ev_base/maya-kestrel/carries.tsv" <<'EOF'
+c01	other	
+c02	other	
+c03	dated-title	Director in 2010
+EOF
+  out=$(run_carry_case systems/superintelligence/gtm/personas/maya-kestrel.md)
+  rc=$?
+  if [ "$rc" -eq 0 ] && printf '%s\n' "$out" | grep -q "^ok carry$" && printf '%s\n' "$out" | grep -qF "spans_checked=2 failed=0"; then
+    pass "[$sh_bin] carry GREEN (rule 5 min2 1-word): 1-title-word span enters scan set and counts in spans_checked -> exit 0"
+  else
+    fail_ "[$sh_bin] carry GREEN rule 5 min2 1-word failed (rc=$rc): $out"
+  fi
+
+  # min(2, len) RED: 1-title-word span (date in quote only) + 2nd row (date + different title) -> fails under min(2, len); flat 2 would pass
+  write_synth_persona "$synth_md" "Northstar Labs (Analyst, 2014-2016)" "2026-04-10" "2026-05-01"
+  printf '\nIn 2010, Kestrel served as Director.\n' >> "$synth_md"
+  cat > "$ev_base/maya-kestrel/claims.tsv" <<'EOF'
+c01	Past	https://example.invalid/bio	Analyst at Northstar Labs, 2014-2016
+c02	Book	https://example.invalid/bio	Published Synthetic Demand Guide in 2022.
+c03	Dir	https://example.invalid/bio	Appointed Director at Harbor in 2010
+c04	Lect	https://example.invalid/bio	Lecturer at Ridgewood in 2010
+EOF
+  cat > "$ev_base/maya-kestrel/carries.tsv" <<'EOF'
+c01	other	
+c02	other	
+c03	dated-title	Director
+c04	dated-title	Lecturer at Ridgewood in 2010
+EOF
+  out=$(run_carry_case systems/superintelligence/gtm/personas/maya-kestrel.md)
+  rc=$?
+  if [ "$rc" -eq 1 ] && printf '%s\n' "$out" | grep -q "^FAIL carry:" && printf '%s\n' "$out" | grep -q "\[rule 5\] row=c03,c04"; then
+    pass "[$sh_bin] carry RED (rule 5 min2 1-word): 1-title-word span pulls sentence into scan set and fails -> exit 1"
+  else
+    fail_ "[$sh_bin] carry RED rule 5 min2 1-word failed (rc=$rc): $out"
+  fi
+
+  # Additional carry coverage: rule 3 credit footer, rule 5 multi-line same date, per-file summary counts
+  check_r1_red "carry RED (rule 3 credit): credit row with footer marker fails -> exit 1" \
+    "[rule 3] row=c02 credit footer/copyright marker" \
+    "$(printf 'c01\tAppt\thttps://example.invalid/bio\tSenior Fellow at Harbor Institute, 2018-2021\nc02\tCredit\thttps://example.invalid/bio\t© 2026 Maya Kestrel, All Rights Reserved')" \
+    "$(printf 'c01\tother\t\nc02\tcredit\tMaya Kestrel')"
+
+  # Rule 5 multi-line same date expr: two affiliations and two body sentences sharing 2018-2021
+  write_synth_persona "$synth_md" "Harbor Institute (Senior Fellow, 2018-2021)" "2026-04-10" "2026-05-01"
+  "$REAL_PYTHON3" - "$synth_md" <<'PY'
+import pathlib, sys
+p = pathlib.Path(sys.argv[1])
+txt = p.read_text(encoding="utf-8")
+txt = txt.replace(
+    "  - Harbor Institute (Senior Fellow, 2018-2021)\n",
+    "  - Harbor Institute (Senior Fellow, 2018-2021)\n  - Harbor Institute (Director of Operations, 2018-2021)\n",
+    1,
+)
+txt += "\nShe was Senior Fellow at Harbor Institute in 2018-2021. In 2018-2021, she worked at Harbor Institute.\n"
+p.write_text(txt, encoding="utf-8")
+PY
+  printf 'c01\tAppt\thttps://example.invalid/bio\tSenior Fellow at Harbor Institute, 2018-2021\nc02\tBook\thttps://example.invalid/bio\tPublished Synthetic Demand Guide in 2022.\n' > "$ev_base/maya-kestrel/claims.tsv"
+  printf 'c01\tdated-title\tSenior Fellow at Harbor Institute, 2018-2021\nc02\tother\t\n' > "$ev_base/maya-kestrel/carries.tsv"
+  out=$(run_carry_case systems/superintelligence/gtm/personas/maya-kestrel.md)
+  rc=$?
+  r5_hits=$(printf '%s\n' "$out" | grep -c "\[rule 5\] row=c01" || true)
+  if [ "$rc" -eq 1 ] && printf '%s\n' "$out" | grep -q "^FAIL carry:" && [ "$r5_hits" -eq 2 ]; then
+    pass "[$sh_bin] carry RED (rule 5 multi-line same expr): two affiliations and two body sentences sharing 2018-2021 -> exit 1"
+  else
+    fail_ "[$sh_bin] carry RED rule 5 multi-line failed (rc=$rc r5_hits=$r5_hits): $out"
+  fi
+
+  # Per-file summary counts (kinds=, spans_checked=) asserted
+  write_synth_persona "$synth_md" "Harbor Institute (Senior Fellow, 2018-2021)" "2026-04-10" "2026-05-01"
+  cat > "$ev_base/maya-kestrel/claims.tsv" <<'EOF'
+c01	Appt	https://example.invalid/bio	Senior Fellow at Harbor Institute, 2018-2021
+c02	Book	https://example.invalid/bio	Published Synthetic Demand Guide in 2022.
+c03	Byline	https://example.invalid/bio	By Maya Kestrel, Principal Analyst
+c04	Credit	https://example.invalid/bio	Credited to Maya Kestrel
+c05	Role	https://example.invalid/bio	Maya Kestrel leads demand research at Northstar Labs
+EOF
+  cat > "$ev_base/maya-kestrel/carries.tsv" <<'EOF'
+c01	dated-title	Senior Fellow at Harbor Institute, 2018-2021
+c02	other	
+c03	authorship	By Maya Kestrel
+c04	credit	Credited to Maya Kestrel
+c05	role	Maya Kestrel leads demand research
+EOF
+  out=$(run_carry_case systems/superintelligence/gtm/personas/maya-kestrel.md)
+  rc=$?
+  if [ "$rc" -eq 0 ] && printf '%s\n' "$out" | grep -q "^ok carry$" && printf '%s\n' "$out" | grep -qF "carry: systems/superintelligence/gtm/personas/maya-kestrel.md kinds=authorship:1,credit:1,role:1,dated-title:1,other:1,missing:0,unknown:0 spans_checked=5 failed=0 role_warns=0"; then
+    pass "[$sh_bin] carry GREEN (summary counts): per-file kinds= and spans_checked= asserted -> exit 0"
+  else
+    fail_ "[$sh_bin] carry GREEN summary counts failed (rc=$rc): $out"
+  fi
 done
 
 if [ "$fail" -eq 0 ]; then

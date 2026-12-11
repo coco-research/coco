@@ -1,29 +1,34 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-12-02",
+  "generated_at": "2026-12-10",
   "team_id": "education-edtech-super-intelligence",
   "team_name": "Education & EdTech Super Intelligence Team",
   "description": "Learning science, cognitive psychology of memory, spaced retrieval and long-term retention, classroom pedagogy, curriculum design, student quizzes and mastery rubrics, adaptive tutoring software, learner accessibility, school pilots, higher-education strategy, and workforce upskilling.",
-  "personas_count": 29,
+  "personas_count": 39,
   "cells_count": 7,
   "cells": {
     "ai-tutoring-adaptive": {
       "id": "ai-tutoring-adaptive",
       "description": "Adaptive tutoring software, personalized practice schedules, scaffolding, and formative feedback.",
-      "personas_count": 3,
+      "personas_count": 6,
       "personas": [
+        "chris-piech",
+        "ken-koedinger",
         "neil-heffernan",
         "rose-luckin",
-        "sal-khan"
+        "sal-khan",
+        "zachary-pardos"
       ],
       "file_path": "superintelligence/education-edtech/cells/ai-tutoring-adaptive.md"
     },
     "assessment-evaluation": {
       "id": "assessment-evaluation",
       "description": "Quizzes, exams, conceptual understanding versus memorization, mastery rubrics, and fair student assessment.",
-      "personas_count": 4,
+      "personas_count": 6,
       "personas": [
+        "andrew-ho",
         "daisy-christodoulou",
+        "derek-briggs",
         "dylan-wiliam",
         "james-popham",
         "rick-stiggins"
@@ -33,23 +38,26 @@
     "curriculum-instructional-design": {
       "id": "curriculum-instructional-design",
       "description": "Curriculum architecture, conceptual transfer, backwards design, and project-based learning.",
-      "personas_count": 4,
+      "personas_count": 6,
       "personas": [
+        "daniel-willingham",
         "doug-lemov",
         "grant-wiggins",
         "jay-mctighe",
-        "ken-robinson"
+        "ken-robinson",
+        "natalie-wexler"
       ],
       "file_path": "superintelligence/education-edtech/cells/curriculum-instructional-design.md"
     },
     "edtech-product-platform": {
       "id": "edtech-product-platform",
       "description": "Digital learning platforms, classroom pilots, teacher workload, and accessible assistive tools.",
-      "personas_count": 5,
+      "personas_count": 6,
       "personas": [
         "andrew-ng",
         "audrey-watters",
         "daphne-koller",
+        "ethan-mollick",
         "justin-reich",
         "sebastian-thrun"
       ],
@@ -84,16 +92,24 @@
     "workforce-development-skills": {
       "id": "workforce-development-skills",
       "description": "Career pathways, competency credentials, and workforce reskilling.",
-      "personas_count": 3,
+      "personas_count": 5,
       "personas": [
         "anthony-carnevale",
         "brandon-busteed",
+        "david-deming",
+        "joseph-fuller",
         "michelle-weise"
       ],
       "file_path": "superintelligence/education-edtech/cells/workforce-development-skills.md"
     }
   },
   "personas": {
+    "andrew-ho": {
+      "slug": "andrew-ho",
+      "real_name": "Andrew Ho",
+      "cell": "assessment-evaluation",
+      "file_path": "superintelligence/education-edtech/personas/andrew-ho.md"
+    },
     "andrew-ng": {
       "slug": "andrew-ng",
       "real_name": "Andrew Ng",
@@ -130,11 +146,23 @@
       "cell": "institutional-higher-ed-strategy",
       "file_path": "superintelligence/education-edtech/personas/cathy-davidson.md"
     },
+    "chris-piech": {
+      "slug": "chris-piech",
+      "real_name": "Christopher Piech",
+      "cell": "ai-tutoring-adaptive",
+      "file_path": "superintelligence/education-edtech/personas/chris-piech.md"
+    },
     "daisy-christodoulou": {
       "slug": "daisy-christodoulou",
       "real_name": "Daisy Christodoulou",
       "cell": "assessment-evaluation",
       "file_path": "superintelligence/education-edtech/personas/daisy-christodoulou.md"
+    },
+    "daniel-willingham": {
+      "slug": "daniel-willingham",
+      "real_name": "Daniel T. Willingham",
+      "cell": "curriculum-instructional-design",
+      "file_path": "superintelligence/education-edtech/personas/daniel-willingham.md"
     },
     "daphne-koller": {
       "slug": "daphne-koller",
@@ -142,11 +170,23 @@
       "cell": "edtech-product-platform",
       "file_path": "superintelligence/education-edtech/personas/daphne-koller.md"
     },
+    "david-deming": {
+      "slug": "david-deming",
+      "real_name": "David J. Deming",
+      "cell": "workforce-development-skills",
+      "file_path": "superintelligence/education-edtech/personas/david-deming.md"
+    },
     "david-perkins": {
       "slug": "david-perkins",
       "real_name": "David Perkins",
       "cell": "learning-science-pedagogy",
       "file_path": "superintelligence/education-edtech/personas/david-perkins.md"
+    },
+    "derek-briggs": {
+      "slug": "derek-briggs",
+      "real_name": "Derek C. Briggs",
+      "cell": "assessment-evaluation",
+      "file_path": "superintelligence/education-edtech/personas/derek-briggs.md"
     },
     "doug-lemov": {
       "slug": "doug-lemov",
@@ -159,6 +199,12 @@
       "real_name": "Dylan Wiliam",
       "cell": "assessment-evaluation",
       "file_path": "superintelligence/education-edtech/personas/dylan-wiliam.md"
+    },
+    "ethan-mollick": {
+      "slug": "ethan-mollick",
+      "real_name": "Ethan Mollick",
+      "cell": "edtech-product-platform",
+      "file_path": "superintelligence/education-edtech/personas/ethan-mollick.md"
     },
     "grant-wiggins": {
       "slug": "grant-wiggins",
@@ -184,11 +230,23 @@
       "cell": "learning-science-pedagogy",
       "file_path": "superintelligence/education-edtech/personas/john-sweller.md"
     },
+    "joseph-fuller": {
+      "slug": "joseph-fuller",
+      "real_name": "Joseph B. Fuller",
+      "cell": "workforce-development-skills",
+      "file_path": "superintelligence/education-edtech/personas/joseph-fuller.md"
+    },
     "justin-reich": {
       "slug": "justin-reich",
       "real_name": "Justin Reich",
       "cell": "edtech-product-platform",
       "file_path": "superintelligence/education-edtech/personas/justin-reich.md"
+    },
+    "ken-koedinger": {
+      "slug": "ken-koedinger",
+      "real_name": "Kenneth R. Koedinger",
+      "cell": "ai-tutoring-adaptive",
+      "file_path": "superintelligence/education-edtech/personas/ken-koedinger.md"
     },
     "ken-robinson": {
       "slug": "ken-robinson",
@@ -213,6 +271,12 @@
       "real_name": "Michelle R. Weise",
       "cell": "workforce-development-skills",
       "file_path": "superintelligence/education-edtech/personas/michelle-weise.md"
+    },
+    "natalie-wexler": {
+      "slug": "natalie-wexler",
+      "real_name": "Natalie Wexler",
+      "cell": "curriculum-instructional-design",
+      "file_path": "superintelligence/education-edtech/personas/natalie-wexler.md"
     },
     "neil-heffernan": {
       "slug": "neil-heffernan",
@@ -267,6 +331,12 @@
       "real_name": "Sugata Mitra",
       "cell": "learning-science-pedagogy",
       "file_path": "superintelligence/education-edtech/personas/sugata-mitra.md"
+    },
+    "zachary-pardos": {
+      "slug": "zachary-pardos",
+      "real_name": "Zachary A. Pardos",
+      "cell": "ai-tutoring-adaptive",
+      "file_path": "superintelligence/education-edtech/personas/zachary-pardos.md"
     }
   }
 }

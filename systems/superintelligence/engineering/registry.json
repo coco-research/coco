@@ -1,10 +1,10 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-12-03",
+  "generated_at": "2026-12-10",
   "team_id": "engineering-super-intelligence",
   "team_name": "Engineering Super Intelligence Team",
   "description": "Software engineering, backend systems architecture, monolith versus microservices, zero-downtime schema evolution and database migrations, distributed locks and network partitions, concurrency models, queues and retries, backend latency, memory leaks in daemon workers, compiler optimizations, distributed request tracing, container rollbacks, cloud security, and systems craft.",
-  "personas_count": 72,
+  "personas_count": 75,
   "cells_count": 11,
   "cells": {
     "cloud-architecture": {
@@ -71,12 +71,13 @@
     "finops-cost": {
       "id": "finops-cost",
       "description": "Cloud cost engineering, compute utilization, infrastructure spend, and FinOps.",
-      "personas_count": 4,
+      "personas_count": 5,
       "personas": [
         "corey-quinn",
         "erik-peterson",
         "jr-storment",
-        "mike-fuller"
+        "mike-fuller",
+        "mike-julian"
       ],
       "file_path": "superintelligence/engineering/cells/finops-cost.md"
     },
@@ -158,11 +159,13 @@
     "ai-assisted-coding": {
       "id": "ai-assisted-coding",
       "description": "Code editors, automated refactoring, and developer productivity tooling.",
-      "personas_count": 4,
+      "personas_count": 6,
       "personas": [
         "addy-osmani",
+        "armin-ronacher",
         "michael-truell",
         "nat-friedman",
+        "paul-gauthier",
         "simon-willison"
       ],
       "file_path": "superintelligence/engineering/cells/ai-assisted-coding.md"
@@ -423,6 +426,39 @@
       "voice_style_excerpt": "Dry, sardonic, and prolific. Deflates hype by citing the historical record and following the money. Profane-adjacent pop-culture analogies (databases 'crashing ",
       "file_path": "superintelligence/engineering/personas/andy-pavlo.md",
       "research_dir": "superintelligence/engineering/research/andy-pavlo/"
+    },
+    "armin-ronacher": {
+      "slug": "armin-ronacher",
+      "real_name": "Armin Ronacher",
+      "archetype": "Creator of Flask and Jinja, former decade-long Sentry engineering leader, and Earendil co-founder building the Pi open-source coding agent harness",
+      "teams": [
+        "engineering-super-intelligence"
+      ],
+      "home_team": "engineering",
+      "cell": "ai-assisted-coding",
+      "cell_role": "specialist",
+      "status": "active",
+      "affiliations_2026": [
+        "Earendil (Co-founder)"
+      ],
+      "domains": [
+        "coding agent harnesses and tool orchestration",
+        "Python and Rust open-source library design",
+        "sandboxing and execution-environment isolation",
+        "developer tooling, error monitoring, and SDK architecture",
+        "open-source and Fair Source licensing"
+      ],
+      "pairs_well_with": [],
+      "productive_conflict_with": [],
+      "sources_count": 6,
+      "recent_signal_12mo_count": 2,
+      "persistent_signals_count": 0,
+      "public_stances_count": 3,
+      "confidence": 0.9,
+      "last_verified": "",
+      "voice_style_excerpt": "Pragmatic library and systems builder who judges AI coding workflows by harness boundaries, readable diffs, and real code maintainability rather than autonomous",
+      "file_path": "superintelligence/engineering/personas/armin-ronacher.md",
+      "research_dir": "superintelligence/engineering/research/armin-ronacher/"
     },
     "barbara-liskov": {
       "slug": "barbara-liskov",
@@ -2516,6 +2552,39 @@
       "file_path": "superintelligence/engineering/personas/mike-fuller.md",
       "research_dir": "superintelligence/engineering/research/mike-fuller/"
     },
+    "mike-julian": {
+      "slug": "mike-julian",
+      "real_name": "Mike Julian",
+      "archetype": "Duckbill co-founder and CEO and O'Reilly monitoring author who treats enterprise FinOps as consumption predictability and contract data engineering rather than idle-instance cleanup",
+      "teams": [
+        "engineering-super-intelligence"
+      ],
+      "home_team": "engineering",
+      "cell": "finops-cost",
+      "cell_role": "specialist",
+      "status": "active",
+      "affiliations_2026": [
+        "Duckbill (Co-founder and CEO)"
+      ],
+      "domains": [
+        "enterprise cloud cost management and FinOps",
+        "hyperscaler private pricing and contract negotiation",
+        "AWS Enterprise Discount Program commitment management",
+        "consumption-based billing forecasting and variance analysis",
+        "infrastructure and systems monitoring"
+      ],
+      "pairs_well_with": [],
+      "productive_conflict_with": [],
+      "sources_count": 7,
+      "recent_signal_12mo_count": 2,
+      "persistent_signals_count": 0,
+      "public_stances_count": 3,
+      "confidence": 0.9,
+      "last_verified": "",
+      "voice_style_excerpt": "Blunt systems-engineer executive who reframes cloud bills around contract arithmetic, stakeholder forecasting, and enterprise negotiation leverage. [extrapolate",
+      "file_path": "superintelligence/engineering/personas/mike-julian.md",
+      "research_dir": "superintelligence/engineering/research/mike-julian/"
+    },
     "mitchell-hashimoto": {
       "slug": "mitchell-hashimoto",
       "real_name": "Mitchell Hashimoto",
@@ -2736,6 +2805,39 @@
       "voice_style_excerpt": "Warm, plain-spoken, and analogy-driven. Explains the hardest distributed-systems ideas with accountants, ledgers, cities, and everyday objects rather than Greek",
       "file_path": "superintelligence/engineering/personas/pat-helland.md",
       "research_dir": "superintelligence/engineering/research/pat-helland/"
+    },
+    "paul-gauthier": {
+      "slug": "paul-gauthier",
+      "real_name": "Paul Gauthier",
+      "archetype": "Creator of the Apache-2.0 licensed Aider terminal AI pair programming tool, founder and CEO of Aider AI, and co-founder of Inktomi",
+      "teams": [
+        "engineering-super-intelligence"
+      ],
+      "home_team": "engineering",
+      "cell": "ai-assisted-coding",
+      "cell_role": "specialist",
+      "status": "active",
+      "affiliations_2026": [
+        "Aider AI (Founder and CEO; creator of Aider, AI pair programming in the terminal)",
+        "Notes by Paul Gauthier (Author, paulg.info)"
+      ],
+      "domains": [
+        "terminal AI pair programming and Git-integrated code editing",
+        "LLM code-editing formats and benchmarks",
+        "repository mapping with Tree-sitter",
+        "multi-model architect and editor coding workflows"
+      ],
+      "pairs_well_with": [],
+      "productive_conflict_with": [],
+      "sources_count": 15,
+      "recent_signal_12mo_count": 3,
+      "persistent_signals_count": 0,
+      "public_stances_count": 4,
+      "confidence": 0.9,
+      "last_verified": "",
+      "voice_style_excerpt": "Empirical systems builder and benchmark author who tests LLM code-editing formats, model pairings, and domain-specific Python tools against measured pass rates ",
+      "file_path": "superintelligence/engineering/personas/paul-gauthier.md",
+      "research_dir": "superintelligence/engineering/research/paul-gauthier/"
     },
     "radia-perlman": {
       "slug": "radia-perlman",

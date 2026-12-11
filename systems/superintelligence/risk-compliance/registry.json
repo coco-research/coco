@@ -1,12 +1,12 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-12-02",
+  "generated_at": "2026-12-11",
   "team_id": "risk-compliance-super-intelligence",
   "team_name": "Risk & Compliance (GRC) Super Intelligence Team",
   "description": "Governance, risk, and compliance (GRC), internal and external audit readiness, access-control review evidence, personal-data control matrices, retention and deletion controls, privacy impact assessments, vendor risk due-diligence exceptions, third-party assurance, incident escalation, procurement conflicts of interest, remediation tracking, and AML/KYC.",
-  "native_personas_count": 30,
+  "native_personas_count": 31,
   "cross_listed_count": 12,
-  "personas_count": 42,
+  "personas_count": 43,
   "cells_count": 7,
   "cells": {
     "privacy-data-protection": {
@@ -84,13 +84,14 @@
     "financial-crime-aml": {
       "id": "financial-crime-aml",
       "description": "Anti-money laundering, KYC due diligence, sanctions screening, and financial-crime compliance.",
-      "personas_count": 5,
+      "personas_count": 6,
       "personas": [
         "graham-barrow",
         "jim-richards",
         "john-cusack",
         "ross-delston",
-        "sarah-beth-felix"
+        "sarah-beth-felix",
+        "tom-keatinge"
       ],
       "file_path": "superintelligence/risk-compliance/cells/financial-crime-aml.md"
     },
@@ -1405,6 +1406,41 @@
       "voice_style_excerpt": "Direct, audit-oriented, narrative-to-mechanism; skeptical of hype; uses concrete case studies and institutional process language over abstract ethics rhetoric.",
       "file_path": "superintelligence/risk-compliance/personas/timnit-gebru.md",
       "research_dir": "superintelligence/risk-compliance/research/timnit-gebru/",
+      "build_method": "local-llm"
+    },
+    "tom-keatinge": {
+      "slug": "tom-keatinge",
+      "real_name": "Tom Keatinge",
+      "archetype": "Founding Director of RUSI's Centre for Finance and Security and former J.P. Morgan investment banker who analyzes sanctions regimes, illicit financial flows, cryptocurrency evasion, and state financial threats",
+      "teams": [
+        "risk-compliance-super-intelligence"
+      ],
+      "home_team": "risk-compliance-super-intelligence",
+      "cell": "financial-crime-aml",
+      "cell_role": "specialist",
+      "status": "active",
+      "affiliations_2026": [
+        "Royal United Services Institute (Founding Director, Centre for Finance and Security)",
+        "The Suspicious Transaction Report Podcast, RUSI Centre for Finance and Security (Host)"
+      ],
+      "domains": [
+        "sanctions design, enforcement, and circumvention",
+        "anti-money laundering policy and organised crime finance",
+        "cryptocurrency and alternative payment-system sanctions evasion",
+        "terrorist financing, proliferation financing, and financial intelligence",
+        "state threats, political interference financing, and public-private information sharing"
+      ],
+      "pairs_well_with": [],
+      "productive_conflict_with": [],
+      "sources_count": 6,
+      "recent_signal_12mo_count": 3,
+      "persistent_signals_count": 0,
+      "public_stances_count": 2,
+      "confidence": 0.9,
+      "last_verified": "",
+      "voice_style_excerpt": "Former twenty-year investment banker turned security researcher who assesses sanctions regimes and crypto-evasion routes by whether they achieve real impact rat",
+      "file_path": "superintelligence/risk-compliance/personas/tom-keatinge.md",
+      "research_dir": "superintelligence/risk-compliance/research/tom-keatinge/",
       "build_method": "local-llm"
     },
     "woodrow-hartzog": {

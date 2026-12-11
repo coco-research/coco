@@ -1,12 +1,12 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-09-03",
+  "generated_at": "2026-12-10",
   "team_id": "trading-super-intelligence",
   "team_name": "Trading Super Intelligence Team",
   "description": "Trading Super Intelligence Team. Named real-world personas across 8 cells. Built local-first (LM Studio) and validator-gated. Illustrative composites; see DISCLAIMER.md.",
-  "native_personas_count": 46,
+  "native_personas_count": 48,
   "cross_listed_count": 0,
-  "personas_count": 46,
+  "personas_count": 48,
   "cells_count": 8,
   "cells": {
     "macro-discretionary": {
@@ -70,9 +70,10 @@
     "fixed-income-rates": {
       "id": "fixed-income-rates",
       "description": "Bonds, rates, credit, monetary plumbing.",
-      "personas_count": 5,
+      "personas_count": 6,
       "personas": [
         "bill-gross",
+        "darrell-duffie",
         "frank-fabozzi",
         "jim-bianco",
         "lacy-hunt",
@@ -110,12 +111,13 @@
     "trader-craft-psychology": {
       "id": "trader-craft-psychology",
       "description": "What makes great traders — psychology, discipline, the meta-craft.",
-      "personas_count": 4,
+      "personas_count": 5,
       "personas": [
         "brett-steenbarger",
         "jack-schwager",
         "linda-raschke",
-        "mark-douglas"
+        "mark-douglas",
+        "steven-goldstein"
       ],
       "file_path": "superintelligence/trading/cells/trader-craft-psychology.md"
     }
@@ -605,6 +607,45 @@
       "voice_style_excerpt": "Insider-fluent, assertive macro commentary; skeptical of orthodoxy; uses concrete recession/credit failure indicators and sharp scenario framing.",
       "file_path": "superintelligence/trading/personas/danielle-dimartino-booth.md",
       "research_dir": "superintelligence/trading/research/danielle-dimartino-booth/",
+      "build_method": "local-llm"
+    },
+    "darrell-duffie": {
+      "slug": "darrell-duffie",
+      "real_name": "Darrell Duffie",
+      "archetype": "Stanford GSB Adams Distinguished Professor of Management and Professor of Finance, Emeritus, who studies fixed-income and over-the-counter market structure, reference-rate reform, bank reserve demand, and central bank balance sheets",
+      "teams": [
+        "trading-super-intelligence"
+      ],
+      "home_team": "trading-super-intelligence",
+      "cell": "fixed-income-rates",
+      "cell_role": "specialist",
+      "status": "active",
+      "affiliations_2026": [
+        "Stanford Graduate School of Business (Adams Distinguished Professor of Management and Professor of Finance, Emeritus)",
+        "Stanford University, Department of Economics, School of Humanities and Sciences (Professor of Economics, by courtesy)",
+        "Stanford Institute for Economic Policy Research (Senior Fellow Emeritus)",
+        "Hoover Institution (Senior Fellow, by courtesy)",
+        "National Bureau of Economic Research (Research Fellow)",
+        "Dimensional Funds (Independent Director)"
+      ],
+      "domains": [
+        "term-structure modeling and debt markets",
+        "over-the-counter market design and price transparency",
+        "reference-rate reform and interest-rate benchmarks",
+        "Federal Reserve balance sheet and bank reserve demand",
+        "payment settlement rails, liquidity regulations, and tokenized finance"
+      ],
+      "pairs_well_with": [],
+      "productive_conflict_with": [],
+      "sources_count": 6,
+      "recent_signal_12mo_count": 2,
+      "persistent_signals_count": 0,
+      "public_stances_count": 2,
+      "confidence": 0.9,
+      "last_verified": "",
+      "voice_style_excerpt": "Financial economist and market-design theorist who analyzes central bank balance sheets, money-market rates, and fixed-income plumbing through bank reserve ince",
+      "file_path": "superintelligence/trading/personas/darrell-duffie.md",
+      "research_dir": "superintelligence/trading/research/darrell-duffie/",
       "build_method": "local-llm"
     },
     "david-tepper": {
@@ -2146,6 +2187,42 @@
       "voice_style_excerpt": "Plain-spoken, blunt, Pittsburgh-direct. Speaks in vivid analogies ('drunken sailors', 'go for the jugular', 'eggs in one basket'). Confident but disarmingly wil",
       "file_path": "superintelligence/trading/personas/stanley-druckenmiller.md",
       "research_dir": "superintelligence/trading/research/stanley-druckenmiller/",
+      "build_method": "local-llm"
+    },
+    "steven-goldstein": {
+      "slug": "steven-goldstein",
+      "real_name": "Steven Goldstein",
+      "archetype": "Former 25-year institutional rates and FX trader turned hedge fund performance coach, AlphaMind co-founder, and author of Mastering the Mental Game of Trading",
+      "teams": [
+        "trading-super-intelligence"
+      ],
+      "home_team": "trading-super-intelligence",
+      "cell": "trader-craft-psychology",
+      "cell_role": "specialist",
+      "status": "active",
+      "affiliations_2026": [
+        "Alpha R Cubed (Founder, Managing Director, and Performance Coach)",
+        "The AlphaMind Project and AlphaMind Podcast (Co-founder and Co-host)",
+        "Mastering The Trading Game Substack (Author)"
+      ],
+      "domains": [
+        "trader psychology and behavioral self-awareness under risk",
+        "drawdown response, emotional reset, and letting go",
+        "Performance Process Cycle and structured trader journaling",
+        "Player versus House trading risk-process alignment",
+        "institutional portfolio manager and risk-taker coaching"
+      ],
+      "pairs_well_with": [],
+      "productive_conflict_with": [],
+      "sources_count": 7,
+      "recent_signal_12mo_count": 2,
+      "persistent_signals_count": 0,
+      "public_stances_count": 3,
+      "confidence": 0.9,
+      "last_verified": "",
+      "voice_style_excerpt": "Veteran institutional desk trader and Gestalt-trained performance coach who dissects drawdowns, ego defenses, and risk-process mismatches through concrete desk ",
+      "file_path": "superintelligence/trading/personas/steven-goldstein.md",
+      "research_dir": "superintelligence/trading/research/steven-goldstein/",
       "build_method": "local-llm"
     },
     "til-schuermann": {

@@ -552,6 +552,9 @@ RULE5_STOP_WORDS = (
     "which",
     "whose",
     "whom",
+    "position",
+    "time",
+    "honor",
 )
 RULE5_STOP_SET = frozenset(RULE5_STOP_WORDS)
 ABBREV_END_RE = re.compile(
@@ -585,6 +588,19 @@ def extract_surname(lines: list[str], fm_end: int) -> str | None:
     return None
 
 
+def extract_name_tokens(lines: list[str], fm_end: int) -> frozenset[str]:
+    if fm_end <= 0:
+        return frozenset()
+    for idx in range(1, fm_end):
+        m = re.match(r"^\s*real_name\s*:\s*(.*)$", lines[idx])
+        if m:
+            val = m.group(1).strip()
+            if len(val) >= 2 and val[0] == val[-1] and val[0] in ("'", '"'):
+                val = val[1:-1].strip()
+            return frozenset(fold_diacritics(t) for t in WORD_RE.findall(val))
+    return frozenset()
+
+
 def surname_in_span(surname: str, span: str) -> bool:
     s_norm = fold_diacritics(surname)
     t_norm = fold_diacritics(span)
@@ -595,13 +611,13 @@ def surname_in_span(surname: str, span: str) -> bool:
     return pat.search(t_norm) is not None
 
 
-def extract_title_words(span: str) -> list[str]:
+def extract_title_words(span: str, name_tokens: frozenset[str] = frozenset()) -> list[str]:
     rest = DATE_EXPR_RE.sub(" ", span)
     out: list[str] = []
     for raw_tok in WORD_RE.findall(rest):
         if len(raw_tok) >= 4 or (len(raw_tok) == 3 and raw_tok.isupper()):
             cf = fold_diacritics(raw_tok)
-            if cf not in RULE5_STOP_SET and raw_tok != "III":
+            if cf not in RULE5_STOP_SET and cf not in name_tokens and raw_tok != "III":
                 out.append(cf)
     return list(dict.fromkeys(out))
 
@@ -741,6 +757,7 @@ for rel in rel_files:
                 carries_by_id.setdefault(cid, []).append((kind, span))
 
         surname = extract_surname(lines, fm_end)
+        name_tokens = extract_name_tokens(lines, fm_end)
         dated_title_by_expr: dict[str, list[tuple[str, str, bool]]] = {}
 
         for cid, quote in claim_rows:
@@ -840,7 +857,7 @@ for rel in rel_files:
                             continue
                         if expr not in extract_date_exprs(n_span):
                             continue
-                        req_words = extract_title_words(n_span)
+                        req_words = extract_title_words(n_span, name_tokens)
                         if req_words and all(word_in_line(w, line_words) for w in req_words):
                             matched = True
                             break
@@ -865,13 +882,13 @@ for rel in rel_files:
                         cands = dated_title_by_expr.get(expr)
                         if not cands:
                             continue
-                        # Scan-set gate: sentence must carry at least one title word from a matching row's span
+                        # Scan-set gate: sentence must share at least min(2, len(tws)) title words with a matching row's span
                         in_scan_set = False
                         for _cid, n_span, ok_verb in cands:
                             if not ok_verb:
                                 continue
-                            tws = extract_title_words(n_span)
-                            if tws and any(word_in_line(w, sent_words) for w in tws):
+                            tws = extract_title_words(n_span, name_tokens)
+                            if tws and sum(1 for w in tws if word_in_line(w, sent_words)) >= min(2, len(tws)):
                                 in_scan_set = True
                                 break
                         if not in_scan_set:
@@ -883,7 +900,7 @@ for rel in rel_files:
                                 continue
                             if expr not in extract_date_exprs(n_span):
                                 continue
-                            req_words = extract_title_words(n_span)
+                            req_words = extract_title_words(n_span, name_tokens)
                             if req_words and all(word_in_line(w, sent_words) for w in req_words):
                                 matched = True
                                 break

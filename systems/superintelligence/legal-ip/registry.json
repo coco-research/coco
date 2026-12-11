@@ -1,10 +1,10 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-12-08",
+  "generated_at": "2026-12-10",
   "team_id": "legal-ip-super-intelligence",
   "team_name": "Legal & IP Super Intelligence Team",
   "description": "Intellectual property law, patents versus trade secrets, trademarks, copyright permissions, open-source software licenses and dependency redistribution, contributor grants, commercial vendor contracts, indemnity, liability, and termination terms, confidentiality and NDAs, invention assignment, exclusive licensing, privacy law, and antitrust.",
-  "personas_count": 39,
+  "personas_count": 40,
   "cells_count": 7,
   "cells": {
     "ai-ip-governance": {
@@ -24,9 +24,10 @@
     "antitrust-competition": {
       "id": "antitrust-competition",
       "description": "Antitrust law, competition enforcement, merger scrutiny, and market dominance.",
-      "personas_count": 5,
+      "personas_count": 6,
       "personas": [
         "anu-bradford",
+        "carl-shapiro",
         "fiona-scott-morton",
         "herbert-hovenkamp",
         "lina-khan",
@@ -121,6 +122,12 @@
       "real_name": "Bradley M. Kuhn",
       "cell": "open-source-compliance",
       "file_path": "superintelligence/legal-ip/personas/bradley-kuhn.md"
+    },
+    "carl-shapiro": {
+      "slug": "carl-shapiro",
+      "real_name": "Carl Shapiro",
+      "cell": "antitrust-competition",
+      "file_path": "superintelligence/legal-ip/personas/carl-shapiro.md"
     },
     "daniel-solove": {
       "slug": "daniel-solove",

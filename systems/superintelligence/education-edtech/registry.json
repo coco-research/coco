@@ -1,32 +1,34 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-12-08",
+  "generated_at": "2026-12-10",
   "team_id": "education-edtech-super-intelligence",
   "team_name": "Education & EdTech Super Intelligence Team",
   "description": "Learning science, cognitive psychology of memory, spaced retrieval and long-term retention, classroom pedagogy, curriculum design, student quizzes and mastery rubrics, adaptive tutoring software, learner accessibility, school pilots, higher-education strategy, and workforce upskilling.",
-  "personas_count": 35,
+  "personas_count": 39,
   "cells_count": 7,
   "cells": {
     "ai-tutoring-adaptive": {
       "id": "ai-tutoring-adaptive",
       "description": "Adaptive tutoring software, personalized practice schedules, scaffolding, and formative feedback.",
-      "personas_count": 5,
+      "personas_count": 6,
       "personas": [
         "chris-piech",
         "ken-koedinger",
         "neil-heffernan",
         "rose-luckin",
-        "sal-khan"
+        "sal-khan",
+        "zachary-pardos"
       ],
       "file_path": "superintelligence/education-edtech/cells/ai-tutoring-adaptive.md"
     },
     "assessment-evaluation": {
       "id": "assessment-evaluation",
       "description": "Quizzes, exams, conceptual understanding versus memorization, mastery rubrics, and fair student assessment.",
-      "personas_count": 5,
+      "personas_count": 6,
       "personas": [
         "andrew-ho",
         "daisy-christodoulou",
+        "derek-briggs",
         "dylan-wiliam",
         "james-popham",
         "rick-stiggins"
@@ -36,8 +38,9 @@
     "curriculum-instructional-design": {
       "id": "curriculum-instructional-design",
       "description": "Curriculum architecture, conceptual transfer, backwards design, and project-based learning.",
-      "personas_count": 5,
+      "personas_count": 6,
       "personas": [
+        "daniel-willingham",
         "doug-lemov",
         "grant-wiggins",
         "jay-mctighe",
@@ -49,11 +52,12 @@
     "edtech-product-platform": {
       "id": "edtech-product-platform",
       "description": "Digital learning platforms, classroom pilots, teacher workload, and accessible assistive tools.",
-      "personas_count": 5,
+      "personas_count": 6,
       "personas": [
         "andrew-ng",
         "audrey-watters",
         "daphne-koller",
+        "ethan-mollick",
         "justin-reich",
         "sebastian-thrun"
       ],
@@ -154,6 +158,12 @@
       "cell": "assessment-evaluation",
       "file_path": "superintelligence/education-edtech/personas/daisy-christodoulou.md"
     },
+    "daniel-willingham": {
+      "slug": "daniel-willingham",
+      "real_name": "Daniel T. Willingham",
+      "cell": "curriculum-instructional-design",
+      "file_path": "superintelligence/education-edtech/personas/daniel-willingham.md"
+    },
     "daphne-koller": {
       "slug": "daphne-koller",
       "real_name": "Daphne Koller",
@@ -172,6 +182,12 @@
       "cell": "learning-science-pedagogy",
       "file_path": "superintelligence/education-edtech/personas/david-perkins.md"
     },
+    "derek-briggs": {
+      "slug": "derek-briggs",
+      "real_name": "Derek C. Briggs",
+      "cell": "assessment-evaluation",
+      "file_path": "superintelligence/education-edtech/personas/derek-briggs.md"
+    },
     "doug-lemov": {
       "slug": "doug-lemov",
       "real_name": "Doug Lemov",
@@ -183,6 +199,12 @@
       "real_name": "Dylan Wiliam",
       "cell": "assessment-evaluation",
       "file_path": "superintelligence/education-edtech/personas/dylan-wiliam.md"
+    },
+    "ethan-mollick": {
+      "slug": "ethan-mollick",
+      "real_name": "Ethan Mollick",
+      "cell": "edtech-product-platform",
+      "file_path": "superintelligence/education-edtech/personas/ethan-mollick.md"
     },
     "grant-wiggins": {
       "slug": "grant-wiggins",
@@ -309,6 +331,12 @@
       "real_name": "Sugata Mitra",
       "cell": "learning-science-pedagogy",
       "file_path": "superintelligence/education-edtech/personas/sugata-mitra.md"
+    },
+    "zachary-pardos": {
+      "slug": "zachary-pardos",
+      "real_name": "Zachary A. Pardos",
+      "cell": "ai-tutoring-adaptive",
+      "file_path": "superintelligence/education-edtech/personas/zachary-pardos.md"
     }
   }
 }

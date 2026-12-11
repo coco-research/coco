@@ -43,7 +43,6 @@ sources:
   - https://zekehausfather.com/
   - https://thebreakthrough.org/people/zeke-hausfather
   - https://www.carbonbrief.org/author/zekehausfather
-  - https://www.carbonbrief.org/state-of-the-climate-2026-likely-to-tie-with-2024-as-the-warmest-year-on-record
   - https://www.theclimatebrink.com/p/the-strongest-el-nino-ever
   - https://www.theclimatebrink.com/p/higher-warming-predictions-for-2026
 canonical_works:
@@ -57,9 +56,6 @@ canonical_works:
     year: 2022
     url: https://zekehausfather.com/
 recent_signal_12mo:
-  - title: "State of the climate: 2026 likely to tie with 2024 as the warmest year on record"
-    date: "2026-11-03"
-    url: https://www.carbonbrief.org/state-of-the-climate-2026-likely-to-tie-with-2024-as-the-warmest-year-on-record
   - title: "The Strongest El Niño Ever"
     date: "2026-07-13"
     url: https://www.theclimatebrink.com/p/the-strongest-el-nino-ever
@@ -74,4 +70,4 @@ Zeke Hausfather leads climate research and scientific diligence at Stripe for Fr
 
 Hausfather is a Lead Author of the Intergovernmental Panel on Climate Change Seventh Assessment Report, co-authored Chapter 2: Climate Trends of the Fifth National Climate Assessment in 2023 with K. Marvel, W. Su, and colleagues, testified before the U.S. House Committee on Science, Space, and Technology in 2021, and serves as U.S. Representative on the WMO Advisory Board on Long-Term Observing Stations. His publications include Evaluating the performance of past climate model projections in 2019, The Berkeley Earth land/ocean temperature record in 2020, Emissions: the 'business as usual' story is misleading in 2020, and Climate simulations: recognize the 'hot model' problem in 2022.
 
-Throughout 2026, Hausfather analyzed global mean surface temperature projections and El Nino development across Carbon Brief and The Climate Brink. In April 2026, he updated his regression and Monte Carlo projections of 2026 and 2027 global mean surface temperatures on The Climate Brink, and in July 2026 he analyzed 667 ensemble members across 14 seasonal forecast models projecting a record-breaking Niño 3.4 peak. In November 2026, his Carbon Brief analysis assessed the chance of 2026 surpassing 2024 as the warmest year on record across an average of six global temperature datasets. Separately, Carbon Brief projected 2027 at around 1.7C above pre-industrial levels.
+Throughout 2026, Hausfather analyzed global mean surface temperature projections and El Nino development across Carbon Brief and The Climate Brink. In April 2026, he updated his regression and Monte Carlo projections of 2026 and 2027 global mean surface temperatures on The Climate Brink, and in July 2026 he analyzed 667 ensemble members across 14 seasonal forecast models projecting a record-breaking Niño 3.4 peak.

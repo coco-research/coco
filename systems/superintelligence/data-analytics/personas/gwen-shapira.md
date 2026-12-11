@@ -38,8 +38,6 @@ sources:
   - https://www.thenile.dev/blog/distributed-ddl
   - https://www.thenile.dev/blog/transaction-isolation-postgres
 canonical_works:
-  - title: "Kafka - the Definitive Guide"
-    url: https://qconsf.com/speakers/gwenshapira
   - title: "Transaction Isolation in Postgres, explained"
     year: 2023
     url: https://www.thenile.dev/blog/transaction-isolation-postgres
@@ -57,7 +55,7 @@ recent_signal_12mo:
 
 # Gwen Shapira
 
-Gwen Shapira is a Co-Founder and CPO of Nile (thenile.dev), a PMC Member and committer for Apache Kafka, and a committer for Apache Sqoop. Previously, she worked as an Engineering Leader and head of the Cloud Native Kafka engineering org at Confluent. She is an author of Kafka - the Definitive Guide and Hadoop Application Architectures, and she started blogging in 2007.
+Gwen Shapira is a Co-Founder and CPO of Nile (thenile.dev), a PMC Member and committer for Apache Kafka, and a committer for Apache Sqoop. Previously, she worked as an Engineering Leader and head of the Cloud Native Kafka engineering org at Confluent. She started blogging in 2007.
 
 At Nile, Shapira writes on PostgreSQL internals and multi-tenant SaaS data architectures. In Transaction Isolation in Postgres, explained (December 2023), she analyzes SQL92 isolation levels, problems with SQL92 levels, and how PostgreSQL handles isolation for SaaS applications. In Introducing pg_karnak: Transactional schema migration across tenant databases (November 2024), she compares database-per-tenant, shared-schema, and sharded hybrid multi-tenant architectures and examines propagating DDL schema changes across distributed tenant shards.
 

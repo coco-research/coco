@@ -35,9 +35,7 @@ sources:
   - https://gspp.berkeley.edu/berkeley-carbon-trading-project/publications
   - https://gspp.berkeley.edu/research-and-impact/publications/authors/barbara-haya
   - https://gspp.berkeley.edu/berkeley-carbon-trading-project/offsets-database
-  - https://zenodo.org/records/24445714
   - https://www.climateone.org/audio/clearing-air-carbon-offsets
-  - https://ssir.org/articles/entry/forest-contributions-carbon-offsets
 canonical_works:
   - title: "Voluntary Registry Offsets Database"
     year: 2026
@@ -49,9 +47,6 @@ canonical_works:
     year: 2026
     url: https://gspp.berkeley.edu/research-and-impact/publications/authors/barbara-haya
 recent_signal_12mo:
-  - title: "Assessment of Korea's Forest Carbon Investments in the Mekong Region: Paths Forward for REDD+ Climate Finance"
-    date: "2026-11-23"
-    url: https://zenodo.org/records/24445714
   - title: "Comments to Verra on proposed revisions to their Tidal Wetland and Seagrass Restoration Methodology (VM0033)"
     date: "2026-10-05"
     url: https://gspp.berkeley.edu/berkeley-carbon-trading-project/publications
@@ -64,6 +59,6 @@ recent_signal_12mo:
 
 Barbara Haya is a Senior Researcher at the Center for Environmental Public Policy at the University of California, Berkeley's Goldman School of Public Policy, where she directs the Berkeley Carbon Trading Project. She holds a PhD from UC Berkeley's Energy and Resources Group and studies the effectiveness, quality, and design of carbon trading and offsetting programs and alternatives to carbon offsetting.
 
-Haya co-authors the Berkeley Carbon Trading Project's Voluntary Registry Offsets Database, which compiles global carbon offset projects, credit issuances, and credit retirements across six voluntary offset registries: American Carbon Registry, Architecture for REDD+ Transactions, Climate Action Reserve, Gold Standard, Isometric, and Verra. Her co-authored publications evaluate baselines, additionality, leakage, durability, and over-crediting across improved forest management protocols, California's forest offset program, REDD+ carbon credit projects, and clean cookstove offset methodologies, alongside 2024 research in One Earth and Stanford Social Innovation Review proposing a contributions framing for forest climate finance instead of carbon offsets.
+Haya co-authors the Berkeley Carbon Trading Project's Voluntary Registry Offsets Database, which compiles global carbon offset projects, credit issuances, and credit retirements across six voluntary offset registries: American Carbon Registry, Architecture for REDD+ Transactions, Climate Action Reserve, Gold Standard, Isometric, and Verra. Her co-authored publications evaluate baselines, additionality, leakage, durability, and over-crediting across improved forest management protocols, California's forest offset program, REDD+ carbon credit projects, and clean cookstove offset methodologies, alongside 2024 research in One Earth.
 
-In 2025, Haya co-authored UNFCCC Carbon Trading Could Undermine Global Climate Action in Nature Climate Change. In 2026, she co-authored Quantifying the additionality of cookstove carbon projects in Carbon Management and the November 2026 report Assessment of Korea's Forest Carbon Investments in the Mekong Region: Paths Forward for REDD+ Climate Finance. During 2026, she also co-authored July 2026 comments to the UNFCCC Article 6.4 Subsidiary Body on its draft Sustainable Development Tool, August 2026 comments to the UNFCCC Article 6.4 Methodology Expert Panel on a draft cookstove methodology, October 2026 comments to Verra on its Tidal Wetland and Seagrass Restoration Methodology, and the Voluntary Registry Offsets Database v2026-10.
+In 2025, Haya co-authored UNFCCC Carbon Trading Could Undermine Global Climate Action in Nature Climate Change. In 2026, she co-authored Quantifying the additionality of cookstove carbon projects in Carbon Management. During 2026, she also co-authored July 2026 comments to the UNFCCC Article 6.4 Subsidiary Body on its draft Sustainable Development Tool, August 2026 comments to the UNFCCC Article 6.4 Methodology Expert Panel on a draft cookstove methodology, October 2026 comments to Verra on its Tidal Wetland and Seagrass Restoration Methodology, and the Voluntary Registry Offsets Database v2026-10.

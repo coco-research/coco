@@ -38,14 +38,9 @@ sources:
   - https://www.tobikodata.com/about
   - https://www.tobikodata.com/blog/the-future-of-dataops
   - https://sqlglot.com/sqlglot/executor.html
-  - https://github.com/tobymao/sqlglot
   - https://github.com/tobymao/sqlglot/pull/7120
   - https://www.fivetran.com/press/fivetran-acquires-tobiko-data-to-power-the-next-generation-of-advanced-ai-ready-data-transformation
 canonical_works:
-  - title: "tobymao/sqlglot: Python SQL Parser and Transpiler"
-    kind: software
-    year: 2021
-    url: https://github.com/tobymao/sqlglot
   - title: "Writing a Python SQL engine from scratch"
     url: https://sqlglot.com/sqlglot/executor.html
   - title: "SQLMesh: The future of DataOps"
@@ -65,6 +60,6 @@ recent_signal_12mo:
 
 Toby Mao is Director of Engineering at Fivetran, the creator of SQLGlot, and a co-creator of SQLMesh. After graduating with a degree in mathematics, he worked in data programming and data analysis at the pharmaceutical consulting company Beghou Consulting, worked on Spark and recommendation systems at Scribd, and led data infrastructure efforts at Netflix and Airbnb. He subsequently co-founded Tobiko Data alongside Tyson Mao and Iaroslav Zeigerman, where he is listed on Tobiko's team page as Co-Founder and CTO. Fivetran announced on September 3, 2025 that it had acquired Tobiko Data.
 
-Mao began writing SQLGlot in early 2021 because of his work on Netflix's experimentation and metrics platform, where data scientists queried data across Spark, Presto, and Druid dialects. Released under an MIT license and written from scratch in zero-dependency Python, SQLGlot implements tokenizing, parsing, optimizing, planning, and Python query execution so warehouse SQL queries can run in continuous integration against mock Python data. In March 2023, Mao introduced SQLMesh, an open-source DataOps framework built around a view-based Virtual Data Warehouse, YAML unit tests, incremental interval tracking, and column-level lineage to categorize breaking and non-breaking changes.
+Mao began writing SQLGlot because of his work on Netflix's experimentation and metrics platform, where data scientists queried data across Spark, Presto, and Druid dialects. Released under an MIT license and written from scratch in zero-dependency Python, SQLGlot implements tokenizing, parsing, optimizing, planning, and Python query execution so warehouse SQL queries can run in continuous integration against mock Python data. In March 2023, Mao introduced SQLMesh, an open-source DataOps framework built around a view-based Virtual Data Warehouse, YAML unit tests, incremental interval tracking, and column-level lineage to categorize breaking and non-breaking changes.
 
 In February 2026, Mao authored and merged pull request 7120 in the SQLGlot repository, removing the separate Rust tokenizer build and making SQLGlot compatible with Mypyc C compilation. On the April 2026 Data Renegades podcast episode Data Modeling Matters Most with Toby Mao, he discussed using Claude to refactor SQLGlot to be fully type-annotated and compiled with Mypyc for SQLGlot v30, achieving up to five-fold speedups over the previous Rust-backed version while keeping a pure Python library, and described having the LLM do one thing at a time and reviewing its code as rigorously as a human.

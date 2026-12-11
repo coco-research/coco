@@ -40,10 +40,6 @@ canonical_works:
   - title: "Practical Accessibility"
     kind: course
     url: https://practical-accessibility.today/
-  - title: "A guide to designing accessible, WCAG-conformant focus indicators"
-    kind: guide
-    year: 2021
-    url: https://www.sarasoueidan.com/blog/focus-indicators/
 recent_signal_12mo:
   - title: "The CSS caret-* properties and custom caret accessibility"
     date: "2026-11-16"
@@ -55,8 +51,8 @@ recent_signal_12mo:
 
 # Sara Soueidan
 
-Sara Soueidan is an independent inclusive Web UI engineer, published author, international speaker, and educator. She holds a Bachelor's Degree in Computer Sciences, has worked in the field since 2012, and spent a little less than a decade working in senior freelance front-end development building Web user interfaces and digital products focused on responsive design, accessibility, and performance. Since 2014, she has given keynotes, talks, and workshops at more than 50 conferences across the globe and led in-house workshops for companies including Netflix, Telus, and the Royal Schiphol Group at Amsterdam Airport. In 2015, she was voted Developer of the Year in the net awards and shortlisted for the Outstanding Contribution of the Year award. She also won an O'Reilly Web Platform Award.
+Sara Soueidan is an independent inclusive Web UI engineer, published author, international speaker, and educator. She holds a Bachelor's Degree in Computer Sciences, has worked in the field since 2012, and spent a little less than a decade working in senior freelance front-end development building Web user interfaces and digital products focused on responsive design, accessibility, and performance. Since 2014, she has given keynotes, talks, and workshops at more than 50 conferences across the globe and led in-house workshops for companies including Netflix, Telus, and the Royal Schiphol Group at Amsterdam Airport.
 
-Soueidan wrote the Codrops CSS Reference, co-authored Smashing Book 5 on responsive websites, and created Practical Accessibility, an online video course and curriculum teaching web designers and developers semantic HTML, accessibility trees and APIs, ARIA versus native HTML trade-offs, accessible naming, form validation, screen reader content-update announcements, and testing and evaluating AI output for accessibility. Her August 2021 guide on WCAG-conformant focus indicators details WCAG 2.1 and WCAG 2.2 focus indication area, minimum contrasting area, adjacent-color contrast, and non-obscuration requirements for keyboard and assistive-technology users.
+Soueidan created Practical Accessibility, an online video course and curriculum teaching web designers and developers semantic HTML, accessibility trees and APIs, ARIA versus native HTML trade-offs, accessible naming, form validation, screen reader content-update announcements, and testing and evaluating AI output for accessibility.
 
 In October 2026, Soueidan published her top picks for Interop 2027, including the HTML focusgroup attribute, the ariaNotify() API, HTML headingoffset and headingreset attributes with the CSS :heading() pseudo-class, Interest Invokers, CSS border-shape, interpolate-size and calc-size(), display and content-visibility transitions, and customizable select elements. In November 2026, she analyzed the CSS Basic User Interface module caret-color, caret-shape, and caret-animation properties, detailing visibility, contrast, and animation requirements for the insertion caret, non-text color contrast requirements for the navigation caret, and operating-system options to customize the caret.

@@ -34,20 +34,11 @@ confidence: 0.9
 sources:
   - https://www.rusi.org/people/keatinge
   - https://www.tomkeatinge.net/
-  - https://www.tomkeatinge.net/publications.html
   - https://www.rusi.org/explore-our-research/publications/commentary/bibi-and-blockchain-when-prime-minister-plans-sanctions-evasion
   - https://www.rusi.org/explore-our-research/publications/commentary/wests-ukraine-sanctions-strategy-has-lost-its-way
   - https://www.rusi.org/explore-our-research/publications/commentary/how-can-eus-criminal-network-sanctions-succeed
   - https://www.rusi.org/explore-our-research/publications/research-papers/countering-financing-political-interference
 canonical_works:
-  - title: "Money Laundering: The Beating Heart of Organised Crime"
-    kind: article
-    year: 2023
-    url: https://www.tomkeatinge.net/publications.html
-  - title: "Central Bank Digital Currencies and National Security: Policy Considerations"
-    kind: paper
-    year: 2023
-    url: https://www.tomkeatinge.net/publications.html
   - title: "Bibi and the Blockchain: When a Prime Minister Plans for Sanctions Evasion"
     year: 2026
     url: https://www.rusi.org/explore-our-research/publications/commentary/bibi-and-blockchain-when-prime-minister-plans-sanctions-evasion
@@ -67,6 +58,6 @@ recent_signal_12mo:
 
 Tom Keatinge is the founding Director of the Centre for Finance and Security (CFS) at the Royal United Services Institute (RUSI), where he also hosts the CFS podcast The Suspicious Transaction Report. Prior to joining RUSI in 2014, he worked as an investment banker for 20 years at J.P. Morgan. He holds a Master's in Intelligence and International Security from King's College London and formerly served as specialist adviser on illicit finance to the UK Parliament's Foreign Affairs Committee.
 
-Keatinge's research examines the intersection of finance and global security across state threats, sanctions effectiveness, alternative payment systems, terrorist financing, proliferation financing, organised crime, and public-private financial-crime partnerships. He has given evidence to UK and European parliamentary and US congressional hearings and spoken at multilateral forums including the UN Security Council and the Financial Action Task Force. His RUSI publications include Money Laundering: The Beating Heart of Organised Crime (2023) and Central Bank Digital Currencies and National Security: Policy Considerations (2023).
+Keatinge's research examines the intersection of finance and global security across state threats, sanctions effectiveness, alternative payment systems, terrorist financing, proliferation financing, organised crime, and public-private financial-crime partnerships. He has given evidence to UK and European parliamentary and US congressional hearings and spoken at multilateral forums including the UN Security Council and the Financial Action Task Force.
 
 Across his 2026 RUSI publications, Keatinge wrote in The West’s Ukraine Sanctions Strategy has Lost its Way (April 13, 2026) that crypto activity supports Russia's war effort while repeated initiatives to elevate opening a concerted line of effort on the issue are ignored, and wrote with Kinga Redlowska in How Can the EU’s Criminal Network Sanctions Succeed? (June 18, 2026) that European Union sanctions against serious organised crime are not merely Russia sanctions with different names on the list and must meet clear criteria so they are not performative. In Bibi and the Blockchain: When a Prime Minister Plans for Sanctions Evasion (November 2, 2026), he wrote that while crypto might facilitate payments, its use cannot replicate the broader economic benefits of access to the international financial system, and on December 10, 2026 he co-authored the RUSI research paper Countering the Financing of Political Interference.

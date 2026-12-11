@@ -1,12 +1,12 @@
 <div align="center">
 
-<img src="docs/readme/hero-dark.png" alt="Coco Super Intelligence: 519 PERSONAS | 239 SKILLS | 389 COMMANDS — LOCAL. OPEN-CORE. NO TELEMETRY." width="1600">
+<img src="docs/readme/hero-dark.png" alt="Coco Super Intelligence: 594 PERSONAS | 239 SKILLS | 389 COMMANDS — LOCAL. OPEN-CORE. NO TELEMETRY." width="1600">
 
 # Coco Super Intelligence
 
 ### Agent skills, slash commands, and an advisory board of 519 expert personas — right inside your AI coding session.
 
-Coco Super Intelligence is a portable workflow layer for Claude Code, Cursor, Codex, and other AI coding tools (16 install adapters). Use repeatable skills, `/team` pipelines, and phased orchestration to plan, build, review, and ship — or convene a routed expert panel when a hard call needs structured debate. The full repository holds 519 personas across 13 departments, **239 skills**[^installed] and **389 commands** in the full catalog (coco 2.6.0, 2026-12-06), with disk-persistent state so plans and decisions survive every `/clear`. <!-- x-release-please-version-date -->
+Coco Super Intelligence is a portable workflow layer for Claude Code, Cursor, Codex, and other AI coding tools (16 install adapters). Use repeatable skills, `/team` pipelines, and phased orchestration to plan, build, review, and ship — or convene a routed expert panel when a hard call needs structured debate. The full repository holds 594 personas across 13 departments, **239 skills**[^installed] and **389 commands** in the full catalog (coco 2.7.0, 2026-12-08), with disk-persistent state so plans and decisions survive every `/clear`. <!-- x-release-please-version-date -->
 
 Open-core ([Apache-2.0 core](LICENSE) · [proprietary Super Intelligence](systems/superintelligence/LICENSE)) · files and state stay on your machine, your agent keeps its own model provider · no telemetry (optional daily GitHub version check, disable with `COCO_NO_UPDATE_CHECK=1`)
 
@@ -17,7 +17,7 @@ Open-core ([Apache-2.0 core](LICENSE) · [proprietary Super Intelligence](system
 [![npm](https://img.shields.io/npm/v/cocosuperintelligence?labelColor=0a0a0a&color=5b6169&style=flat-square)](https://www.npmjs.com/package/cocosuperintelligence)
 [![Skills](https://img.shields.io/badge/skills-239-5b6169?labelColor=0a0a0a&style=flat-square)](skills/INDEX.md)
 [![Commands](https://img.shields.io/badge/commands-389-5b6169?labelColor=0a0a0a&style=flat-square)](commands/INDEX.md)
-[![Personas](https://img.shields.io/badge/personas-519-5b6169?labelColor=0a0a0a&style=flat-square)](docs/personas/INDEX.md)
+[![Personas](https://img.shields.io/badge/personas-594-5b6169?labelColor=0a0a0a&style=flat-square)](docs/personas/INDEX.md)
 [![CI](https://img.shields.io/github/actions/workflow/status/coco-research/coco/ci.yml?branch=main&style=flat-square&label=CI&labelColor=0a0a0a&color=5b6169)](https://github.com/coco-research/coco/actions/workflows/ci.yml)
 
 <br>
@@ -64,7 +64,7 @@ Open-core ([Apache-2.0 core](LICENSE) · [proprietary Super Intelligence](system
 
 Coco is not a new model or a new agent harness — it is Markdown and YAML that installs into the AI coding tool you already run. Prerequisites: `git`, `bash`, Node.js 14+ (for `npx`), and `python3` (generates the `/SI-*` commands).
 
-Install the latest pinned release (`v2.6.0`) into `./coco` and wire it into your coding tool, then open a session and run your first command: <!-- x-release-please-version -->
+Install the latest pinned release (`v2.7.0`) into `./coco` and wire it into your coding tool, then open a session and run your first command: <!-- x-release-please-version -->
 
 ```bash
 # 1. Install from your home folder (clones the pinned release into ~/coco and runs install.sh)
@@ -115,7 +115,7 @@ Most work uses skills, `/team` commands, and phased workflows — then calls an 
 | **Plan, fix, review, or ship with `/team`** | `/team:plan Build a CLI for AWS cost monitoring` | Runs a 4-layer team pipeline (`plan`, `develop`, `fix`, `review`, `verify`, `ship`) with verification gates. |
 | **Run a multi-phase project (GSD)** | `/gsd-new-project` → `/gsd-plan-phase` → `/gsd-execute-phase` | Tracks milestones, phases, and verification in `.planning/` so work survives `/clear`. |
 | **Hold a goal across sessions** | `/coco:goal` | Reads or updates `.goal.md` so the active objective persists across context resets and tools. |
-| **Pressure-test a hard call** | `/SI-Decide "Should we migrate our database to pgvector?"` | `/SI-Decide` seats 16-32 of 519 personas across 13 departments. Add `--debate` for reacting rounds and named dissent. |
+| **Pressure-test a hard call** | `/SI-Decide "Should we migrate our database to pgvector?"` | `/SI-Decide` seats 16-32 of 594 personas across 13 departments. Add `--debate` for reacting rounds and named dissent. |
 | **Spot repeated workflows** | `coco suggest-skills` (or `coco suggest-skills --draft`) | Reads the local learning store (no network or model calls) and proposes up to three reviewable `SKILL.md` stubs. |
 | **Connect any MCP client** | `coco mcp` | Serves Coco's skills, commands, and agents read-only over local stdio ([`docs/mcp.md`](docs/mcp.md)). |
 
@@ -138,6 +138,40 @@ Most work uses skills, `/team` commands, and phased workflows — then calls an 
 </details>
 
 Full walkthrough: [`docs/getting-started.md`](docs/getting-started.md).
+
+---
+
+<a id="works-with"></a>
+
+## Works with
+
+Run `npx cocosuperintelligence connect --list` to see supported AI coding tools, or `connect <tool> --write` to wire Coco's MCP server into its config file. This table is generated from [`data/connectors.json`](data/connectors.json) by [`scripts/build-connectors-table.py`](scripts/build-connectors-table.py).
+
+<!-- coco:works-with-start -->
+| Tool | How Coco connects | Checked |
+|---|---|---|
+| OpenAI Codex CLI | tested: runs in the real tool | 2026-12-08 |
+| Claude Code | tested: runs in the real tool | 2026-12-08 |
+| Claude Desktop | config: written to the tool's documented file | 2026-11-18 |
+| Cursor | config: written to the tool's documented file | 2026-12-08 |
+| Windsurf (Devin Desktop) · docs conflict | config: written to the tool's documented file | 2026-12-08 |
+| VS Code (GitHub Copilot) | config: written to the tool's documented file | 2026-12-08 |
+| GitHub Copilot CLI | config: written to the tool's documented file | 2026-12-08 |
+| Gemini CLI | config: written to the tool's documented file | 2026-12-08 |
+| Google Antigravity | config: written to the tool's documented file | 2026-12-08 |
+| Cline | config: written to the tool's documented file | 2026-12-08 |
+| Roo Code · reportedly shut down (unverified) | config: written to the tool's documented file | 2026-12-08 |
+| Zed | config: written to the tool's documented file | 2026-12-08 |
+| OpenCode · verify against installed CLI | config: written to the tool's documented file | 2026-12-08 |
+| Kiro CLI (formerly Amazon Q) | config: written to the tool's documented file | 2026-12-08 |
+| Continue | docs: copy-paste setup | 2026-12-08 |
+| Goose | docs: copy-paste setup | 2026-12-08 |
+| Aider | docs: copy-paste setup | 2026-11-18 |
+| Hermes Agent | docs: copy-paste setup | 2026-12-08 |
+| Pi Coding Agent | docs: copy-paste setup | 2026-12-08 |
+
+Checked: OpenAI Codex CLI and Claude Code were tested by running in the real tool (marked `tested`); the others were checked against the tool's documented config file (`config`) or docs (`docs`).
+<!-- coco:works-with-end -->
 
 ---
 
@@ -235,7 +269,7 @@ Coco delivers **389 customer-facing slash commands** on a default install: **47 
 
 ## Personas
 
-When a decision spans domains, Coco seats a cross-team board of 519 personas, each modeled on the public writing of a named expert, answering from cited public stances, and returns one pick plus named dissent. They are not those people's views or endorsement. See [`systems/superintelligence/DISCLAIMER.md`](systems/superintelligence/DISCLAIMER.md) and [`docs/personas/TAKEDOWN.md`](docs/personas/TAKEDOWN.md).
+When a decision spans domains, Coco seats a cross-team board of 594 personas, each modeled on the public writing of a named expert, answering from cited public stances, and returns one pick plus named dissent. They are not those people's views or endorsement. See [`systems/superintelligence/DISCLAIMER.md`](systems/superintelligence/DISCLAIMER.md) and [`docs/personas/TAKEDOWN.md`](docs/personas/TAKEDOWN.md).
 
 ```bash
 /SI-Decide "Should we migrate our database to pgvector?"
@@ -244,23 +278,23 @@ When a decision spans domains, Coco seats a cross-team board of 519 personas, ea
 /SI-GRC-Review "Check this customer onboarding flow for GDPR compliance"
 ```
 
-**519 expert personas**, organized across 13 specialized departments:
+**594 expert personas**, organized across 13 specialized departments:
 
 | Department | Experts | Focus |
 |---|---:|---|
-| **Engineering** | 72 | Software architecture, cloud systems, systems coding, compilers, infrastructure |
+| **Engineering** | 76 | Software architecture, cloud systems, systems coding, compilers, infrastructure |
 | **AI** | 59 | Neural-network research, LLM optimization, safety, alignment, vector databases |
-| **Product & Design** | 56 | Design systems, UX, product strategy, growth loops |
-| **Finance** | 47 | Valuation, corporate finance, macro modeling, fintech infrastructure |
-| **Trading** | 46 | Quant analysis, market microstructure, derivatives pricing, crypto liquidity |
-| **Climate & Energy** | 34 | Decarbonization policy, clean-energy economics, carbon markets, circular economy |
-| **Legal & IP** | 33 | Privacy law, antitrust, patent and copyright policy, digital rights |
-| **Risk & Compliance (GRC)** | 30 | GDPR, HIPAA, SOC 2, security auditing, international regulation |
-| **Strategy** | 30 | Platform economics, business models, competitive analysis |
-| **Data & Analytics** | 30 | Data engineering, pipeline optimization, predictive modeling |
-| **Healthcare & Life Sciences** | 30 | Health economics, genomics, clinical medicine, public health policy |
-| **Education & EdTech** | 29 | Learning science, curriculum design, education policy, assessment |
-| **Sales / GTM / Marketing** | 23 | Product-market fit, sales ops, growth marketing, enterprise GTM |
+| **Product & Design** | 57 | Design systems, UX, product strategy, growth loops |
+| **Finance** | 48 | Valuation, corporate finance, macro modeling, fintech infrastructure |
+| **Trading** | 48 | Quant analysis, market microstructure, derivatives pricing, crypto liquidity |
+| **Climate & Energy** | 40 | Decarbonization policy, clean-energy economics, carbon markets, circular economy |
+| **Legal & IP** | 41 | Privacy law, antitrust, patent and copyright policy, digital rights |
+| **Risk & Compliance (GRC)** | 31 | GDPR, HIPAA, SOC 2, security auditing, international regulation |
+| **Strategy** | 37 | Platform economics, business models, competitive analysis |
+| **Data & Analytics** | 41 | Data engineering, pipeline optimization, predictive modeling |
+| **Healthcare & Life Sciences** | 38 | Health economics, genomics, clinical medicine, public health policy |
+| **Education & EdTech** | 39 | Learning science, curriculum design, education policy, assessment |
+| **Sales / GTM / Marketing** | 39 | Product-market fit, sales ops, growth marketing, enterprise GTM |
 
 - **98 expertise cells** across the 13 registries (`systems/superintelligence/registry.json`) so routing targets narrow sub-domains instead of loading every persona.
 - **Two-stage routing:** Stage A picks top teams via local embeddings (`meta_select.py`) with automatic keyword fallback; Stage B seats 16-32 personas weighted 0.40 domain fit, 0.30 cell coverage, and 0.30 productive conflict.
@@ -271,7 +305,7 @@ When a decision spans domains, Coco seats a cross-team board of 519 personas, ea
 
 <br>
 
-The 519-persona roster was compiled with a multi-tier workflow across local Qwen (via LM Studio), a hosted small model, Gemini Flash, and Claude research agents (which proved the quality winner for resolving cited public sources). Personas are checked by an advisory validation gate (`validate_persona.py`) requiring all frontmatter fields, at least 4 live non-404 URLs, an `evidence_url` on every `public_stance`, at least 2 recent signals within 12 months (or 2 persistent signals for historical archetypes), and valid `pairs_well_with` / `productive_conflict_with` slugs. Two limits are stated plainly: the gate checks that a stance is *cited*, not that a quotation is authentic, and `home_team` is checked for presence rather than membership; a `NEEDS-TOPUP` verdict is advisory and does not filter runtime panel selection.
+The 594-persona roster was compiled with a multi-tier workflow across local Qwen (via LM Studio), a hosted small model, Gemini Flash, and Claude research agents (which proved the quality winner for resolving cited public sources). Personas are checked by an advisory validation gate (`validate_persona.py`) requiring all frontmatter fields, at least 4 live non-404 URLs, an `evidence_url` on every `public_stance`, at least 2 recent signals within 12 months (or 2 persistent signals for historical archetypes), and valid `pairs_well_with` / `productive_conflict_with` slugs. Two limits are stated plainly: the gate checks that a stance is *cited*, not that a quotation is authentic, and `home_team` is checked for presence rather than membership; a `NEEDS-TOPUP` verdict is advisory and does not filter runtime panel selection.
 
 Routing measured once on the held-out descriptions split (104 labelled prompts, `nomic-embed-text`): top-1 accuracy rose from 0.596 to 0.712 (62 to 74 of 104), top-4 recall from 0.663 to 0.798, and keyword matching from 0.490 to 0.510 (paired: 14 fixed, 2 broken; one-sided bootstrap `p = 0.0008` over 10,000 resamples with seed 0; sign test `p = 0.0021`); the 0.75 target is not met yet. On the 120-prompt development split (12 departments, tuned descriptions), `nomic-embed-text` top-1 went from 0.642 to 0.917 and keyword matching from 0.142 to 0.750 ([`evals/routing/runs/`](evals/routing/runs/)).
 
@@ -304,7 +338,7 @@ flowchart LR
     D --> M["Decision matrix<br/>(one verdict, cited stances,<br/>named dissent)"]
 ```
 
-You type a question. The orchestrator scores 519 personas across 13 departments on domain fit, cell coverage, and productive conflict, then seats 16-32. Each seated persona is modeled on the public writing of a named expert, answers from cited public stances, and is not that person's views or endorsement. `--debate` adds reaction rounds before the tally, and a stance check flags anything that does not trace to a source.
+You type a question. The orchestrator scores 594 personas across 13 departments on domain fit, cell coverage, and productive conflict, then seats 16-32. Each seated persona is modeled on the public writing of a named expert, answers from cited public stances, and is not that person's views or endorsement. `--debate` adds reaction rounds before the tally, and a stance check flags anything that does not trace to a source.
 
 Architecture detail: [`docs/architecture.md`](docs/architecture.md) · Router internals: [`systems/superintelligence/README.md`](systems/superintelligence/README.md) · Per-editor delivery: [`adapters/INDEX.md`](adapters/INDEX.md).
 
@@ -318,7 +352,7 @@ Six bundles install by default (`--core-only` skips them; `--systems <list>` sel
 
 1. **GSD.** **68 skills and 24 agents** for phased execution on large codebases, with phase state in `.planning/` and isolated git workstreams ([`systems/gsd/README.md`](systems/gsd/README.md)).
 2. **Brain.** **6 skills** backed by local SQLite to index project entities, decisions, tasks, and wiki articles.
-3. **Super Intelligence.** The **519-persona advisory board** and its **342 generated `/SI-*` commands** across 13 teams ([above](#personas)).
+3. **Super Intelligence.** The **594-persona advisory board** and its **342 generated `/SI-*` commands** across 13 teams ([above](#personas)).
 4. **HyperFrames.** **20 skills** for video and motion compositions, vendored from HeyGen's `hyperframes` under Apache-2.0.
 5. **M0.** **4 skills** for a cross-tool memory thread in one local SQLite file (Python standard library only).
 6. **Cognee.** **3 skills** for a local Cognee knowledge graph, falling back to Brain when `cognee server` is not running.
@@ -330,7 +364,7 @@ A default Claude Code install delivers **201 skills, 389 commands and 41 agents*
 <td align="center" width="20%"><h3>239</h3><sub>Skills</sub><br><small>87 Core + 152 Bundle · 201 install by default</small></td>
 <td align="center" width="20%"><h3>389</h3><sub>Slash Commands</sub><br><small>47 Core + 342 Generated</small></td>
 <td align="center" width="20%"><h3>41</h3><sub>Specialized Agents</sub><br><small>17 Core + 24 Bundle</small></td>
-<td align="center" width="20%"><h3>519</h3><sub>Expert Personas</sub><br><small>Super Intelligence Board</small></td>
+<td align="center" width="20%"><h3>594</h3><sub>Expert Personas</sub><br><small>Super Intelligence Board</small></td>
 <td align="center" width="20%"><h3>15</h3><sub>Cross-IDE Rules</sub><br><small>Cursor MDC Rules</small></td>
 </tr>
 </table>
@@ -350,7 +384,7 @@ A default Claude Code install delivers **201 skills, 389 commands and 41 agents*
 <tr><td><strong>Total Skills</strong></td><td>239 in the repository (87 Core + 152 Bundle); 201 install by default on Claude Code</td></tr>
 <tr><td><strong>Slash Commands</strong></td><td>389 on a default install — 47 Core (shipped) + 342 Super Intelligence (325 per-team + 17 cross-team, generated at install)</td></tr>
 <tr><td><strong>Specialized Agents</strong></td><td>41 (17 Core + 24 Bundle)</td></tr>
-<tr><td><strong>Expert Personas</strong></td><td>519 across 13 departments and 98 cells</td></tr>
+<tr><td><strong>Expert Personas</strong></td><td>594 across 13 departments and 98 cells</td></tr>
 <tr><td><strong>Adapters</strong></td><td>16 install adapters (<a href="adapters/INDEX.md">adapters/INDEX.md</a>) plus a local stdio MCP server (<a href="docs/mcp.md">docs/mcp.md</a>)</td></tr>
 <tr><td><strong>System Bundles</strong></td><td>6 (GSD, Brain, Cognee, HyperFrames, Super Intelligence, M0) installed by default; <code>reverse-skill</code> is opt-in with <code>--systems reverse-skill</code>. <code>/team</code> is core.</td></tr>
 <tr><td><strong>Cross-IDE Rules</strong></td><td>15 (.mdc files)</td></tr>

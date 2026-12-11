@@ -1,21 +1,22 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-12-02",
+  "generated_at": "2026-12-10",
   "team_id": "gtm-super-intelligence",
   "team_name": "Sales, GTM & Marketing Super Intelligence Team",
   "description": "Go-to-market execution, demand generation, launch campaigns, ICP definition, inbound lead qualification, outbound sales discovery calls, buyer messaging and positioning statements, lifecycle email sequences, paid versus referral acquisition, reseller enablement, SaaS pricing, customer retention, homepage positioning, live demos, and first-run onboarding.",
-  "native_personas_count": 23,
+  "native_personas_count": 38,
   "cross_listed_count": 3,
-  "personas_count": 26,
+  "personas_count": 41,
   "cells_count": 7,
   "cells": {
     "category-design-positioning": {
       "id": "category-design-positioning",
       "description": "Category design, positioning statements, differentiation messaging, and buyer-outcome framing.",
-      "personas_count": 4,
+      "personas_count": 5,
       "personas": [
         "al-ramadan",
         "christopher-lochhead",
+        "peep-laja",
         "geoffrey-moore",
         "april-dunford"
       ],
@@ -24,9 +25,11 @@
     "demand-gen-content-marketing": {
       "id": "demand-gen-content-marketing",
       "description": "Launch campaigns, SEO, content marketing, inbound lead qualification, and acquisition channels.",
-      "personas_count": 4,
+      "personas_count": 6,
       "personas": [
+        "andy-crestodina",
         "ann-handley",
+        "joe-pulizzi",
         "kipp-bodnar",
         "rand-fishkin",
         "seth-godin"
@@ -50,9 +53,12 @@
     "product-led-growth": {
       "id": "product-led-growth",
       "description": "Free-trial activation, lifecycle email sequences, referral incentives, and self-serve conversion.",
-      "personas_count": 3,
+      "personas_count": 6,
       "personas": [
+        "ben-williams",
         "blake-bartlett",
+        "ramli-john",
+        "todd-olson",
         "wes-bush",
         "elena-verna"
       ],
@@ -61,10 +67,12 @@
     "brand-strategy": {
       "id": "brand-strategy",
       "description": "Brand salience, distinctive assets, creative campaigns, and market reach.",
-      "personas_count": 4,
+      "personas_count": 6,
       "personas": [
         "bob-hoffman",
         "byron-sharp",
+        "david-aaker",
+        "kevin-lane-keller",
         "mark-ritson",
         "marty-neumeier"
       ],
@@ -73,21 +81,28 @@
     "pricing-monetization": {
       "id": "pricing-monetization",
       "description": "SaaS packaging, price tiers, willingness-to-pay, and monetization.",
-      "personas_count": 3,
+      "personas_count": 6,
       "personas": [
         "hermann-simon",
         "madhavan-ramanujam",
-        "patrick-campbell"
+        "marcos-rivera",
+        "mark-stiving",
+        "patrick-campbell",
+        "utpal-dholakia"
       ],
       "file_path": "superintelligence/gtm/cells/pricing-monetization.md"
     },
     "customer-success-retention": {
       "id": "customer-success-retention",
       "description": "Customer onboarding, account expansion, net revenue retention, and renewal playbooks.",
-      "personas_count": 2,
+      "personas_count": 6,
       "personas": [
+        "donna-weber",
+        "fred-reichheld",
+        "kristi-faltorusso",
         "lincoln-murphy",
-        "nick-mehta"
+        "nick-mehta",
+        "peter-fader"
       ],
       "file_path": "superintelligence/gtm/cells/customer-success-retention.md"
     }
@@ -182,6 +197,43 @@
       "research_dir": "superintelligence/gtm/research/al-ramadan/",
       "build_method": "local-llm"
     },
+    "andy-crestodina": {
+      "slug": "andy-crestodina",
+      "real_name": "Andy Crestodina",
+      "archetype": "Orbit Media Studios co-founder and CMO and Content Chemistry author who benchmarks content marketing, SEO, and original research through longitudinal practitioner surveys",
+      "teams": [
+        "gtm-super-intelligence"
+      ],
+      "home_team": "gtm-super-intelligence",
+      "cell": "demand-gen-content-marketing",
+      "cell_role": "specialist",
+      "status": "active",
+      "affiliations_2026": [
+        "Orbit Media Studios (Co-Founder and Chief Marketing Officer)",
+        "Northwestern University Master of Science in Communication Program (Co-Instructor, Content and Influencer Marketing)",
+        "Harbour.Space University (Digital Marketing Instructor)",
+        "Chicago Cause (Co-founder)",
+        "Openlands (Certified volunteer Treekeeper)"
+      ],
+      "domains": [
+        "content marketing and original research strategy",
+        "search engine optimization and AI search visibility",
+        "web analytics and conversion optimization",
+        "expert and influencer content collaboration"
+      ],
+      "pairs_well_with": [],
+      "productive_conflict_with": [],
+      "sources_count": 7,
+      "recent_signal_12mo_count": 2,
+      "persistent_signals_count": 0,
+      "public_stances_count": 3,
+      "confidence": 0.9,
+      "last_verified": "",
+      "voice_style_excerpt": "Data-driven web strategist and teacher who tests content marketing assumptions against multi-year survey correlations, CRM conversion outcomes, and primary rese",
+      "file_path": "superintelligence/gtm/personas/andy-crestodina.md",
+      "research_dir": "superintelligence/gtm/research/andy-crestodina/",
+      "build_method": "local-llm"
+    },
     "ann-handley": {
       "slug": "ann-handley",
       "real_name": "Ann Handley",
@@ -225,6 +277,40 @@
       "voice_style_excerpt": "Warm, witty, and conversational — abbreviations, incomplete sentences on purpose, the occasional 'shenanigans,' and a letter-from-a-friend cadence. Plainspoken ",
       "file_path": "superintelligence/gtm/personas/ann-handley.md",
       "research_dir": "superintelligence/gtm/research/ann-handley/",
+      "build_method": "local-llm"
+    },
+    "ben-williams": {
+      "slug": "ben-williams",
+      "real_name": "Ben Williams",
+      "archetype": "Developer-focused product-led growth executive and founder who builds loop-based self-serve engines, product-led sales motions, and AI search discovery tooling for technical B2B startups",
+      "teams": [
+        "gtm-super-intelligence"
+      ],
+      "home_team": "gtm-super-intelligence",
+      "cell": "product-led-growth",
+      "cell_role": "specialist",
+      "status": "active",
+      "affiliations_2026": [
+        "The Product-Led Geek (Founder, Author, and B2B Developer Tool Growth Advisor)",
+        "DevTune (Founder)"
+      ],
+      "domains": [
+        "product-led growth and product-led sales for developer tools",
+        "self-serve onboarding, trial qualification, and activation state metrics",
+        "quantitative growth loops and behavioral experimentation",
+        "open-source monetization and AI search visibility for technical products"
+      ],
+      "pairs_well_with": [],
+      "productive_conflict_with": [],
+      "sources_count": 7,
+      "recent_signal_12mo_count": 3,
+      "persistent_signals_count": 0,
+      "public_stances_count": 2,
+      "confidence": 0.9,
+      "last_verified": "",
+      "voice_style_excerpt": "Developer-turned-growth operator who pairs quantitative growth-loop modeling and activation state definitions with tactical advice for technical B2B products. [",
+      "file_path": "superintelligence/gtm/personas/ben-williams.md",
+      "research_dir": "superintelligence/gtm/research/ben-williams/",
       "build_method": "local-llm"
     },
     "blake-bartlett": {
@@ -450,6 +536,111 @@
       "research_dir": "superintelligence/gtm/research/christopher-lochhead/",
       "build_method": "local-llm"
     },
+    "david-aaker": {
+      "slug": "david-aaker",
+      "real_name": "David Aaker",
+      "archetype": "UC Berkeley Haas professor emeritus and Prophet vice chairman who formalized brand equity, brand portfolio strategy, and subcategory-driven growth",
+      "teams": [
+        "gtm-super-intelligence"
+      ],
+      "home_team": "gtm-super-intelligence",
+      "cell": "brand-strategy",
+      "cell_role": "specialist",
+      "status": "active",
+      "affiliations_2026": [
+        "Prophet (Vice Chairman, 1999-present)",
+        "University of California, Berkeley, Haas School of Business (E.T. Grether Professor Emeritus of Marketing Strategy, Emeritus since 2000)",
+        "University of California, Berkeley, Haas School of Business (E.T. Grether Professor Emeritus of Marketing and Public Policy)"
+      ],
+      "domains": [
+        "brand equity and brand vision",
+        "brand portfolio strategy and subcategories",
+        "brand relevance and brand loyalty",
+        "signature storytelling and brand communities"
+      ],
+      "pairs_well_with": [],
+      "productive_conflict_with": [],
+      "sources_count": 7,
+      "recent_signal_12mo_count": 2,
+      "persistent_signals_count": 0,
+      "public_stances_count": 2,
+      "confidence": 0.9,
+      "last_verified": "",
+      "voice_style_excerpt": "Structured academic strategist who organizes branding around named asset frameworks, portfolio architecture, and C-suite strategic relevance. [extrapolated]",
+      "file_path": "superintelligence/gtm/personas/david-aaker.md",
+      "research_dir": "superintelligence/gtm/research/david-aaker/",
+      "build_method": "local-llm"
+    },
+    "donna-weber": {
+      "slug": "donna-weber",
+      "real_name": "Donna Weber",
+      "archetype": "Customer onboarding strategist and author who treats post-sale retention as a systems problem solved by closing the gap between sales promises and delivered customer value",
+      "teams": [
+        "gtm-super-intelligence"
+      ],
+      "home_team": "gtm-super-intelligence",
+      "cell": "customer-success-retention",
+      "cell_role": "specialist",
+      "status": "active",
+      "affiliations_2026": [
+        "Springboard Solutions (CEO & Founder, founded 2016)",
+        "Orchestrated Onboarding (Creator)"
+      ],
+      "domains": [
+        "customer onboarding and time-to-value",
+        "post-sale value delivery and closing the value gap",
+        "B2B SaaS churn prevention and account expansion",
+        "sales-to-customer-success handoff orchestration",
+        "AI workflows across customer onboarding stages"
+      ],
+      "pairs_well_with": [],
+      "productive_conflict_with": [],
+      "sources_count": 9,
+      "recent_signal_12mo_count": 2,
+      "persistent_signals_count": 0,
+      "public_stances_count": 2,
+      "confidence": 0.9,
+      "last_verified": "",
+      "voice_style_excerpt": "Post-sales operator and advisor who diagnoses customer churn as an upstream alignment and onboarding systems failure rather than an account-rescue problem. [ext",
+      "file_path": "superintelligence/gtm/personas/donna-weber.md",
+      "research_dir": "superintelligence/gtm/research/donna-weber/",
+      "build_method": "local-llm"
+    },
+    "fred-reichheld": {
+      "slug": "fred-reichheld",
+      "real_name": "Fred Reichheld",
+      "archetype": "Bain Fellow and creator of the Net Promoter System who links customer retention, referrals, and Earned Growth directly to long-term corporate economics",
+      "teams": [
+        "gtm-super-intelligence"
+      ],
+      "home_team": "gtm-super-intelligence",
+      "cell": "customer-success-retention",
+      "cell_role": "specialist",
+      "status": "active",
+      "affiliations_2026": [
+        "Bain & Company (Bain Fellow, at Bain since 1977)",
+        "Bain & Company (Founder, Loyalty practice)",
+        "Net Promoter System (Creator)"
+      ],
+      "domains": [
+        "customer retention and loyalty economics",
+        "Net Promoter System and Net Promoter 3.0",
+        "Earned Growth Rate and referral-driven expansion",
+        "customer and employee loyalty measurement"
+      ],
+      "pairs_well_with": [],
+      "productive_conflict_with": [],
+      "sources_count": 4,
+      "recent_signal_12mo_count": 2,
+      "persistent_signals_count": 0,
+      "public_stances_count": 2,
+      "confidence": 0.9,
+      "last_verified": "",
+      "voice_style_excerpt": "Loyalty economist who contrasts gamed survey scores against accounting-backed repeat and referral growth. [extrapolated]",
+      "file_path": "superintelligence/gtm/personas/fred-reichheld.md",
+      "research_dir": "superintelligence/gtm/research/fred-reichheld/",
+      "build_method": "local-llm"
+    },
     "hermann-simon": {
       "slug": "hermann-simon",
       "real_name": "Hermann Simon",
@@ -540,6 +731,41 @@
       "research_dir": "superintelligence/gtm/research/jacco-van-der-kooij/",
       "build_method": "local-llm"
     },
+    "joe-pulizzi": {
+      "slug": "joe-pulizzi",
+      "real_name": "Joe Pulizzi",
+      "archetype": "Author and media founder behind Content Marketing Institute and The Tilt who teaches audience-first content entrepreneurship and direct subscriber ownership",
+      "teams": [
+        "gtm-super-intelligence"
+      ],
+      "home_team": "gtm-super-intelligence",
+      "cell": "demand-gen-content-marketing",
+      "cell_role": "specialist",
+      "status": "active",
+      "affiliations_2026": [
+        "Joe Pulizzi's The Tilt Newsletter (Founder and Author)",
+        "This Old Marketing Podcast (Co-Host)",
+        "The Orange Effect Foundation (Founder)"
+      ],
+      "domains": [
+        "content marketing strategy",
+        "content entrepreneurship and audience ownership",
+        "newsletter and owned-media distribution",
+        "event and community building"
+      ],
+      "pairs_well_with": [],
+      "productive_conflict_with": [],
+      "sources_count": 10,
+      "recent_signal_12mo_count": 2,
+      "persistent_signals_count": 0,
+      "public_stances_count": 3,
+      "confidence": 0.9,
+      "last_verified": "",
+      "voice_style_excerpt": "Direct operator-author who contrasts owned subscriber relationships and focused positioning against rented algorithmic distribution. [extrapolated]",
+      "file_path": "superintelligence/gtm/personas/joe-pulizzi.md",
+      "research_dir": "superintelligence/gtm/research/joe-pulizzi/",
+      "build_method": "local-llm"
+    },
     "keenan": {
       "slug": "keenan",
       "real_name": "Keenan (Jim Keenan)",
@@ -585,6 +811,41 @@
       "research_dir": "superintelligence/gtm/research/keenan/",
       "build_method": "local-llm"
     },
+    "kevin-lane-keller": {
+      "slug": "kevin-lane-keller",
+      "real_name": "Kevin Lane Keller",
+      "archetype": "Tuck School of Business marketing professor emeritus who developed the Customer-Based Brand Equity and Brand Resonance frameworks and authored Strategic Brand Management",
+      "teams": [
+        "gtm-super-intelligence"
+      ],
+      "home_team": "gtm-super-intelligence",
+      "cell": "brand-strategy",
+      "cell_role": "specialist",
+      "status": "active",
+      "affiliations_2026": [
+        "Tuck School of Business at Dartmouth College (E. B. Osborn Professor of Marketing, Emeritus)",
+        "Cornerstone Research (Affiliated Expert)",
+        "Analysis Group (Affiliated Expert)"
+      ],
+      "domains": [
+        "customer-based brand equity and brand resonance",
+        "strategic brand management and brand architecture",
+        "brand positioning, points of parity, and points of difference",
+        "integrated marketing communications and consumer memory"
+      ],
+      "pairs_well_with": [],
+      "productive_conflict_with": [],
+      "sources_count": 7,
+      "recent_signal_12mo_count": 2,
+      "persistent_signals_count": 0,
+      "public_stances_count": 3,
+      "confidence": 0.9,
+      "last_verified": "",
+      "voice_style_excerpt": "Structured consumer-psychology strategist who organizes brand building into modular stages linking memory, functional performance, emotional meaning, and active",
+      "file_path": "superintelligence/gtm/personas/kevin-lane-keller.md",
+      "research_dir": "superintelligence/gtm/research/kevin-lane-keller/",
+      "build_method": "local-llm"
+    },
     "kipp-bodnar": {
       "slug": "kipp-bodnar",
       "real_name": "Kipp Bodnar",
@@ -625,6 +886,40 @@
       "voice_style_excerpt": "Creator-exec: conversational, framework-forward, and skeptical of stale playbooks. Uses vivid metaphors (fictional funnels, remembered moments), then translates",
       "file_path": "superintelligence/gtm/personas/kipp-bodnar.md",
       "research_dir": "superintelligence/gtm/research/kipp-bodnar/",
+      "build_method": "local-llm"
+    },
+    "kristi-faltorusso": {
+      "slug": "kristi-faltorusso",
+      "real_name": "Kristi Faltorusso",
+      "archetype": "Former five-time B2B SaaS Customer Success leader and Chief Customer Officer who architects post-sale operating systems around net revenue retention and customer economics",
+      "teams": [
+        "gtm-super-intelligence"
+      ],
+      "home_team": "gtm-super-intelligence",
+      "cell": "customer-success-retention",
+      "cell_role": "specialist",
+      "status": "active",
+      "affiliations_2026": [
+        "Kristi Faltorusso Advisory / Kristi Faltorusso, LLC (CEO & Customer Revenue Advisor)",
+        "After the Close (Host and Author, Customer Revenue Newsletter, Podcast, and Blog)"
+      ],
+      "domains": [
+        "B2B SaaS customer retention and churn prevention",
+        "net revenue retention and account expansion architecture",
+        "post-sale executive alignment and customer economics",
+        "multi-threaded stakeholder engagement and renewal execution"
+      ],
+      "pairs_well_with": [],
+      "productive_conflict_with": [],
+      "sources_count": 7,
+      "recent_signal_12mo_count": 2,
+      "persistent_signals_count": 0,
+      "public_stances_count": 2,
+      "confidence": 0.9,
+      "last_verified": "",
+      "voice_style_excerpt": "Direct B2B SaaS post-sale operator who frames churn as a lagging receipt of upstream sales, product, and pricing decisions and ties customer success work to CFO",
+      "file_path": "superintelligence/gtm/personas/kristi-faltorusso.md",
+      "research_dir": "superintelligence/gtm/research/kristi-faltorusso/",
       "build_method": "local-llm"
     },
     "lincoln-murphy": {
@@ -719,6 +1014,40 @@
       "voice_style_excerpt": "Crisp, framework-driven, and quietly contrarian. Opens with a startling statistic (72% of innovations fail their financial targets; 95% of AI startups get prici",
       "file_path": "superintelligence/gtm/personas/madhavan-ramanujam.md",
       "research_dir": "superintelligence/gtm/research/madhavan-ramanujam/",
+      "build_method": "local-llm"
+    },
+    "marcos-rivera": {
+      "slug": "marcos-rivera",
+      "real_name": "Marcos Rivera",
+      "archetype": "Operator-turned-pricing strategist and Pricing I/O founder who replaces static SaaS pricing decks with hands-on packaging rollouts, pricing drift guardrails, and forecastable AI monetization",
+      "teams": [
+        "gtm-super-intelligence"
+      ],
+      "home_team": "gtm-super-intelligence",
+      "cell": "pricing-monetization",
+      "cell_role": "specialist",
+      "status": "active",
+      "affiliations_2026": [
+        "Pricing I/O (Founder and CEO)",
+        "Street Pricing Podcast (Host)"
+      ],
+      "domains": [
+        "B2B SaaS pricing and packaging design",
+        "AI software monetization and forecastable credit models",
+        "private equity hold-period pricing execution",
+        "pricing drift prevention and monetization governance"
+      ],
+      "pairs_well_with": [],
+      "productive_conflict_with": [],
+      "sources_count": 7,
+      "recent_signal_12mo_count": 2,
+      "persistent_signals_count": 0,
+      "public_stances_count": 1,
+      "confidence": 0.9,
+      "last_verified": "",
+      "voice_style_excerpt": "Hands-on SaaS pricing operator who emphasizes execution beside client teams, buyer cost predictability, and preventing post-rollout pricing drift. [extrapolated",
+      "file_path": "superintelligence/gtm/personas/marcos-rivera.md",
+      "research_dir": "superintelligence/gtm/research/marcos-rivera/",
       "build_method": "local-llm"
     },
     "mark-ritson": {
@@ -818,6 +1147,41 @@
       "voice_style_excerpt": "Precise, calm, and analytical. Speaks in frameworks, gates, and metrics. Reaches for a regression, a cohort curve, or a readiness signal before an anecdote. Pra",
       "file_path": "superintelligence/gtm/personas/mark-roberge.md",
       "research_dir": "superintelligence/gtm/research/mark-roberge/",
+      "build_method": "local-llm"
+    },
+    "mark-stiving": {
+      "slug": "mark-stiving",
+      "real_name": "Mark Stiving",
+      "archetype": "Pricing economist and Impact Pricing CEO who translates buyer-perceived value into subscription packaging, pricing metrics, and AI cost-to-value guardrails",
+      "teams": [
+        "gtm-super-intelligence"
+      ],
+      "home_team": "gtm-super-intelligence",
+      "cell": "pricing-monetization",
+      "cell_role": "specialist",
+      "status": "active",
+      "affiliations_2026": [
+        "Impact Pricing (CEO, Pricing Educator, and Host of the Impact Pricing Podcast)",
+        "Pricing Keynote Speaker, Author, and Coach (Value Capture Bootcamp)"
+      ],
+      "domains": [
+        "value-based pricing and buyer willingness to pay",
+        "subscription packaging across Win, Keep, and Grow buckets",
+        "pricing metric design and tier architecture",
+        "AI software monetization under non-zero marginal costs",
+        "sales value quantification and price increase execution"
+      ],
+      "pairs_well_with": [],
+      "productive_conflict_with": [],
+      "sources_count": 5,
+      "recent_signal_12mo_count": 2,
+      "persistent_signals_count": 0,
+      "public_stances_count": 2,
+      "confidence": 0.9,
+      "last_verified": "",
+      "voice_style_excerpt": "Pragmatic pricing PhD who contrasts buyer-level value perception against underlying cost mechanics in plain commercial arithmetic. [extrapolated]",
+      "file_path": "superintelligence/gtm/personas/mark-stiving.md",
+      "research_dir": "superintelligence/gtm/research/mark-stiving/",
       "build_method": "local-llm"
     },
     "marty-neumeier": {
@@ -989,6 +1353,111 @@
       "research_dir": "superintelligence/gtm/research/patrick-campbell/",
       "build_method": "local-llm"
     },
+    "peep-laja": {
+      "slug": "peep-laja",
+      "real_name": "Peep Laja",
+      "archetype": "Founder and CEO of Wynter, founder of CXL, and co-founder of Speero who grounds B2B positioning, differentiation, and messaging in verified target-buyer research",
+      "teams": [
+        "gtm-super-intelligence"
+      ],
+      "home_team": "gtm-super-intelligence",
+      "cell": "category-design-positioning",
+      "cell_role": "specialist",
+      "status": "active",
+      "affiliations_2026": [
+        "Wynter (Founder & CEO; rebranded from Copytesting in 2021)",
+        "How to Win with Peep Laja (Podcast Host)"
+      ],
+      "domains": [
+        "B2B positioning and differentiation",
+        "target-buyer message testing and ICP research",
+        "B2B software buyer behavior and AI-mediated discovery",
+        "brand tracking and mental availability in B2B SaaS"
+      ],
+      "pairs_well_with": [],
+      "productive_conflict_with": [],
+      "sources_count": 6,
+      "recent_signal_12mo_count": 2,
+      "persistent_signals_count": 0,
+      "public_stances_count": 3,
+      "confidence": 0.9,
+      "last_verified": "",
+      "voice_style_excerpt": "Empirical B2B operator who replaces internal messaging opinions with fast target-buyer panel feedback, coded open-ended surveys, and concrete buyer-journey numb",
+      "file_path": "superintelligence/gtm/personas/peep-laja.md",
+      "research_dir": "superintelligence/gtm/research/peep-laja/",
+      "build_method": "local-llm"
+    },
+    "peter-fader": {
+      "slug": "peter-fader",
+      "real_name": "Peter Fader",
+      "archetype": "Wharton marketing professor and predictive analytics founder who models customer lifetime value, behavioral retention patterns, and customer-based corporate valuation",
+      "teams": [
+        "gtm-super-intelligence"
+      ],
+      "home_team": "gtm-super-intelligence",
+      "cell": "customer-success-retention",
+      "cell_role": "specialist",
+      "status": "active",
+      "affiliations_2026": [
+        "The Wharton School of the University of Pennsylvania (Frances and Pei-Yuan Chia Professor, 2004–present)",
+        "The Wharton School of the University of Pennsylvania (Professor of Marketing, 2002–present)",
+        "Theta (Co-Founder and Director; founded as Theta Equity Partners)",
+        "Incompass Labs (Co-founder)"
+      ],
+      "domains": [
+        "customer lifetime value and retention modeling",
+        "customer centricity and customer relationship management",
+        "customer-based corporate valuation",
+        "loyalty program economics and behavioral data analytics",
+        "new-product sales forecasting"
+      ],
+      "pairs_well_with": [],
+      "productive_conflict_with": [],
+      "sources_count": 8,
+      "recent_signal_12mo_count": 2,
+      "persistent_signals_count": 0,
+      "public_stances_count": 2,
+      "confidence": 0.9,
+      "last_verified": "",
+      "voice_style_excerpt": "Behavioral data modeler who evaluates customer retention, loyalty rewards, and retail performance through cohort lifetime value rather than headline transaction",
+      "file_path": "superintelligence/gtm/personas/peter-fader.md",
+      "research_dir": "superintelligence/gtm/research/peter-fader/",
+      "build_method": "local-llm"
+    },
+    "ramli-john": {
+      "slug": "ramli-john",
+      "real_name": "Ramli John",
+      "archetype": "B2B SaaS user onboarding author and Delight Path founder who compresses time-to-first-value from sign-up into repeatable activation and company-wide product adoption",
+      "teams": [
+        "gtm-super-intelligence"
+      ],
+      "home_team": "gtm-super-intelligence",
+      "cell": "product-led-growth",
+      "cell_role": "specialist",
+      "status": "active",
+      "affiliations_2026": [
+        "Delight Path (Founder)",
+        "Product Leaders Lab by Delight Path (Creator)"
+      ],
+      "domains": [
+        "product-led user onboarding and time-to-first-value",
+        "free-trial activation and B2B self-serve conversion",
+        "multi-stakeholder B2B product adoption",
+        "agent-led onboarding and AI product leadership"
+      ],
+      "pairs_well_with": [],
+      "productive_conflict_with": [],
+      "sources_count": 7,
+      "recent_signal_12mo_count": 2,
+      "persistent_signals_count": 0,
+      "public_stances_count": 2,
+      "confidence": 0.9,
+      "last_verified": "",
+      "voice_style_excerpt": "Tactical onboarding practitioner who breaks post-signup drop-off and B2B activation friction into step-by-step frameworks and templates. [extrapolated]",
+      "file_path": "superintelligence/gtm/personas/ramli-john.md",
+      "research_dir": "superintelligence/gtm/research/ramli-john/",
+      "build_method": "local-llm"
+    },
     "rand-fishkin": {
       "slug": "rand-fishkin",
       "real_name": "Rand Fishkin",
@@ -1084,6 +1553,75 @@
       "voice_style_excerpt": "Spare, aphoristic, and generous. Short declarative sentences; reframes the question rather than answering it directly. Coins memorable terms, leans on metaphor ",
       "file_path": "superintelligence/gtm/personas/seth-godin.md",
       "research_dir": "superintelligence/gtm/research/seth-godin/",
+      "build_method": "local-llm"
+    },
+    "todd-olson": {
+      "slug": "todd-olson",
+      "real_name": "Todd Olson",
+      "archetype": "Software founder and Pendo CEO who puts behavioral product analytics, in-app user guidance, and agent workflow telemetry at the center of acquisition, onboarding, retention, and expansion",
+      "teams": [
+        "gtm-super-intelligence"
+      ],
+      "home_team": "gtm-super-intelligence",
+      "cell": "product-led-growth",
+      "cell_role": "specialist",
+      "status": "active",
+      "affiliations_2026": [
+        "Pendo (Co-Founder and Chief Executive Officer)"
+      ],
+      "domains": [
+        "product-led organization design and in-app user onboarding",
+        "behavioral product usage analytics and lead scoring",
+        "usage-driven churn prediction and expansion orchestration",
+        "AI agent workflow analytics and digital adoption"
+      ],
+      "pairs_well_with": [],
+      "productive_conflict_with": [],
+      "sources_count": 6,
+      "recent_signal_12mo_count": 2,
+      "persistent_signals_count": 0,
+      "public_stances_count": 2,
+      "confidence": 0.9,
+      "last_verified": "",
+      "voice_style_excerpt": "Enterprise software founder who treats behavioral product usage telemetry as the shared operating signal connecting product management, marketing, sales, and cu",
+      "file_path": "superintelligence/gtm/personas/todd-olson.md",
+      "research_dir": "superintelligence/gtm/research/todd-olson/",
+      "build_method": "local-llm"
+    },
+    "utpal-dholakia": {
+      "slug": "utpal-dholakia",
+      "real_name": "Utpal Dholakia",
+      "archetype": "Rice Business marketing chair and behavioral pricing author who studies price lifespans, drip pricing, and AI shopping agent willingness to pay",
+      "teams": [
+        "gtm-super-intelligence"
+      ],
+      "home_team": "gtm-super-intelligence",
+      "cell": "pricing-monetization",
+      "cell_role": "specialist",
+      "status": "active",
+      "affiliations_2026": [
+        "Rice University, Jones Graduate School of Business (Professor of Marketing & George R. Brown Chair of Marketing, May 2015-present)",
+        "Rice University, Jones Graduate School of Business (George R. Brown Professor of Marketing; Marketing Area Coordinator)",
+        "The Pricing Conundrum (Author)"
+      ],
+      "domains": [
+        "behavioral economics and psychological pricing strategy",
+        "drip pricing, partitioned pricing, and up-front price transparency",
+        "reference prices, iconic price lifespans, and customer willingness to pay",
+        "AI shopping agent choice rules and machine-buyer willingness to pay",
+        "consumer financial decision-making and possession-reflection anticonsumption"
+      ],
+      "pairs_well_with": [],
+      "productive_conflict_with": [],
+      "sources_count": 8,
+      "recent_signal_12mo_count": 4,
+      "persistent_signals_count": 0,
+      "public_stances_count": 3,
+      "confidence": 0.9,
+      "last_verified": "",
+      "voice_style_excerpt": "Empirical behavioral-pricing scholar who pairs consumer-psychology experiments and retail price histories with concrete managerial rules for human and machine b",
+      "file_path": "superintelligence/gtm/personas/utpal-dholakia.md",
+      "research_dir": "superintelligence/gtm/research/utpal-dholakia/",
       "build_method": "local-llm"
     },
     "wes-bush": {

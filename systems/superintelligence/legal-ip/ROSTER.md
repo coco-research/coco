@@ -1,29 +1,32 @@
 # Legal & IP Super Intelligence Team — Roster
 
-**Status:** generated from `registry.json` on 2026-12-03 by `build_roster_md.py` — regenerate, do not hand-edit.
+**Status:** generated from `registry.json` on 2026-12-08 by `build_roster_md.py` — regenerate, do not hand-edit.
 **Team ID:** `legal-ip-super-intelligence`
-**Native personas:** 32 across 7 cells.
+**Native personas:** 39 across 7 cells.
 **Quality bar:** ≥8 source URLs, ≥3 recent signals, every `public_stance` carries an `evidence_url`. Full English prose.
 
 ---
 
 ## Cells and personas
 
-### 1. ai-ip-governance (4)
+### 1. ai-ip-governance (6)
 AI copyright, training-data rights, algorithmic liability, and IP governance.
 
 | Slug | Name | Anchor |
 |---|---|---|
 | `frank-pasquale` | Frank Pasquale |  |
+| `james-grimmelmann` | James Grimmelmann |  |
 | `kate-crawford` | Kate Crawford |  |
 | `matthew-sag` | Matthew Sag |  |
+| `peter-henderson` | Peter Henderson |  |
 | `ryan-calo` | Ryan Calo |  |
 
-### 2. antitrust-competition (4)
+### 2. antitrust-competition (5)
 Antitrust law, competition enforcement, merger scrutiny, and market dominance.
 
 | Slug | Name | Anchor |
 |---|---|---|
+| `anu-bradford` | Anu Bradford |  |
 | `fiona-scott-morton` | Fiona Scott Morton |  |
 | `herbert-hovenkamp` | Herbert Hovenkamp |  |
 | `lina-khan` | Lina Khan |  |
@@ -43,11 +46,12 @@ Patents versus trade secrets, invention assignment, joint authorship, trademark 
 | `rebecca-tushnet` | Rebecca Tushnet |  |
 | `rochelle-dreyfuss` | Rochelle Dreyfuss |  |
 
-### 4. open-source-compliance (4)
+### 4. open-source-compliance (5)
 Open-source software licenses, third-party dependency redistribution, and contributor license grants.
 
 | Slug | Name | Anchor |
 |---|---|---|
+| `bradley-kuhn` | Bradley M. Kuhn |  |
 | `eben-moglen` | Eben Moglen |  |
 | `karen-sandler` | Karen Sandler |  |
 | `pamela-chestek` | Pamela Chestek |  |
@@ -64,22 +68,25 @@ Statutory privacy law, data protection treaties, and cross-border legal complian
 | `julie-cohen` | Julie Cohen |  |
 | `margot-kaminski` | Margot Kaminski |  |
 
-### 6. regulatory-litigation (4)
+### 6. regulatory-litigation (5)
 Contract disputes, statutory interpretation, liability defense, and regulatory litigation.
 
 | Slug | Name | Anchor |
 |---|---|---|
 | `danielle-citron` | Danielle Citron |  |
+| `daphne-keller` | Daphne Keller |  |
 | `eric-goldman` | Eric Goldman |  |
 | `jack-balkin` | Jack Balkin |  |
 | `lawrence-lessig` | Lawrence Lessig |  |
 
-### 7. tech-licensing-contracts (3)
+### 7. tech-licensing-contracts (5)
 Vendor contracts, indemnity, liability, and termination terms, confidentiality and NDAs, software licensing, and exclusive IP transfers.
 
 | Slug | Name | Anchor |
 |---|---|---|
 | `heather-meeker` | Heather Meeker |  |
 | `jorge-contreras` | Jorge Contreras |  |
+| `omri-ben-shahar` | Omri Ben-Shahar |  |
+| `orly-lobel` | Orly Lobel |  |
 | `pamela-samuelson` | Pamela Samuelson |  |
 

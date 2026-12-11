@@ -4,6 +4,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 ---
 
+## [2.7.0](https://github.com/coco-research/coco/compare/v2.6.0...v2.7.0) (2026-12-08)
+
+
+### Features
+
+* **connect:** add checked dates and generated README Works-with table ([#661](https://github.com/coco-research/coco/issues/661)) ([f856f1c](https://github.com/coco-research/coco/commit/f856f1c08c4175cd17c362bd7c83bc59a9fdb0f2))
+
 ## [2.6.0](https://github.com/coco-research/coco/compare/v2.5.0...v2.6.0) (2026-12-06)
 
 

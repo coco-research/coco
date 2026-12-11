@@ -1,10 +1,10 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-11-25",
+  "generated_at": "2026-12-10",
   "team_id": "finance-super-intelligence",
   "team_name": "Finance Super Intelligence Team",
   "description": "Corporate finance, FP&A budgeting, cash runway and burn forecasting, fixed versus usage-based cost modeling, subscription unit economics, break-even analysis, margin and CAC sensitivity, accrual revenue versus cash flow, working capital, debt versus equity financing, DCF company valuation, forensic accounting, macroeconomics, fintech, pricing, ARR payback, depreciation, cloud cost reduction, and Series B equity.",
-  "personas_count": 47,
+  "personas_count": 48,
   "cells_count": 7,
   "cells": {
     "valuation-corporate-finance": {
@@ -100,11 +100,12 @@
     "capital-markets-ma-private": {
       "id": "capital-markets-ma-private",
       "description": "IPOs, mergers and acquisitions, private equity, venture financing, and corporate distress.",
-      "personas_count": 5,
+      "personas_count": 6,
       "personas": [
         "dan-rasmussen",
         "edward-altman",
         "jay-ritter",
+        "josh-lerner",
         "ludovic-phalippou",
         "steve-kaplan"
       ],
@@ -1260,6 +1261,46 @@
       "research_dir": "superintelligence/finance/research/joseph-wang/",
       "build_method": "local-llm"
     },
+    "josh-lerner": {
+      "slug": "josh-lerner",
+      "real_name": "Josh Lerner",
+      "archetype": "Jacob H. Schiff Professor of Investment Banking at Harvard Business School and Co-Director of the HBS Private Capital Project who studies venture capital, private equity, and innovation policy",
+      "teams": [
+        "finance-super-intelligence"
+      ],
+      "home_team": "finance-super-intelligence",
+      "cell": "capital-markets-ma-private",
+      "cell_role": "specialist",
+      "status": "active",
+      "affiliations_2026": [
+        "Harvard Business School (Jacob H. Schiff Professor of Investment Banking, Finance and Entrepreneurial Management Units)",
+        "Harvard Business School Private Capital Project (Co-Director)",
+        "National Bureau of Economic Research, Productivity, Innovation, and Entrepreneurship Program (Co-Director, since 2010)",
+        "National Bureau of Economic Research, Corporate Finance and Productivity Programs (Research Associate)",
+        "Private Capital Research Institute (Founder)",
+        "Bella Private Markets (Managing Partner)",
+        "European Corporate Governance Institute (Fellow and Research Member)"
+      ],
+      "domains": [
+        "venture capital and private equity organizations",
+        "entrepreneurial finance and private capital performance",
+        "corporate venturing and R&D incentive design",
+        "patent pools, standard-setting bodies, and knowledge-sharing organizations",
+        "innovation policy and cross-border patent ecosystems"
+      ],
+      "pairs_well_with": [],
+      "productive_conflict_with": [],
+      "sources_count": 6,
+      "recent_signal_12mo_count": 3,
+      "persistent_signals_count": 0,
+      "public_stances_count": 2,
+      "confidence": 0.9,
+      "last_verified": "",
+      "voice_style_excerpt": "Empirical economist of private capital and innovation who evaluates venture funds, corporate venturing programs, patent institutions, and public entrepreneurshi",
+      "file_path": "superintelligence/finance/personas/josh-lerner.md",
+      "research_dir": "superintelligence/finance/research/josh-lerner/",
+      "build_method": "local-llm"
+    },
     "larry-summers": {
       "slug": "larry-summers",
       "real_name": "Lawrence H. (Larry) Summers",
@@ -2115,10 +2156,10 @@
         "cathie-wood",
         "pablo-fernandez"
       ],
-      "sources_count": 6,
-      "recent_signal_12mo_count": 4,
+      "sources_count": 4,
+      "recent_signal_12mo_count": 2,
       "persistent_signals_count": 0,
-      "public_stances_count": 6,
+      "public_stances_count": 1,
       "confidence": "0.74",
       "last_verified": "2026-06-01",
       "voice_style_excerpt": "Calm, practitioner-pragmatic, and unfailingly first-principles. Returns every debate to ROIC, growth, and cash flow; uses three-plus decades of cross-cycle patt",

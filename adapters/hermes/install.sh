@@ -128,8 +128,9 @@ install_profile() {
   # Root-level agents and commands (not part of any system bundle).
   for agent in "$REPO_ROOT"/agents/*.md; do
     [[ -f "$agent" ]] || continue
-    [[ "$(basename "$agent")" == "THIRD-PARTY.md" ]] && continue
-    link_dir "$agent" "$claude_home/agents/$(basename "$agent")"
+    name=$(basename "$agent")
+    [[ "$name" == "THIRD-PARTY.md" ]] && continue
+    link_dir "$agent" "$claude_home/agents/$name"
   done
   for ns in "$REPO_ROOT"/commands/*/; do
     nsname=$(basename "$ns")
@@ -202,8 +203,9 @@ EOF
     if [[ -d "$sys_dir/agents" ]]; then
       for a in "$sys_dir"/agents/*.md; do
         [[ -f "$a" ]] || continue
-        [[ "$(basename "$a")" == "THIRD-PARTY.md" ]] && continue
-        link_dir "$a" "$claude_home/agents/$(basename "$a")"
+        name=$(basename "$a")
+        [[ "$name" == "THIRD-PARTY.md" ]] && continue
+        link_dir "$a" "$claude_home/agents/$name"
       done
     fi
     if [[ -d "$sys_dir/commands" ]]; then

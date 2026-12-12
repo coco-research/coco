@@ -36,7 +36,7 @@ def _join_names(names: list[str]) -> str:
 
 
 def render_table(connectors: list[dict]) -> str:
-    """Render the Markdown table matching FRAME 705 from connector rows."""
+    """Render the Markdown Works-with table from connector rows."""
     lines = [
         "| Tool | How Coco connects | Checked |",
         "|---|---|---|",

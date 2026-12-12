@@ -424,6 +424,39 @@ sys.stdout.write("".join(out + ([pending] if pending is not None else [])))
 PY
 }
 
+# Issue #458: a rule body keeps its own top-level `##` headings (and one template adds a
+# second `## Commands`), which put duplicate sections into the file's outline. Each body
+# sits under `### <rule-name>`, so its headings move down two levels (`##` -> `####`,
+# capped at `######`). Headings inside a ```markdown fence are demoted too, since that
+# fence is an AGENTS.md-style template; other fenced code (shell or TypeScript comments)
+# is left alone.
+demote_headings() {
+  awk '
+    /^[ \t]*```/ {
+      if (!fence) {
+        lang = substr($0, index($0, "```") + 3)
+        gsub(/[ \t]/, "", lang)
+        fence = 1
+        md = (lang == "markdown" || lang == "md")
+      } else {
+        fence = 0
+        md = 0
+      }
+      print
+      next
+    }
+    (!fence || md) && match($0, /^#+ /) {
+      lvl = RLENGTH - 1
+      if (lvl > 4) lvl = 4
+      h = ""
+      for (i = 0; i < lvl + 2; i++) h = h "#"
+      print h " " substr($0, RLENGTH + 1)
+      next
+    }
+    { print }
+  '
+}
+
 generate() {
   echo "# AGENTS.md"
   echo ""
@@ -454,7 +487,7 @@ generate() {
   for mdc in "$REPO_ROOT/rules/cursor-mdc"/*.mdc; do
     name=$(basename "$mdc" .mdc)
     echo "### $name"
-    awk '/^---$/{f=!f; next} !f' "$mdc" | rewrite_agents_paths
+    awk '/^---$/{f=!f; next} !f' "$mdc" | demote_headings | rewrite_agents_paths
     echo ""
   done
 }

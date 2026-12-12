@@ -1273,6 +1273,95 @@ EOF
   else
     fail_ "[$sh_bin] carry GREEN summary counts failed (rc=$rc): $out"
   fi
+
+  # Cases 7a-7g (A9-B4 own-page gate): Rowan Q. Vellis (.example hosts only), 6 RED + 1 GREEN (6 cases)
+  "$REAL_PYTHON3" - "$date_repo/systems/superintelligence/gtm/registry.json" <<'PY'
+import json, pathlib, sys
+p = pathlib.Path(sys.argv[1])
+data = json.loads(p.read_text(encoding="utf-8"))
+data["personas"]["rowan-vellis"] = {"slug": "rowan-vellis", "cell": "demand-generation"}
+p.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+PY
+  rowan_md="$date_repo/systems/superintelligence/gtm/personas/rowan-vellis.md"
+  mkdir -p "$ev_base/rowan-vellis"
+  write_synth_persona "$rowan_md" "Harbor Institute (Senior Fellow, 2018-2021)" "2026-04-10" "2026-05-01"
+  "$REAL_PYTHON3" - "$rowan_md" <<'PY'
+import pathlib, sys
+p = pathlib.Path(sys.argv[1])
+txt = p.read_text(encoding="utf-8")
+txt = txt.replace("maya-kestrel", "rowan-vellis").replace("Maya Kestrel", "Rowan Q. Vellis").replace("Kestrel", "Vellis")
+p.write_text(txt, encoding="utf-8")
+PY
+
+  check_rowan_red() {
+    local desc="$1" want_pat="$2" claims_body="$3" carries_body="$4"
+    printf '%s\n' "$claims_body" > "$ev_base/rowan-vellis/claims.tsv"
+    printf '%s\n' "$carries_body" > "$ev_base/rowan-vellis/carries.tsv"
+    out=$(run_carry_case systems/superintelligence/gtm/personas/rowan-vellis.md)
+    rc=$?
+    if [ "$rc" -eq 1 ] && printf '%s\n' "$out" | grep -q "^FAIL carry:" && printf '%s\n' "$out" | grep -qF "$want_pat"; then
+      pass "[$sh_bin] $desc"
+    else
+      fail_ "[$sh_bin] $desc failed (rc=$rc): $out"
+    fi
+  }
+
+  check_rowan_red "carry RED (rule 4 cv): authorship on cv.pdf fails -> exit 1" \
+    "[rule 4] row=c03 authorship on own page (cv)" \
+    "$(printf 'c01\tAppt\thttps://news.example/bio\tSenior Fellow at Harbor Institute, 2018-2021\nc02\tBook\thttps://pub.example/guide\tPublished Synthetic Demand Guide in 2022.\nc03\tByline\thttps://u.example/files/cv.pdf\tBy Rowan Q. Vellis, Synthetic Cohort Analysis')" \
+    "$(printf 'c01\tother\t\nc02\tother\t\nc03\tauthorship\tBy Rowan Q. Vellis')"
+
+  check_rowan_red "carry RED (rule 4 site): credit on rowanvellis.example fails -> exit 1" \
+    "[rule 4] row=c03 credit on own page (site)" \
+    "$(printf 'c01\tAppt\thttps://news.example/bio\tSenior Fellow at Harbor Institute, 2018-2021\nc02\tBook\thttps://pub.example/guide\tPublished Synthetic Demand Guide in 2022.\nc03\tCredit\thttps://rowanvellis.example/about\tCredited to Rowan Q. Vellis for design')" \
+    "$(printf 'c01\tother\t\nc02\tother\t\nc03\tcredit\tCredited to Rowan Q. Vellis')"
+
+  check_rowan_red "carry RED (rule 4 profile): authorship on /people/rowan-vellis fails -> exit 1" \
+    "[rule 4] row=c03 authorship on own page (profile)" \
+    "$(printf 'c01\tAppt\thttps://news.example/bio\tSenior Fellow at Harbor Institute, 2018-2021\nc02\tBook\thttps://pub.example/guide\tPublished Synthetic Demand Guide in 2022.\nc03\tByline\thttps://u.example/people/rowan-vellis\tWritten by Rowan Q. Vellis')" \
+    "$(printf 'c01\tother\t\nc02\tother\t\nc03\tauthorship\tWritten by Rowan Q. Vellis')"
+
+  check_rowan_red "carry RED (rule 6 profile): dated-title on /faculty/rowan-vellis fails -> exit 1" \
+    "[rule 6] row=c01 dated-title on own page (profile)" \
+    "$(printf 'c01\tAppt\thttps://u.example/faculty/rowan-vellis\tSenior Fellow at Harbor Institute, 2018-2021\nc02\tBook\thttps://pub.example/guide\tPublished Synthetic Demand Guide in 2022.')" \
+    "$(printf 'c01\tdated-title\tSenior Fellow at Harbor Institute, 2018-2021\nc02\tother\t')"
+
+  check_rowan_red "carry RED (rule 6 cv): dated-title on vita pdf fails -> exit 1" \
+    "[rule 6] row=c01 dated-title on own page (cv)" \
+    "$(printf 'c01\tAppt\thttps://u.example/docs/vellis-vita-2026.pdf\tSenior Fellow at Harbor Institute, 2018-2021\nc02\tBook\thttps://pub.example/guide\tPublished Synthetic Demand Guide in 2022.')" \
+    "$(printf 'c01\tdated-title\tSenior Fellow at Harbor Institute, 2018-2021\nc02\tother\t')"
+
+  check_rowan_red "carry RED (rule 6 author): dated-title on /author/rowan-vellis fails -> exit 1" \
+    "[rule 6] row=c01 dated-title on own page (author)" \
+    "$(printf 'c01\tAppt\thttps://pub.example/author/rowan-vellis\tSenior Fellow at Harbor Institute, 2018-2021\nc02\tBook\thttps://pub.example/guide\tPublished Synthetic Demand Guide in 2022.')" \
+    "$(printf 'c01\tdated-title\tSenior Fellow at Harbor Institute, 2018-2021\nc02\tother\t')"
+
+  # Case 7g (GREEN): single clean file covering all 6 allowed patterns
+  cat > "$ev_base/rowan-vellis/claims.tsv" <<'EOF'
+c01	Appt	https://news.example/announcements/fellows	Senior Fellow at Harbor Institute, 2018-2021
+c02	Book	https://pub.example/guide	Published Synthetic Demand Guide in 2022.
+c03	Byline	https://journal.example/articles/cohort-study	By Rowan Q. Vellis, Contributing Editor
+c04	AuthorPage	https://pub.example/author/rowan-vellis	Rowan Q. Vellis wrote Synthetic Demand Guide
+c05	Role	https://u.example/people/rowan-vellis	Rowan Q. Vellis serves as Senior Advisor
+c06	SubwordHost	https://marvellis.example/	Co-authored by Rowan Q. Vellis
+c07	NewsSlug	https://news.example/stories/rowan-vellis	Article by Rowan Q. Vellis on baselines
+EOF
+  cat > "$ev_base/rowan-vellis/carries.tsv" <<'EOF'
+c01	dated-title	Senior Fellow at Harbor Institute, 2018-2021
+c02	other	
+c03	authorship	By Rowan Q. Vellis
+c04	authorship	Rowan Q. Vellis
+c05	role	Rowan Q. Vellis serves as Senior Advisor
+c06	credit	Rowan Q. Vellis
+c07	authorship	Article by Rowan Q. Vellis
+EOF
+  out=$(run_carry_case systems/superintelligence/gtm/personas/rowan-vellis.md)
+  rc=$?
+  if [ "$rc" -eq 0 ] && printf '%s\n' "$out" | grep -q "^ok carry$"; then
+    pass "[$sh_bin] carry GREEN (own-page rules 4+6): third-party, author-page authorship, profile role, subword host, news slug -> exit 0"
+  else
+    fail_ "[$sh_bin] carry GREEN own-page rules 4+6 failed (rc=$rc): $out"
+  fi
 done
 
 if [ "$fail" -eq 0 ]; then

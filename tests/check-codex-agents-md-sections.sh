@@ -11,18 +11,45 @@ ROOT=$(pwd)
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
-# Unit check for the demotion filter: a ```bash line inside a ```markdown example is
-# content, so only the bare fence after it closes the example; the heading after that
-# close is outside the fence and must be demoted.
-sed -n '/^demote_headings() {/,/^}/p' "$ROOT/adapters/codex/install.sh" > "$tmp/demote.sh"
-printf '%s\n' '```markdown' '```bash' 'echo hi' '```' '## Outside' > "$tmp/fence.md"
-got=$(bash -c 'source "$1"; demote_headings < "$2"' _ "$tmp/demote.sh" "$tmp/fence.md")
-want=$(printf '%s\n' '```markdown' '```bash' 'echo hi' '```' '#### Outside')
-if [[ "$got" != "$want" ]]; then
-  echo "FAIL: demote_headings mishandled a nested fence in a markdown example:" >&2
-  printf '%s\n' "$got" >&2
+# Unit checks for the demotion filter. install.sh runs its generator when sourced, so the
+# function is extracted by its exact header and closing brace; if that finds nothing
+# (the function was moved or reformatted), fail with a clear message instead of a
+# "command not found" from a later step.
+demote_src="$tmp/demote.sh"
+sed -n '/^demote_headings() {$/,/^}$/p' "$ROOT/adapters/codex/install.sh" > "$demote_src"
+if ! grep -qx 'demote_headings() {' "$demote_src" || ! bash -n "$demote_src"; then
+  echo "FAIL: could not extract demote_headings from adapters/codex/install.sh (moved or reformatted?)" >&2
   exit 1
 fi
+
+# demote_case NAME INPUT WANT: feeds INPUT (printf format lines) through the filter.
+demote_case() {
+  local name=$1 input=$2 want=$3 got
+  got=$(bash -c 'source "$1"; demote_headings < "$2"' _ "$demote_src" "$input")
+  if [[ "$got" != "$want" ]]; then
+    echo "FAIL: demote_headings ($name) produced the wrong output:" >&2
+    printf '%s\n' "$got" >&2
+    exit 1
+  fi
+}
+
+# A ```bash line inside a ```markdown example is content; only the bare fence closes the
+# example, and the heading after that close is outside the fence and must be demoted.
+printf '%s\n' '```markdown' '```bash' 'echo hi' '```' '## Outside' > "$tmp/fence.md"
+demote_case nested-fence "$tmp/fence.md" "$(printf '%s\n' '```markdown' '```bash' 'echo hi' '```' '#### Outside')"
+
+# A longer opener needs a closer at least as long: a bare ``` does not close a ````
+# block, so the heading before the ```` close is inside the example and is demoted.
+printf '%s\n' '````markdown' '```' '## Inside' '````' '## Outside' > "$tmp/len.md"
+demote_case longer-fence "$tmp/len.md" "$(printf '%s\n' '````markdown' '```' '#### Inside' '````' '#### Outside')"
+
+# Tilde fences are code too: a heading in a ~~~ block is left alone.
+printf '%s\n' '~~~sh' '## comment' '~~~' '## Outside' > "$tmp/tilde.md"
+demote_case tilde-fence "$tmp/tilde.md" "$(printf '%s\n' '~~~sh' '## comment' '~~~' '#### Outside')"
+
+# H1 must land below the `### <rule-name>` level, not at it.
+printf '%s\n' '# Security Rules' '### Sub' > "$tmp/h1.md"
+demote_case h1-floor "$tmp/h1.md" "$(printf '%s\n' '#### Security Rules' '##### Sub')"
 
 check_install() {
   local label=$1; shift

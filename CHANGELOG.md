@@ -4,6 +4,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 ---
 
+## [2.9.0](https://github.com/coco-research/coco/compare/v2.8.0...v2.9.0) (2026-12-12)
+
+
+### Features
+
+* **personas:** own pages can't carry authorship, credit or a dated title ([#686](https://github.com/coco-research/coco/issues/686)) ([0008702](https://github.com/coco-research/coco/commit/0008702e5cc0e2ae96fcc93d529cb4241dcdb2eb))
+
 ## [2.8.0](https://github.com/coco-research/coco/compare/v2.7.0...v2.8.0) (2026-12-11)
 
 

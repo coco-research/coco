@@ -79,6 +79,9 @@ jobs:
       - name: Validate the Claude Code uninstall
         run: bash tests/check-uninstall.sh
 
+      - name: Uninstall docs name a removal step for every adapter home
+        run: bash tests/check-uninstall-docs.sh
+
       - name: Codex and generic re-installs make no AGENTS.md backup when nothing changed
         run: bash tests/check-agents-md-backup.sh
       - name: Install --workflow-only and Remove round trips (including a killed Remove)

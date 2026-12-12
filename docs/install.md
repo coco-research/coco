@@ -414,6 +414,32 @@ for f in rules/*.md; do cmp -s "$f" ~/.config/zed/rules/"$(basename "$f")" && rm
 
 The `cmp` guard removes a copied rule only if it is still identical to the one in the clone.
 
+Windsurf (links from the clone root, plus the copied `.mdc` rules):
+
+```bash
+CLONE="$(pwd)"
+find ~/.codeium/windsurf -type l -lname "${CLONE}/*" -delete
+for f in rules/cursor-mdc/*.mdc; do cmp -s "$f" ~/.codeium/windsurf/rules/"$(basename "$f")" && rm ~/.codeium/windsurf/rules/"$(basename "$f")"; done
+```
+
+Cline (links from the clone root, plus the copied rules; use `$CLINE_HOME` in place of `~/.cline` if you set it):
+
+```bash
+CLONE="$(pwd)"
+find ~/.cline -type l -lname "${CLONE}/*" -delete
+for f in rules/*.md; do cmp -s "$f" ~/.cline/rules/"$(basename "$f")" && rm ~/.cline/rules/"$(basename "$f")"; done
+```
+
+Roo Code (links from the clone root, plus the copied rules; use `$ROO_CODE_HOME` in place of `~/.roo-code` if you set it):
+
+```bash
+CLONE="$(pwd)"
+find ~/.roo-code -type l -lname "${CLONE}/*" -delete
+for f in rules/*.md; do cmp -s "$f" ~/.roo-code/rules/"$(basename "$f")" && rm ~/.roo-code/rules/"$(basename "$f")"; done
+```
+
+Each `cmp` guard removes a copied rule only if it is still identical to the one in the clone. The Cline installer also writes an MCP server entry to `~/.cline/data/settings/cline_mcp_settings.json`; the steps above do not remove it, so delete that entry by hand if you added the server.
+
 File-generation adapters (`codex`, `generic`):
 
 ```bash

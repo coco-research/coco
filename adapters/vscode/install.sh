@@ -193,7 +193,7 @@ link_agents_from() {
   for agent in "$dir"/*.md; do
     [[ -f "$agent" ]] || continue
     name=$(basename "$agent")
-    [[ "$name" == "INDEX.md" || "$name" == "README.md" ]] && continue
+    [[ "$name" == "INDEX.md" || "$name" == "README.md" || "$name" == "THIRD-PARTY.md" ]] && continue
     link_dir "$agent" "$COPILOT_HOME/agents/$name"
     LINKED=$((LINKED + 1))
   done

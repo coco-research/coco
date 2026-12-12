@@ -234,6 +234,7 @@ import locale
 import re
 import sys
 import unicodedata
+import urllib.parse
 from pathlib import Path
 
 for _loc in ("C.UTF-8", "en_US.UTF-8", "UTF-8"):
@@ -511,6 +512,16 @@ VALID_CARRY_KINDS = ("authorship", "credit", "role", "dated-title", "other")
 PERSON_FAIL_KINDS = {"authorship", "credit"}
 PERSON_WARN_KINDS = {"role"}
 FOOTER_KINDS = {"authorship", "credit"}
+OWN_PAGE_RULE4_KINDS = frozenset({"cv", "site", "profile"})
+OWN_PAGE_RULE6_KINDS = frozenset({"cv", "site", "profile", "author"})
+CV_PATH_RE = re.compile(r"(^|[^a-z])(cv|vita|resume)([^a-z]|$)")
+SEG_EXT_RE = re.compile(r"\.(?:html?|php|aspx?)$")
+PROFILE_SEGMENTS = frozenset({
+    "people", "person", "faculty", "profile", "profiles",
+    "team", "our-team", "staff", "expert", "experts",
+    "directory", "bio", "bios",
+})
+AUTHOR_SEGMENTS = frozenset({"author", "authors"})
 FOOTER_RE = re.compile(r"\u00a9|\(c\)|copyright|all\s+rights\s+reserved", re.IGNORECASE)
 NAME_SUFFIXES = {"jr", "sr", "ii", "iii"}
 WORD_RE = re.compile(r"[^\W\d_]+(?:-[^\W\d_]+)*", re.UNICODE)
@@ -572,9 +583,9 @@ def fold_diacritics(s: str) -> str:
     return "".join(ch for ch in nfkd if not unicodedata.combining(ch)).casefold()
 
 
-def extract_surname(lines: list[str], fm_end: int) -> str | None:
+def extract_name_parts(lines: list[str], fm_end: int) -> tuple[str | None, str | None]:
     if fm_end <= 0:
-        return None
+        return None, None
     for idx in range(1, fm_end):
         m = re.match(r"^\s*real_name\s*:\s*(.*)$", lines[idx])
         if m:
@@ -584,7 +595,64 @@ def extract_surname(lines: list[str], fm_end: int) -> str | None:
             tokens = [t.strip(",.;:") for t in val.split() if t.strip(",.;:")]
             while len(tokens) > 1 and tokens[-1].casefold() in NAME_SUFFIXES:
                 tokens.pop()
-            return tokens[-1] if tokens else None
+            if not tokens:
+                return None, None
+            given = tokens[0] if len(tokens) > 1 else None
+            return given, tokens[-1]
+    return None, None
+
+
+def extract_surname(lines: list[str], fm_end: int) -> str | None:
+    return extract_name_parts(lines, fm_end)[1]
+
+
+def own_page_kind(url: str, given_name: str | None, surname: str | None) -> str | None:
+    parsed = urllib.parse.urlsplit(url.strip())
+    path = fold_diacritics(parsed.path or "")
+    if CV_PATH_RE.search(path):
+        return "cv"
+    if not surname:
+        return None
+    surname_fold = fold_diacritics(surname)
+    given_clean = fold_diacritics(given_name).replace("-", "") if given_name else ""
+    surname_clean = surname_fold.replace("-", "")
+    host = fold_diacritics(parsed.hostname or "")
+    if host and surname_clean:
+        for raw_label in host.split("."):
+            if not raw_label or raw_label == "www":
+                continue
+            label = raw_label.replace("-", "")
+            if not label.endswith(surname_clean):
+                continue
+            prefix = label[: len(label) - len(surname_clean)]
+            if prefix == "":
+                return "site"
+            if given_clean:
+                g_init = given_clean[0]
+                if prefix == given_clean or prefix == g_init:
+                    return "site"
+                if (
+                    len(prefix) == len(given_clean) + 1
+                    and prefix.startswith(given_clean)
+                    and prefix[-1].isalpha()
+                ):
+                    return "site"
+                if len(prefix) == 2 and prefix.startswith(g_init) and prefix[-1].isalpha():
+                    return "site"
+    segs = [s for s in path.split("/") if s]
+    saw_profile = False
+    saw_author = False
+    for seg in segs:
+        clean_seg = SEG_EXT_RE.sub("", seg)
+        if clean_seg.endswith(surname_fold):
+            if saw_profile:
+                return "profile"
+            if saw_author:
+                return "author"
+        if clean_seg in PROFILE_SEGMENTS:
+            saw_profile = True
+        if clean_seg in AUTHOR_SEGMENTS:
+            saw_author = True
     return None
 
 
@@ -655,11 +723,11 @@ def split_sentences(text: str) -> list[str]:
     return merged
 
 
-def load_claims_rows(base: Path, slug: str) -> tuple[bool, list[tuple[str, str]], list[tuple[int, str]]]:
+def load_claims_rows(base: Path, slug: str) -> tuple[bool, list[tuple[str, str, str]], list[tuple[int, str]]]:
     claims_path = base / slug / "claims.tsv"
     if not claims_path.is_file() or claims_path.is_symlink():
         return False, [], []
-    rows: list[tuple[str, str]] = []
+    rows: list[tuple[str, str, str]] = []
     malformed: list[tuple[int, str]] = []
     for lineno, ln in enumerate(claims_path.read_text(encoding="utf-8").splitlines(), start=1):
         if not ln.strip() or ln.startswith("#"):
@@ -669,7 +737,7 @@ def load_claims_rows(base: Path, slug: str) -> tuple[bool, list[tuple[str, str]]
             rid = parts[0].strip() if parts and parts[0].strip() else "-"
             malformed.append((lineno, rid))
             continue
-        rows.append((parts[0].strip(), parts[3]))
+        rows.append((parts[0].strip(), parts[2].strip(), parts[3]))
     return True, rows, malformed
 
 
@@ -733,7 +801,7 @@ for rel in rel_files:
             carry_hits.append(
                 f"carry: FAIL {rel}:- [rule 1] row={rid} malformed claims.tsv line {lineno}"
             )
-        claims_map = {cid: quote for cid, quote in claim_rows}
+        claims_map = {cid: quote for cid, _url, quote in claim_rows}
         carries_by_id: dict[str, list[tuple[str, str]]] = {}
         malformed_carries_ids: set[str] = set()
         if carries_ok:
@@ -756,11 +824,11 @@ for rel in rel_files:
                     continue
                 carries_by_id.setdefault(cid, []).append((kind, span))
 
-        surname = extract_surname(lines, fm_end)
+        given_name, surname = extract_name_parts(lines, fm_end)
         name_tokens = extract_name_tokens(lines, fm_end)
         dated_title_by_expr: dict[str, list[tuple[str, str, bool]]] = {}
 
-        for cid, quote in claim_rows:
+        for cid, claim_url, quote in claim_rows:
             entries = carries_by_id.get(cid, [])
             if not entries:
                 if cid in malformed_carries_ids:
@@ -806,15 +874,26 @@ for rel in rel_files:
                             f"carry: FAIL {rel}:- [rule 3] row={cid} {kind} footer/copyright marker"
                         )
 
-                # Rule 4: surname rule (FAIL on authorship/credit; report-only WARN on role; NFKD diacritic fold)
-                if kind in PERSON_FAIL_KINDS and n_span not in ("", "NONE"):
-                    if not surname:
-                        f_carry_failed += 1
-                        carry_hits.append(f"carry: FAIL {rel}:1 [rule 4] row={cid} missing real_name")
-                    elif not surname_in_span(surname, n_span):
+                # Rule 4: surname + own-page rules (FAIL on authorship/credit; report-only WARN on role)
+                row_own_kind = (
+                    own_page_kind(claim_url, given_name, surname)
+                    if (kind in PERSON_FAIL_KINDS or kind == "dated-title")
+                    else None
+                )
+                if kind in PERSON_FAIL_KINDS:
+                    if n_span not in ("", "NONE"):
+                        if not surname:
+                            f_carry_failed += 1
+                            carry_hits.append(f"carry: FAIL {rel}:1 [rule 4] row={cid} missing real_name")
+                        elif not surname_in_span(surname, n_span):
+                            f_carry_failed += 1
+                            carry_hits.append(
+                                f"carry: FAIL {rel}:- [rule 4] row={cid} {kind} span missing surname {surname}"
+                            )
+                    if row_own_kind in OWN_PAGE_RULE4_KINDS:
                         f_carry_failed += 1
                         carry_hits.append(
-                            f"carry: FAIL {rel}:- [rule 4] row={cid} {kind} span missing surname {surname}"
+                            f"carry: FAIL {rel}:- [rule 4] row={cid} {kind} on own page ({row_own_kind})"
                         )
                 elif kind in PERSON_WARN_KINDS and n_span not in ("", "NONE"):
                     if not surname:
@@ -828,7 +907,13 @@ for rel in rel_files:
                             f"carry: WARN {rel}:- [rule 4] row={cid} role span missing surname {surname}"
                         )
 
+                # Rule 6: dated-title may not rest on own page (cv, site, profile, author)
                 if kind == "dated-title":
+                    if row_own_kind in OWN_PAGE_RULE6_KINDS:
+                        f_carry_failed += 1
+                        carry_hits.append(
+                            f"carry: FAIL {rel}:- [rule 6] row={cid} dated-title on own page ({row_own_kind})"
+                        )
                     for de in dict.fromkeys(extract_date_exprs(quote)):
                         dated_title_by_expr.setdefault(de, []).append((cid, n_span, span_verbatim_ok))
 

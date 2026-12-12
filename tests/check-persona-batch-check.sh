@@ -1274,7 +1274,7 @@ EOF
     fail_ "[$sh_bin] carry GREEN summary counts failed (rc=$rc): $out"
   fi
 
-  # Cases 7a-7p (A9-B4 + #687 own-page gate): Rowan Q. Vellis (.example hosts only), 14 RED + 2 GREEN (16 cases)
+  # Cases 7a-7s (A9-B4 + #687 own-page gate): Rowan Q. Vellis (.example hosts only), 17 RED + 2 GREEN (19 cases)
   "$REAL_PYTHON3" - "$date_repo/systems/superintelligence/gtm/registry.json" <<'PY'
 import json, pathlib, sys
 p = pathlib.Path(sys.argv[1])
@@ -1450,6 +1450,32 @@ EOF
   else
     fail_ "[$sh_bin] carry GREEN (7p G4 segment boundary) failed (rc=$rc): $out"
   fi
+
+  # Case 7q (G2 rule 6 RED): dated-title with malformed url prints rule 6 line, checks c03, no Traceback
+  printf 'c01\tAppt\thttp://[::1\tSenior Fellow at Harbor Institute, 2018-2021\nc02\tBook\thttps://pub.example/guide\tPublished Synthetic Demand Guide in 2022.\nc03\tByline\thttps://u.example/files/cv.pdf\tBy Rowan Q. Vellis, Synthetic Cohort Analysis\n' > "$ev_base/rowan-vellis/claims.tsv"
+  printf 'c01\tdated-title\tSenior Fellow at Harbor Institute, 2018-2021\nc02\tother\t\nc03\tauthorship\tBy Rowan Q. Vellis\n' > "$ev_base/rowan-vellis/carries.tsv"
+  out=$(run_carry_case systems/superintelligence/gtm/personas/rowan-vellis.md)
+  rc=$?
+  if [ "$rc" -eq 1 ] && printf '%s\n' "$out" | grep -q "^FAIL carry:" \
+    && printf '%s\n' "$out" | grep -qF "[rule 6] row=c01 dated-title malformed url" \
+    && printf '%s\n' "$out" | grep -qF "[rule 4] row=c03 authorship on own page (cv)" \
+    && ! printf '%s\n' "$out" | grep -q "Traceback"; then
+    pass "[$sh_bin] carry RED (7q G2 rule 6 malformed url): dated-title on http://[::1 fails cleanly, checks c03, no Traceback -> exit 1"
+  else
+    fail_ "[$sh_bin] carry RED (7q G2 rule 6 malformed url) failed (rc=$rc): $out"
+  fi
+
+  # Case 7r (G4 RED middle initial, full given): /people/rowanqvellis -> profile
+  check_rowan_red "carry RED (7r G4 rule 4 profile given+middle): authorship on /people/rowanqvellis fails -> exit 1" \
+    "[rule 4] row=c03 authorship on own page (profile)" \
+    "$(printf 'c01\tAppt\thttps://news.example/bio\tSenior Fellow at Harbor Institute, 2018-2021\nc02\tBook\thttps://pub.example/guide\tPublished Synthetic Demand Guide in 2022.\nc03\tByline\thttps://u.example/people/rowanqvellis\tWritten by Rowan Q. Vellis')" \
+    "$(printf 'c01\tother\t\nc02\tother\t\nc03\tauthorship\tWritten by Rowan Q. Vellis')"
+
+  # Case 7s (G4 RED middle initial, initials): /people/rqvellis -> profile
+  check_rowan_red "carry RED (7s G4 rule 4 profile initials): authorship on /people/rqvellis fails -> exit 1" \
+    "[rule 4] row=c03 authorship on own page (profile)" \
+    "$(printf 'c01\tAppt\thttps://news.example/bio\tSenior Fellow at Harbor Institute, 2018-2021\nc02\tBook\thttps://pub.example/guide\tPublished Synthetic Demand Guide in 2022.\nc03\tByline\thttps://u.example/people/rqvellis\tWritten by Rowan Q. Vellis')" \
+    "$(printf 'c01\tother\t\nc02\tother\t\nc03\tauthorship\tWritten by Rowan Q. Vellis')"
 done
 
 if [ "$fail" -eq 0 ]; then

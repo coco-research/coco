@@ -607,6 +607,23 @@ def extract_surname(lines: list[str], fm_end: int) -> str | None:
     return extract_name_parts(lines, fm_end)[1]
 
 
+def prefix_matches_given(prefix: str, given_clean: str) -> bool:
+    if prefix == "":
+        return True
+    if not given_clean:
+        return False
+    g_init = given_clean[0]
+    if prefix == given_clean or prefix == g_init:
+        return True
+    if (
+        len(prefix) == len(given_clean) + 1
+        and prefix.startswith(given_clean)
+        and prefix[-1].isalpha()
+    ):
+        return True
+    return len(prefix) == 2 and prefix.startswith(g_init) and prefix[-1].isalpha()
+
+
 def segment_matches_surname(clean_seg: str, given_clean: str, surname_fold: str) -> bool:
     if not clean_seg.endswith(surname_fold):
         return False
@@ -614,9 +631,7 @@ def segment_matches_surname(clean_seg: str, given_clean: str, surname_fold: str)
     if prefix == "" or not prefix[-1].isalpha():
         return True
     p_clean = prefix.replace("-", "").replace("_", "")
-    if not given_clean:
-        return False
-    return p_clean == given_clean or p_clean == given_clean[0]
+    return prefix_matches_given(p_clean, given_clean)
 
 
 def own_page_kind(url: str, given_name: str | None, surname: str | None) -> str | None:
@@ -645,20 +660,8 @@ def own_page_kind(url: str, given_name: str | None, surname: str | None) -> str 
             if not label.endswith(surname_clean):
                 continue
             prefix = label[: len(label) - len(surname_clean)]
-            if prefix == "":
+            if prefix_matches_given(prefix, given_clean):
                 return "site"
-            if given_clean:
-                g_init = given_clean[0]
-                if prefix == given_clean or prefix == g_init:
-                    return "site"
-                if (
-                    len(prefix) == len(given_clean) + 1
-                    and prefix.startswith(given_clean)
-                    and prefix[-1].isalpha()
-                ):
-                    return "site"
-                if len(prefix) == 2 and prefix.startswith(g_init) and prefix[-1].isalpha():
-                    return "site"
     segs = [s for s in path.split("/") if s]
     saw_profile = False
     saw_author = False

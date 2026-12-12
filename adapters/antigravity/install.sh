@@ -42,7 +42,17 @@ elif [[ ${#SYSTEMS[@]} -eq 0 ]]; then
   fi
 fi
 
-run() { [[ $DRY_RUN -eq 1 ]] && echo "DRY: $*" || "$@"; }
+run() {
+  if [[ $DRY_RUN -eq 1 ]]; then
+    echo "DRY: $*"
+  else
+    "$@"
+  fi
+}
+
+# Destinations linked during this run, so two sources with the same name are
+# reported instead of one silently replacing the other.
+declare -A LINKED=()
 
 link_dir() {
   local src=$1 dst=$2
@@ -52,7 +62,18 @@ link_dir() {
     *) echo "REFUSE: $dst is outside $TARGET_HOME — skipping"; return ;;
   esac
   [[ -e "$dst" && ! -L "$dst" ]] && { echo "Skip (exists, not symlink): $dst"; return; }
-  [[ -L "$dst" ]] && run rm "$dst"
+  if [[ -n "${LINKED[$dst]:-}" && "${LINKED[$dst]}" != "$src" ]]; then
+    echo "WARNING: $dst already links to ${LINKED[$dst]}; not replacing it with $src" >&2
+    return
+  fi
+  if [[ -L "$dst" ]]; then
+    # Replace only links into this clone (a re-run). A link to somewhere else is the user's.
+    case "$(readlink "$dst")" in
+      "$REPO_ROOT"/*) run rm "$dst" ;;
+      *) echo "Skip (symlink to elsewhere): $dst"; return ;;
+    esac
+  fi
+  LINKED[$dst]=$src
   run mkdir -p "$(dirname "$dst")"
   run ln -sf "$src" "$dst"
   if [[ $DRY_RUN -eq 1 ]]; then

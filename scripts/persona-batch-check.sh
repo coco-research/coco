@@ -514,8 +514,9 @@ PERSON_WARN_KINDS = {"role"}
 FOOTER_KINDS = {"authorship", "credit"}
 OWN_PAGE_RULE4_KINDS = frozenset({"cv", "site", "profile"})
 OWN_PAGE_RULE6_KINDS = frozenset({"cv", "site", "profile", "author"})
-CV_PATH_RE = re.compile(r"(^|[^a-z])(cv|vita|resume)([^a-z]|$)")
-SEG_EXT_RE = re.compile(r"\.(?:html?|php|aspx?)$")
+# ponytail: ceiling = a third-party page with a bounded cv/vita/vitae/resume token anywhere in the path counts as a CV (fail closed); upgrade path = check only the last path segment if a batch shows real false positives.
+CV_PATH_RE = re.compile(r"(^|[^a-z])(cv|vita|vitae|resume)([^a-z]|$)")
+SEG_EXT_RE = re.compile(r"\.(?:html?|php|aspx?|pdf|docx)$")
 PROFILE_SEGMENTS = frozenset({
     "people", "person", "faculty", "profile", "profiles",
     "team", "our-team", "staff", "expert", "experts",
@@ -606,17 +607,36 @@ def extract_surname(lines: list[str], fm_end: int) -> str | None:
     return extract_name_parts(lines, fm_end)[1]
 
 
+def segment_matches_surname(clean_seg: str, given_clean: str, surname_fold: str) -> bool:
+    if not clean_seg.endswith(surname_fold):
+        return False
+    prefix = clean_seg[: len(clean_seg) - len(surname_fold)]
+    if prefix == "" or not prefix[-1].isalpha():
+        return True
+    p_clean = prefix.replace("-", "").replace("_", "")
+    if not given_clean:
+        return False
+    return p_clean == given_clean or p_clean == given_clean[0]
+
+
 def own_page_kind(url: str, given_name: str | None, surname: str | None) -> str | None:
-    parsed = urllib.parse.urlsplit(url.strip())
-    path = fold_diacritics(parsed.path or "")
+    try:
+        parsed = urllib.parse.urlsplit(url.strip())
+        path = fold_diacritics(parsed.path or "")
+        host = fold_diacritics(parsed.hostname or "")
+    except ValueError:
+        return "malformed"
     if CV_PATH_RE.search(path):
         return "cv"
     if not surname:
         return None
     surname_fold = fold_diacritics(surname)
-    given_clean = fold_diacritics(given_name).replace("-", "") if given_name else ""
+    given_clean = (
+        fold_diacritics(given_name).replace("-", "").replace("_", "")
+        if given_name
+        else ""
+    )
     surname_clean = surname_fold.replace("-", "")
-    host = fold_diacritics(parsed.hostname or "")
     if host and surname_clean:
         for raw_label in host.split("."):
             if not raw_label or raw_label == "www":
@@ -644,7 +664,7 @@ def own_page_kind(url: str, given_name: str | None, surname: str | None) -> str 
     saw_author = False
     for seg in segs:
         clean_seg = SEG_EXT_RE.sub("", seg)
-        if clean_seg.endswith(surname_fold):
+        if segment_matches_surname(clean_seg, given_clean, surname_fold):
             if saw_profile:
                 return "profile"
             if saw_author:
@@ -890,7 +910,12 @@ for rel in rel_files:
                             carry_hits.append(
                                 f"carry: FAIL {rel}:- [rule 4] row={cid} {kind} span missing surname {surname}"
                             )
-                    if row_own_kind in OWN_PAGE_RULE4_KINDS:
+                    if row_own_kind == "malformed":
+                        f_carry_failed += 1
+                        carry_hits.append(
+                            f"carry: FAIL {rel}:- [rule 4] row={cid} {kind} malformed url"
+                        )
+                    elif row_own_kind in OWN_PAGE_RULE4_KINDS:
                         f_carry_failed += 1
                         carry_hits.append(
                             f"carry: FAIL {rel}:- [rule 4] row={cid} {kind} on own page ({row_own_kind})"
@@ -909,7 +934,12 @@ for rel in rel_files:
 
                 # Rule 6: dated-title may not rest on own page (cv, site, profile, author)
                 if kind == "dated-title":
-                    if row_own_kind in OWN_PAGE_RULE6_KINDS:
+                    if row_own_kind == "malformed":
+                        f_carry_failed += 1
+                        carry_hits.append(
+                            f"carry: FAIL {rel}:- [rule 6] row={cid} dated-title malformed url"
+                        )
+                    elif row_own_kind in OWN_PAGE_RULE6_KINDS:
                         f_carry_failed += 1
                         carry_hits.append(
                             f"carry: FAIL {rel}:- [rule 6] row={cid} dated-title on own page ({row_own_kind})"

@@ -438,7 +438,9 @@ demote_headings() {
         gsub(/[ \t]/, "", lang)
         fence = 1
         md = (lang == "markdown" || lang == "md")
-      } else {
+      } else if ($0 ~ /^[ \t]*```[ \t]*$/) {
+        # Only a bare fence closes a block (CommonMark); a ```bash inside a
+        # ```markdown example is content, not a close.
         fence = 0
         md = 0
       }

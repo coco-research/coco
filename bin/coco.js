@@ -117,8 +117,8 @@ Update checks contact only github.com (no telemetry); disable with COCO_NO_UPDAT
 
 Install flags (passed to install.sh):
   --adapter <name>                      claude-code | cursor | grok | vscode |
-                                        codex | generic | aider | amazon-q |
-                                        cline | github-copilot-cli | hermes |
+                                        antigravity | codex | generic | aider |
+                                        amazon-q | cline | github-copilot-cli | hermes |
                                         pi-desktop | roo-code | vscode-continue |
                                         windsurf | zed
   --systems <list>                      gsd | brain | cognee | hyperframes | m0 |

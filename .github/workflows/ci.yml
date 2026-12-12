@@ -234,6 +234,9 @@ jobs:
       - name: Verify held SI personas stay unregistered in team registries
         run: python3 tests/check-registry-held.py
 
+      - name: Registry research and cell paths point at the team's own folders (#537)
+        run: python3 -m unittest tests/test_registry_research_dirs.py
+
       - name: Skills-count tripwire regression cases
         run: bash tests/test-check-asset-counts-149.sh
 

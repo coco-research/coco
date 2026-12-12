@@ -424,6 +424,53 @@ sys.stdout.write("".join(out + ([pending] if pending is not None else [])))
 PY
 }
 
+# Issue #458: a rule body keeps its own top-level `##` headings (and one template adds a
+# second `## Commands`), which put duplicate sections into the file's outline. Each body
+# sits under `### <rule-name>`, so its headings move down and always land strictly below
+# that level: `##` -> `####`, `#` -> `####` (not `###`, which would read as a sibling
+# rule), capped at `######`. Headings inside a ```markdown or ~~~md fence are demoted too,
+# since that fence is an AGENTS.md-style template; other fenced code (shell or TypeScript
+# comments) is left alone.
+demote_headings() {
+  awk '
+    # Fences follow CommonMark: a run of 3+ backticks or tildes opens a block, and only a
+    # bare run of the same character, at least as long as the opener, closes it. So a
+    # ```bash line inside a ````markdown example is content, and a ``` inside a ````
+    # block does not close it.
+    /^[ \t]*(```|~~~)/ {
+      s = $0
+      sub(/^[ \t]*/, "", s)
+      ch = substr(s, 1, 1)
+      n = 0
+      while (substr(s, n + 1, 1) == ch) n++
+      rest = substr(s, n + 1)
+      sub(/^[ \t]+/, "", rest)
+      sub(/[ \t]+$/, "", rest)
+      if (!fence) {
+        fence = 1
+        fch = ch
+        flen = n
+        md = (rest == "markdown" || rest == "md")
+      } else if (ch == fch && n >= flen && rest == "") {
+        fence = 0
+        md = 0
+      }
+      print
+      next
+    }
+    (!fence || md) && match($0, /^#+ /) {
+      lvl = RLENGTH - 1 + 2
+      if (lvl < 4) lvl = 4
+      if (lvl > 6) lvl = 6
+      h = ""
+      for (i = 0; i < lvl; i++) h = h "#"
+      print h " " substr($0, RLENGTH + 1)
+      next
+    }
+    { print }
+  '
+}
+
 generate() {
   echo "# AGENTS.md"
   echo ""
@@ -454,7 +501,7 @@ generate() {
   for mdc in "$REPO_ROOT/rules/cursor-mdc"/*.mdc; do
     name=$(basename "$mdc" .mdc)
     echo "### $name"
-    awk '/^---$/{f=!f; next} !f' "$mdc" | rewrite_agents_paths
+    awk '/^---$/{f=!f; next} !f' "$mdc" | demote_headings | rewrite_agents_paths
     echo ""
   done
 }

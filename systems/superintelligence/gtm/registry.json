@@ -1,12 +1,12 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-12-10",
+  "generated_at": "2026-12-12",
   "team_id": "gtm-super-intelligence",
   "team_name": "Sales, GTM & Marketing Super Intelligence Team",
   "description": "Go-to-market execution, demand generation, launch campaigns, ICP definition, inbound lead qualification, outbound sales discovery calls, buyer messaging and positioning statements, lifecycle email sequences, paid versus referral acquisition, reseller enablement, SaaS pricing, and customer retention.",
-  "native_personas_count": 38,
+  "native_personas_count": 39,
   "cross_listed_count": 3,
-  "personas_count": 41,
+  "personas_count": 42,
   "cells_count": 7,
   "cells": {
     "category-design-positioning": {
@@ -67,11 +67,12 @@
     "brand-strategy": {
       "id": "brand-strategy",
       "description": "Brand salience, distinctive assets, creative campaigns, and market reach.",
-      "personas_count": 6,
+      "personas_count": 7,
       "personas": [
         "bob-hoffman",
         "byron-sharp",
         "david-aaker",
+        "jenni-romaniuk",
         "kevin-lane-keller",
         "mark-ritson",
         "marty-neumeier"
@@ -729,6 +730,37 @@
       "voice_style_excerpt": "System-level, diagram-and-blueprint oriented; decisive about accountability and metrics; skeptical of ad-hoc funnel tuning; grounded in operational metaphors (f",
       "file_path": "superintelligence/gtm/personas/jacco-van-der-kooij.md",
       "research_dir": "superintelligence/gtm/research/jacco-van-der-kooij/",
+      "build_method": "local-llm"
+    },
+    "jenni-romaniuk": {
+      "slug": "jenni-romaniuk",
+      "real_name": "Jenni Romaniuk",
+      "archetype": "Brand strategy researcher studying distinctive brand assets, brand recognition, and collaboration between design and marketing",
+      "teams": [
+        "gtm-super-intelligence"
+      ],
+      "home_team": "gtm-super-intelligence",
+      "cell": "brand-strategy",
+      "cell_role": "specialist",
+      "status": "active",
+      "affiliations_2026": [],
+      "domains": [
+        "brand-strategy",
+        "distinctive-brand-assets",
+        "brand-recognition",
+        "design-marketing"
+      ],
+      "pairs_well_with": [],
+      "productive_conflict_with": [],
+      "sources_count": 4,
+      "recent_signal_12mo_count": 2,
+      "persistent_signals_count": 0,
+      "public_stances_count": 1,
+      "confidence": 0.85,
+      "last_verified": "",
+      "voice_style_excerpt": "Evidence-oriented brand researcher who assesses whether visual cues such as color merit investment as distinctive assets through joint design and marketing disc",
+      "file_path": "superintelligence/gtm/personas/jenni-romaniuk.md",
+      "research_dir": "superintelligence/gtm/research/jenni-romaniuk/",
       "build_method": "local-llm"
     },
     "joe-pulizzi": {

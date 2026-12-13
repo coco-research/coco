@@ -1,43 +1,46 @@
 ---
 name: legal-ip-super-intelligence
-description: "Your legal, IP, and regulatory brain trust. 29 named personas across 7 cells covering patent strategy, tech licensing, regulatory litigation, AI governance, open-source compliance, privacy law, and antitrust."
-team_id: legal-ip-super-intelligence
-team_name: Legal & IP Super Intelligence Team
-last_updated: 2026-09-04
-schema_version: 1.0
+description: "Intellectual property law, patents versus trade secrets, trademarks, copyright permissions, open-source software licenses and dependency redistribution, contributor grants, commercial vendor contracts, indemnity, liability, and termination terms, confidentiality and NDAs, invention assignment, exclusive licensing, privacy law, and antitrust."
+team: legal-ip
+personas: 43
+cells: 7
+command_prefix: /SI-Legal
+last_updated: 2026-12-12
 ---
 
-# Legal & IP Super Intelligence Team — SKILL entry
+# Legal & IP Super Intelligence Team
 
-Your legal, IP, and regulatory brain trust. 29 named personas across 7 cells covering patent strategy, tech licensing, regulatory litigation, AI governance, open-source compliance, privacy law, and antitrust.
+Intellectual property law, patents versus trade secrets, trademarks, copyright permissions, open-source software licenses and dependency redistribution, contributor grants, commercial vendor contracts, indemnity, liability, and termination terms, confidentiality and NDAs, invention assignment, exclusive licensing, privacy law, and antitrust.
 
-## Cells (7)
+**43 native personas** (0 cross-listed) across **7 cells**. Real public figures
+rendered as illustrative composites — see `superintelligence/DISCLAIMER.md`. Built local-first +
+Claude-research, validator-gated (real cited URLs, no fabrication).
 
-| Cell | Count | Focus |
+## Cells
+
+| Cell | Personas | Focus |
 |---|---|---|
-| `ai-ip-governance` | 3 | Ai Ip Governance |
-| `antitrust-competition` | 4 | Antitrust Competition |
-| `ip-patent-strategy` | 9 | Ip Patent Strategy |
-| `open-source-compliance` | 3 | Open Source Compliance |
-| `privacy-international-law` | 5 | Privacy International Law |
-| `regulatory-litigation` | 3 | Regulatory Litigation |
-| `tech-licensing-contracts` | 2 | Tech Licensing Contracts |
+| `ai-ip-governance` | 7 | AI copyright, training-data rights, algorithmic liability, and IP governance. |
+| `antitrust-competition` | 6 | Antitrust law, competition enforcement, merger scrutiny, and market dominance. |
+| `ip-patent-strategy` | 9 | Patents versus trade secrets, invention assignment, joint authorship, trademark clearance, and copyright licensing. |
+| `open-source-compliance` | 5 | Open-source software licenses, third-party dependency redistribution, and contributor license grants. |
+| `privacy-international-law` | 6 | Statutory privacy law, data protection treaties, and cross-border legal compliance. |
+| `regulatory-litigation` | 5 | Contract disputes, statutory interpretation, liability defense, and regulatory litigation. |
+| `tech-licensing-contracts` | 5 | Vendor contracts, indemnity, liability, and termination terms, confidentiality and NDAs, software licensing, and exclusive IP transfers. |
 
-## Personas (29)
+## Command surface
 
-Listed by cell. Each has a YAML-frontmatter profile under `personas/<slug>.md`.
+- **Orchestrate (smart panel):** `/SI-Legal-Orchestrate "<prompt>"` → picks 16-32 personas + approval gate
+- **Action verbs:** `/SI-Legal-Decide` · `-Tradeoff` · `-Pre-Mortem` · `-Review` · `-Stress-Test` · `-Plan` · `-Design` · `-Analyse` · `-Vote` · `-Debug` · `-Defend` · `-Roast` · `-Post-Mortem` · `-Re-Analyse` · `-Full-Cycle`
+- **Identity:** `/SI-Legal-Ask <slug> "<q>"` · `-Huddle <cell> "<topic>"` · `-Meeting "<prompt>"` · `-Read <slug>`
+- **Roster/maintenance:** `/SI-Legal-Recruit` · `-Refresh` · `-VoiceCheck` · `-Verify`
 
-**Ai Ip Governance (3):** [frank-pasquale](personas/frank-pasquale.md) · [kate-crawford](personas/kate-crawford.md) · [ryan-calo](personas/ryan-calo.md)
+## Cross-team
 
-**Antitrust Competition (4):** [fiona-scott-morton](personas/fiona-scott-morton.md) · [herbert-hovenkamp](personas/herbert-hovenkamp.md) · [lina-khan](personas/lina-khan.md) · [tim-wu](personas/tim-wu.md)
+For multi-domain decisions, the top-level `/SI-Orchestrate` (+ `/SI-<Verb>`) routes ACROSS teams
+via `superintelligence/scripts/meta_select.py` (local nomic-embed). This team auto-joins that panel.
 
-**Ip Patent Strategy (9):** [dan-burk](personas/dan-burk.md) · [david-kappos](personas/david-kappos.md) · [james-boyle](personas/james-boyle.md) · [jessica-litman](personas/jessica-litman.md) · [mark-lemley](personas/mark-lemley.md) · [mark-mckenna](personas/mark-mckenna.md) · [paul-goldstein](personas/paul-goldstein.md) · [rebecca-tushnet](personas/rebecca-tushnet.md) · [rochelle-dreyfuss](personas/rochelle-dreyfuss.md)
+## Source of truth
 
-**Open Source Compliance (3):** [eben-moglen](personas/eben-moglen.md) · [karen-sandler](personas/karen-sandler.md) · [richard-stallman](personas/richard-stallman.md)
-
-**Privacy International Law (5):** [ann-cavoukian](personas/ann-cavoukian.md) · [daniel-solove](personas/daniel-solove.md) · [helen-nissenbaum](personas/helen-nissenbaum.md) · [julie-cohen](personas/julie-cohen.md) · [margot-kaminski](personas/margot-kaminski.md)
-
-**Regulatory Litigation (3):** [danielle-citron](personas/danielle-citron.md) · [jack-balkin](personas/jack-balkin.md) · [lawrence-lessig](personas/lawrence-lessig.md)
-
-**Tech Licensing Contracts (2):** [heather-meeker](personas/heather-meeker.md) · [pamela-samuelson](personas/pamela-samuelson.md)
-
+`registry.json` (generated from persona frontmatter) + `cells/*.md` + `roster.json`.
+Regenerate: `python3 legal-ip/scripts/build_registry.py && python3 legal-ip/scripts/build_cells.py`.

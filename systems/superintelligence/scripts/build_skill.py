@@ -8,7 +8,7 @@ for t in TEAMS:
     tdir = ROOT / t
     reg = json.loads((tdir / "registry.json").read_text())
     roster = json.loads((tdir / "roster.json").read_text())
-    short = roster.get("command_short", t[:4].title())
+    short = roster.get("command_short", t[:4].title())  # set command_short in roster.json when t[:4] is not the real prefix
     cells = reg.get("cells", {})
     rows = "\n".join(
         f"| `{cid}` | {c.get('personas_count', 0)} | {c.get('description', '')} |"
@@ -17,6 +17,7 @@ for t in TEAMS:
     xl = reg.get("cross_listed_count", 0)
     doc = f"""---
 name: {reg.get('team_id', t)}
+description: {json.dumps(reg.get('description', ''), ensure_ascii=False)}
 team: {t}
 personas: {reg.get('personas_count', 0)}
 cells: {len(cells)}

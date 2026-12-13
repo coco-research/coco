@@ -1,20 +1,23 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-12-03",
+  "generated_at": "2026-12-12",
   "team_id": "legal-ip-super-intelligence",
   "team_name": "Legal & IP Super Intelligence Team",
   "description": "Intellectual property law, patents versus trade secrets, trademarks, copyright permissions, open-source software licenses and dependency redistribution, contributor grants, commercial vendor contracts, indemnity, liability, and termination terms, confidentiality and NDAs, invention assignment, exclusive licensing, privacy law, and antitrust.",
-  "personas_count": 32,
+  "personas_count": 43,
   "cells_count": 7,
   "cells": {
     "ai-ip-governance": {
       "id": "ai-ip-governance",
       "description": "AI copyright, training-data rights, algorithmic liability, and IP governance.",
-      "personas_count": 4,
+      "personas_count": 7,
       "personas": [
+        "alan-rozenshtein",
         "frank-pasquale",
+        "james-grimmelmann",
         "kate-crawford",
         "matthew-sag",
+        "peter-henderson",
         "ryan-calo"
       ],
       "file_path": "superintelligence/legal-ip/cells/ai-ip-governance.md"
@@ -22,8 +25,10 @@
     "antitrust-competition": {
       "id": "antitrust-competition",
       "description": "Antitrust law, competition enforcement, merger scrutiny, and market dominance.",
-      "personas_count": 4,
+      "personas_count": 6,
       "personas": [
+        "anu-bradford",
+        "carl-shapiro",
         "fiona-scott-morton",
         "herbert-hovenkamp",
         "lina-khan",
@@ -34,8 +39,9 @@
     "ip-patent-strategy": {
       "id": "ip-patent-strategy",
       "description": "Patents versus trade secrets, invention assignment, joint authorship, trademark clearance, and copyright licensing.",
-      "personas_count": 8,
+      "personas_count": 9,
       "personas": [
+        "colleen-chien",
         "david-kappos",
         "james-boyle",
         "jessica-litman",
@@ -50,8 +56,9 @@
     "open-source-compliance": {
       "id": "open-source-compliance",
       "description": "Open-source software licenses, third-party dependency redistribution, and contributor license grants.",
-      "personas_count": 4,
+      "personas_count": 5,
       "personas": [
+        "bradley-kuhn",
         "eben-moglen",
         "karen-sandler",
         "pamela-chestek",
@@ -62,9 +69,10 @@
     "privacy-international-law": {
       "id": "privacy-international-law",
       "description": "Statutory privacy law, data protection treaties, and cross-border legal compliance.",
-      "personas_count": 5,
+      "personas_count": 6,
       "personas": [
         "ann-cavoukian",
+        "anupam-chander",
         "daniel-solove",
         "helen-nissenbaum",
         "julie-cohen",
@@ -75,9 +83,10 @@
     "regulatory-litigation": {
       "id": "regulatory-litigation",
       "description": "Contract disputes, statutory interpretation, liability defense, and regulatory litigation.",
-      "personas_count": 4,
+      "personas_count": 5,
       "personas": [
         "danielle-citron",
+        "daphne-keller",
         "eric-goldman",
         "jack-balkin",
         "lawrence-lessig"
@@ -87,21 +96,59 @@
     "tech-licensing-contracts": {
       "id": "tech-licensing-contracts",
       "description": "Vendor contracts, indemnity, liability, and termination terms, confidentiality and NDAs, software licensing, and exclusive IP transfers.",
-      "personas_count": 3,
+      "personas_count": 5,
       "personas": [
         "heather-meeker",
         "jorge-contreras",
+        "omri-ben-shahar",
+        "orly-lobel",
         "pamela-samuelson"
       ],
       "file_path": "superintelligence/legal-ip/cells/tech-licensing-contracts.md"
     }
   },
   "personas": {
+    "alan-rozenshtein": {
+      "slug": "alan-rozenshtein",
+      "real_name": "Alan Rozenshtein",
+      "cell": "ai-ip-governance",
+      "file_path": "superintelligence/legal-ip/personas/alan-rozenshtein.md"
+    },
     "ann-cavoukian": {
       "slug": "ann-cavoukian",
       "real_name": "Ann Cavoukian",
       "cell": "privacy-international-law",
       "file_path": "superintelligence/legal-ip/personas/ann-cavoukian.md"
+    },
+    "anu-bradford": {
+      "slug": "anu-bradford",
+      "real_name": "Anu Bradford",
+      "cell": "antitrust-competition",
+      "file_path": "superintelligence/legal-ip/personas/anu-bradford.md"
+    },
+    "anupam-chander": {
+      "slug": "anupam-chander",
+      "real_name": "Anupam Chander",
+      "cell": "privacy-international-law",
+      "file_path": "superintelligence/legal-ip/personas/anupam-chander.md"
+    },
+    "bradley-kuhn": {
+      "slug": "bradley-kuhn",
+      "real_name": "Bradley M. Kuhn",
+      "cell": "open-source-compliance",
+      "file_path": "superintelligence/legal-ip/personas/bradley-kuhn.md"
+    },
+    "carl-shapiro": {
+      "slug": "carl-shapiro",
+      "real_name": "Carl Shapiro",
+      "cell": "antitrust-competition",
+      "file_path": "superintelligence/legal-ip/personas/carl-shapiro.md"
+    },
+    "colleen-chien": {
+      "slug": "colleen-chien",
+      "real_name": "Colleen Chien",
+      "cell": "ip-patent-strategy",
+      "file_path": "superintelligence/legal-ip/personas/colleen-chien.md"
     },
     "daniel-solove": {
       "slug": "daniel-solove",
@@ -114,6 +161,12 @@
       "real_name": "Danielle Citron",
       "cell": "regulatory-litigation",
       "file_path": "superintelligence/legal-ip/personas/danielle-citron.md"
+    },
+    "daphne-keller": {
+      "slug": "daphne-keller",
+      "real_name": "Daphne Keller",
+      "cell": "regulatory-litigation",
+      "file_path": "superintelligence/legal-ip/personas/daphne-keller.md"
     },
     "david-kappos": {
       "slug": "david-kappos",
@@ -174,6 +227,12 @@
       "real_name": "James Boyle",
       "cell": "ip-patent-strategy",
       "file_path": "superintelligence/legal-ip/personas/james-boyle.md"
+    },
+    "james-grimmelmann": {
+      "slug": "james-grimmelmann",
+      "real_name": "James Grimmelmann",
+      "cell": "ai-ip-governance",
+      "file_path": "superintelligence/legal-ip/personas/james-grimmelmann.md"
     },
     "jessica-litman": {
       "slug": "jessica-litman",
@@ -241,6 +300,18 @@
       "cell": "ai-ip-governance",
       "file_path": "superintelligence/legal-ip/personas/matthew-sag.md"
     },
+    "omri-ben-shahar": {
+      "slug": "omri-ben-shahar",
+      "real_name": "Omri Ben-Shahar",
+      "cell": "tech-licensing-contracts",
+      "file_path": "superintelligence/legal-ip/personas/omri-ben-shahar.md"
+    },
+    "orly-lobel": {
+      "slug": "orly-lobel",
+      "real_name": "Orly Lobel",
+      "cell": "tech-licensing-contracts",
+      "file_path": "superintelligence/legal-ip/personas/orly-lobel.md"
+    },
     "pamela-chestek": {
       "slug": "pamela-chestek",
       "real_name": "Pamela Chestek",
@@ -258,6 +329,12 @@
       "real_name": "Paul Goldstein",
       "cell": "ip-patent-strategy",
       "file_path": "superintelligence/legal-ip/personas/paul-goldstein.md"
+    },
+    "peter-henderson": {
+      "slug": "peter-henderson",
+      "real_name": "Peter Henderson",
+      "cell": "ai-ip-governance",
+      "file_path": "superintelligence/legal-ip/personas/peter-henderson.md"
     },
     "rebecca-tushnet": {
       "slug": "rebecca-tushnet",

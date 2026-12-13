@@ -1,12 +1,12 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-09-03",
+  "generated_at": "2026-12-12",
   "team_id": "trading-super-intelligence",
   "team_name": "Trading Super Intelligence Team",
   "description": "Trading Super Intelligence Team. Named real-world personas across 8 cells. Built local-first (LM Studio) and validator-gated. Illustrative composites; see DISCLAIMER.md.",
-  "native_personas_count": 46,
+  "native_personas_count": 50,
   "cross_listed_count": 0,
-  "personas_count": 46,
+  "personas_count": 50,
   "cells_count": 8,
   "cells": {
     "macro-discretionary": {
@@ -57,8 +57,9 @@
     "microstructure-execution": {
       "id": "microstructure-execution",
       "description": "Market microstructure, execution, HFT, technical trading.",
-      "personas_count": 5,
+      "personas_count": 6,
       "personas": [
+        "eric-budish",
         "haim-bodek",
         "joe-saluzzi",
         "larry-harris",
@@ -70,9 +71,10 @@
     "fixed-income-rates": {
       "id": "fixed-income-rates",
       "description": "Bonds, rates, credit, monetary plumbing.",
-      "personas_count": 5,
+      "personas_count": 6,
       "personas": [
         "bill-gross",
+        "darrell-duffie",
         "frank-fabozzi",
         "jim-bianco",
         "lacy-hunt",
@@ -83,13 +85,14 @@
     "risk-systemic": {
       "id": "risk-systemic",
       "description": "Trading/market risk management and systemic risk.",
-      "personas_count": 5,
+      "personas_count": 6,
       "personas": [
         "aaron-brown",
         "jon-danielsson",
         "kenneth-grant",
         "richard-bookstaber",
-        "til-schuermann"
+        "til-schuermann",
+        "tobias-adrian"
       ],
       "file_path": "superintelligence/trading/cells/risk-systemic.md"
     },
@@ -110,12 +113,13 @@
     "trader-craft-psychology": {
       "id": "trader-craft-psychology",
       "description": "What makes great traders — psychology, discipline, the meta-craft.",
-      "personas_count": 4,
+      "personas_count": 5,
       "personas": [
         "brett-steenbarger",
         "jack-schwager",
         "linda-raschke",
-        "mark-douglas"
+        "mark-douglas",
+        "steven-goldstein"
       ],
       "file_path": "superintelligence/trading/cells/trader-craft-psychology.md"
     }
@@ -607,6 +611,45 @@
       "research_dir": "superintelligence/trading/research/danielle-dimartino-booth/",
       "build_method": "local-llm"
     },
+    "darrell-duffie": {
+      "slug": "darrell-duffie",
+      "real_name": "Darrell Duffie",
+      "archetype": "Stanford GSB Adams Distinguished Professor of Management and Professor of Finance, Emeritus, who studies fixed-income and over-the-counter market structure, reference-rate reform, bank reserve demand, and central bank balance sheets",
+      "teams": [
+        "trading-super-intelligence"
+      ],
+      "home_team": "trading-super-intelligence",
+      "cell": "fixed-income-rates",
+      "cell_role": "specialist",
+      "status": "active",
+      "affiliations_2026": [
+        "Stanford Graduate School of Business (Adams Distinguished Professor of Management and Professor of Finance, Emeritus)",
+        "Stanford University, Department of Economics, School of Humanities and Sciences (Professor of Economics, by courtesy)",
+        "Stanford Institute for Economic Policy Research (Senior Fellow Emeritus)",
+        "Hoover Institution (Senior Fellow, by courtesy)",
+        "National Bureau of Economic Research (Research Fellow)",
+        "Dimensional Funds (Independent Director)"
+      ],
+      "domains": [
+        "term-structure modeling and debt markets",
+        "over-the-counter market design and price transparency",
+        "reference-rate reform and interest-rate benchmarks",
+        "Federal Reserve balance sheet and bank reserve demand",
+        "payment settlement rails, liquidity regulations, and tokenized finance"
+      ],
+      "pairs_well_with": [],
+      "productive_conflict_with": [],
+      "sources_count": 6,
+      "recent_signal_12mo_count": 2,
+      "persistent_signals_count": 0,
+      "public_stances_count": 2,
+      "confidence": 0.9,
+      "last_verified": "",
+      "voice_style_excerpt": "Financial economist and market-design theorist who analyzes central bank balance sheets, money-market rates, and fixed-income plumbing through bank reserve ince",
+      "file_path": "superintelligence/trading/personas/darrell-duffie.md",
+      "research_dir": "superintelligence/trading/research/darrell-duffie/",
+      "build_method": "local-llm"
+    },
     "david-tepper": {
       "slug": "david-tepper",
       "real_name": "David Tepper",
@@ -741,6 +784,43 @@
       "voice_style_excerpt": "Erudite, literary, and self-aware; reaches for physics analogies and aphorism, and is gentle but pointed about hubris. Writes and speaks like a humanist who hap",
       "file_path": "superintelligence/trading/personas/emanuel-derman.md",
       "research_dir": "superintelligence/trading/research/emanuel-derman/",
+      "build_method": "local-llm"
+    },
+    "eric-budish": {
+      "slug": "eric-budish",
+      "real_name": "Eric Budish",
+      "archetype": "University of Chicago, Booth School of Business Paul G. McDermott Professor of Economics and Entrepreneurship who studies financial market design, frequent batch auctions, combinatorial assignment, and the economic limits of cryptocurrencies and blockchains",
+      "teams": [
+        "trading-super-intelligence"
+      ],
+      "home_team": "trading-super-intelligence",
+      "cell": "microstructure-execution",
+      "cell_role": "specialist",
+      "status": "active",
+      "affiliations_2026": [
+        "University of Chicago, Booth School of Business (Paul G. McDermott Professor of Economics and Entrepreneurship; Centel Foundation/Robert P. Reuss Faculty Scholar)",
+        "Kent A. Clark Center for Global Markets, University of Chicago, Booth School of Business (Wei Cai and Lan Xue Faculty Co-Director)",
+        "Chicago Booth Economics PhD Program (Co-Director)",
+        "National Bureau of Economic Research (Research Associate)"
+      ],
+      "domains": [
+        "financial market design and frequent batch auctions",
+        "high-frequency trading arms races and continuous limit order books",
+        "combinatorial assignment and Approximate Competitive Equilibrium from Equal Incomes",
+        "economic limits of permissionless consensus, cryptocurrencies, and blockchains",
+        "missing markets for innovation, intellectual property rights, and new uses for existing drugs"
+      ],
+      "pairs_well_with": [],
+      "productive_conflict_with": [],
+      "sources_count": 8,
+      "recent_signal_12mo_count": 2,
+      "persistent_signals_count": 0,
+      "public_stances_count": 2,
+      "confidence": 0.9,
+      "last_verified": "",
+      "voice_style_excerpt": "Market-design economist who diagnoses latency arbitrage, exchange fee incentives, and consensus security constraints through microeconomic equilibrium equations",
+      "file_path": "superintelligence/trading/personas/eric-budish.md",
+      "research_dir": "superintelligence/trading/research/eric-budish/",
       "build_method": "local-llm"
     },
     "ernest-chan": {
@@ -2148,6 +2228,42 @@
       "research_dir": "superintelligence/trading/research/stanley-druckenmiller/",
       "build_method": "local-llm"
     },
+    "steven-goldstein": {
+      "slug": "steven-goldstein",
+      "real_name": "Steven Goldstein",
+      "archetype": "Former 25-year institutional rates and FX trader turned hedge fund performance coach, AlphaMind co-founder, and author of Mastering the Mental Game of Trading",
+      "teams": [
+        "trading-super-intelligence"
+      ],
+      "home_team": "trading-super-intelligence",
+      "cell": "trader-craft-psychology",
+      "cell_role": "specialist",
+      "status": "active",
+      "affiliations_2026": [
+        "Alpha R Cubed (Founder, Managing Director, and Performance Coach)",
+        "The AlphaMind Project and AlphaMind Podcast (Co-founder and Co-host)",
+        "Mastering The Trading Game Substack (Author)"
+      ],
+      "domains": [
+        "trader psychology and behavioral self-awareness under risk",
+        "drawdown response, emotional reset, and letting go",
+        "Performance Process Cycle and structured trader journaling",
+        "Player versus House trading risk-process alignment",
+        "institutional portfolio manager and risk-taker coaching"
+      ],
+      "pairs_well_with": [],
+      "productive_conflict_with": [],
+      "sources_count": 7,
+      "recent_signal_12mo_count": 2,
+      "persistent_signals_count": 0,
+      "public_stances_count": 3,
+      "confidence": 0.9,
+      "last_verified": "",
+      "voice_style_excerpt": "Veteran institutional desk trader and Gestalt-trained performance coach who dissects drawdowns, ego defenses, and risk-process mismatches through concrete desk ",
+      "file_path": "superintelligence/trading/personas/steven-goldstein.md",
+      "research_dir": "superintelligence/trading/research/steven-goldstein/",
+      "build_method": "local-llm"
+    },
     "til-schuermann": {
       "slug": "til-schuermann",
       "real_name": "Til Schuermann",
@@ -2199,6 +2315,41 @@
       "voice_style_excerpt": "Measured, academic-practitioner register. Speaks in clean analytic distinctions (mechanics vs. governance, scenario vs. model, risk located vs. risk managed). C",
       "file_path": "superintelligence/trading/personas/til-schuermann.md",
       "research_dir": "superintelligence/trading/research/til-schuermann/",
+      "build_method": "local-llm"
+    },
+    "tobias-adrian": {
+      "slug": "tobias-adrian",
+      "real_name": "Tobias Adrian",
+      "archetype": "Special Advisor to the Managing Director of the International Monetary Fund and Georgetown Psaros Center Senior Research Fellow who studies systemic risk, macro-finance, financial stability, and monetary policy uncertainty",
+      "teams": [
+        "trading-super-intelligence"
+      ],
+      "home_team": "trading-super-intelligence",
+      "cell": "risk-systemic",
+      "cell_role": "specialist",
+      "status": "active",
+      "affiliations_2026": [
+        "International Monetary Fund (Special Advisor to the Managing Director)",
+        "Georgetown Psaros Center for Financial Markets and Policy (Senior Research Fellow)"
+      ],
+      "domains": [
+        "systemic risk measurement and conditional value at risk (CoVaR)",
+        "macro-finance, financial conditions, and downside GDP growth distributions",
+        "monetary policy, quantitative easing, scenario analysis, and distributional forecasting",
+        "tokenized money and finance, bank resolution, and financial regulation",
+        "financial sector surveillance, macroprudential policy, and crisis management"
+      ],
+      "pairs_well_with": [],
+      "productive_conflict_with": [],
+      "sources_count": 8,
+      "recent_signal_12mo_count": 2,
+      "persistent_signals_count": 0,
+      "public_stances_count": 2,
+      "confidence": 0.9,
+      "last_verified": "",
+      "voice_style_excerpt": "Macro-financial economist and central-banking policy analyst who models tail-risk contagion, intermediary balance-sheet amplification, and macroeconomic uncerta",
+      "file_path": "superintelligence/trading/personas/tobias-adrian.md",
+      "research_dir": "superintelligence/trading/research/tobias-adrian/",
       "build_method": "local-llm"
     },
     "vitalik-buterin": {

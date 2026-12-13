@@ -10,6 +10,7 @@ because most adapters link into the checkout rather than copying.
 |---|---:|---:|---:|---:|:--:|:--:|---:|
 | `aider` | 342 | 342 | 0 | 0 | yes | — | 0 |
 | `amazon-q` | 0 | 0 | 0 | 41 | — | yes | 0 |
+| `antigravity` | 0 | 0 | 201 | 41 | — | — | 0 |
 | `claude-code` | 389 | 342 | 201 | 41 | — | — | 0 |
 | `cline` | 0 | 0 | 0 | 41 | — | yes | 0 |
 | `codex` | 342 | 342 | 0 | 0 | yes | — | 0 |
@@ -41,6 +42,7 @@ This section is the standing list of who is short and by how much.
 | Adapter | Commands | Short by | Cause |
 |---|---:|---:|---|
 | `amazon-q` | 0 | 389 | does not invoke the SI generators |
+| `antigravity` | 0 | 389 | does not invoke the SI generators |
 | `cline` | 0 | 389 | does not invoke the SI generators |
 | `github-copilot-cli` | 0 | 389 | does not invoke the SI generators |
 | `roo-code` | 0 | 389 | does not invoke the SI generators |
@@ -63,6 +65,7 @@ the framework.
 |---|---:|---:|---:|
 | `aider` | 0 | 0 | 0 |
 | `amazon-q` | 0 | 0 | 0 |
+| `antigravity` | 201 | 201 | 0 |
 | `claude-code` | 201 | 201 | 0 |
 | `cline` | 0 | 0 | 0 |
 | `codex` | 0 | 0 | 0 |

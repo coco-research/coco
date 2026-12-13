@@ -1,0 +1,12 @@
+{
+  "name": "antigravity",
+  "version": "0.1.0",
+  "description": "Wires Coco skills and agents into ~/.gemini/config/ for Google Antigravity (App and CLI)",
+  "targets": {
+    "skills": "~/.gemini/config/skills",
+    "agents": "~/.gemini/config/agents"
+  },
+  "transforms": ["symlink skill folders and agent files into Antigravity's global config"],
+  "supports_systems": ["gsd", "brain", "cognee", "hyperframes", "superintelligence", "m0"],
+  "domains": ["foundational", "pm", "engineering", "design", "ops", "meta"]
+}

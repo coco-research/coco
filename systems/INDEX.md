@@ -19,6 +19,7 @@ Related indexes: [Skills](../skills/INDEX.md) · [Commands](../commands/INDEX.md
 | team | [`systems/team/`](team/README.md) | docs only | 0 | 0 | 0 | 8 |  |
 | aider | `adapters/aider/` | adapter | 0 | 0 | 0 | 2 |  |
 | amazon-q | `adapters/amazon-q/` | adapter | 0 | 0 | 0 | 2 |  |
+| antigravity | [`adapters/antigravity/`](../adapters/antigravity/README.md) | adapter | 0 | 0 | 0 | 3 |  |
 | claude-code | [`adapters/claude-code/`](../adapters/claude-code/README.md) | adapter | 0 | 0 | 0 | 3 |  |
 | cline | `adapters/cline/` | adapter | 0 | 0 | 0 | 2 |  |
 | codex | [`adapters/codex/`](../adapters/codex/README.md) | adapter | 0 | 0 | 0 | 3 |  |

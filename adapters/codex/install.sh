@@ -302,6 +302,7 @@ emit_si_commands() {
   while IFS= read -r f; do
     local first cmd desc
     first=$(head -n 1 "$f" 2>/dev/null || true)
+    first=${first%$'\r'}
     cmd="/$(basename "$f" .md)"
     case "$first" in
       '# /SI'*) cmd="${first#\# }"; cmd="${cmd%% *}" ;;
@@ -326,11 +327,12 @@ rewrite_agents_paths() {
     cat
     return 0
   fi
-  # The heredoc is this function's stdin, so the piped rule body arrives on fd 3.
-  python3 - "$REPO_ROOT" 3<&0 <<'PY'
+  # Pass the script via -c so piped rule text stays on stdin (fd 0 works on Windows Git Bash).
+  local py_script
+  py_script=$(cat <<'PY'
 import os, re, sys
 root = sys.argv[1]
-text = os.fdopen(3).read()
+text = sys.stdin.read()
 
 def resolve(raw):
     if raw == "~/.claude/CLAUDE.md":
@@ -422,6 +424,8 @@ for line in text.splitlines(keepends=True):
         out.append(rewritten)
 sys.stdout.write("".join(out + ([pending] if pending is not None else [])))
 PY
+)
+  python3 -c "$py_script" "$REPO_ROOT"
 }
 
 generate() {

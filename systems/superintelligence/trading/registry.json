@@ -1,12 +1,12 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-12-10",
+  "generated_at": "2026-12-12",
   "team_id": "trading-super-intelligence",
   "team_name": "Trading Super Intelligence Team",
   "description": "Trading Super Intelligence Team. Named real-world personas across 8 cells. Built local-first (LM Studio) and validator-gated. Illustrative composites; see DISCLAIMER.md.",
-  "native_personas_count": 48,
+  "native_personas_count": 50,
   "cross_listed_count": 0,
-  "personas_count": 48,
+  "personas_count": 50,
   "cells_count": 8,
   "cells": {
     "macro-discretionary": {
@@ -57,8 +57,9 @@
     "microstructure-execution": {
       "id": "microstructure-execution",
       "description": "Market microstructure, execution, HFT, technical trading.",
-      "personas_count": 5,
+      "personas_count": 6,
       "personas": [
+        "eric-budish",
         "haim-bodek",
         "joe-saluzzi",
         "larry-harris",
@@ -84,13 +85,14 @@
     "risk-systemic": {
       "id": "risk-systemic",
       "description": "Trading/market risk management and systemic risk.",
-      "personas_count": 5,
+      "personas_count": 6,
       "personas": [
         "aaron-brown",
         "jon-danielsson",
         "kenneth-grant",
         "richard-bookstaber",
-        "til-schuermann"
+        "til-schuermann",
+        "tobias-adrian"
       ],
       "file_path": "superintelligence/trading/cells/risk-systemic.md"
     },
@@ -782,6 +784,43 @@
       "voice_style_excerpt": "Erudite, literary, and self-aware; reaches for physics analogies and aphorism, and is gentle but pointed about hubris. Writes and speaks like a humanist who hap",
       "file_path": "superintelligence/trading/personas/emanuel-derman.md",
       "research_dir": "superintelligence/trading/research/emanuel-derman/",
+      "build_method": "local-llm"
+    },
+    "eric-budish": {
+      "slug": "eric-budish",
+      "real_name": "Eric Budish",
+      "archetype": "University of Chicago, Booth School of Business Paul G. McDermott Professor of Economics and Entrepreneurship who studies financial market design, frequent batch auctions, combinatorial assignment, and the economic limits of cryptocurrencies and blockchains",
+      "teams": [
+        "trading-super-intelligence"
+      ],
+      "home_team": "trading-super-intelligence",
+      "cell": "microstructure-execution",
+      "cell_role": "specialist",
+      "status": "active",
+      "affiliations_2026": [
+        "University of Chicago, Booth School of Business (Paul G. McDermott Professor of Economics and Entrepreneurship; Centel Foundation/Robert P. Reuss Faculty Scholar)",
+        "Kent A. Clark Center for Global Markets, University of Chicago, Booth School of Business (Wei Cai and Lan Xue Faculty Co-Director)",
+        "Chicago Booth Economics PhD Program (Co-Director)",
+        "National Bureau of Economic Research (Research Associate)"
+      ],
+      "domains": [
+        "financial market design and frequent batch auctions",
+        "high-frequency trading arms races and continuous limit order books",
+        "combinatorial assignment and Approximate Competitive Equilibrium from Equal Incomes",
+        "economic limits of permissionless consensus, cryptocurrencies, and blockchains",
+        "missing markets for innovation, intellectual property rights, and new uses for existing drugs"
+      ],
+      "pairs_well_with": [],
+      "productive_conflict_with": [],
+      "sources_count": 8,
+      "recent_signal_12mo_count": 2,
+      "persistent_signals_count": 0,
+      "public_stances_count": 2,
+      "confidence": 0.9,
+      "last_verified": "",
+      "voice_style_excerpt": "Market-design economist who diagnoses latency arbitrage, exchange fee incentives, and consensus security constraints through microeconomic equilibrium equations",
+      "file_path": "superintelligence/trading/personas/eric-budish.md",
+      "research_dir": "superintelligence/trading/research/eric-budish/",
       "build_method": "local-llm"
     },
     "ernest-chan": {
@@ -2276,6 +2315,41 @@
       "voice_style_excerpt": "Measured, academic-practitioner register. Speaks in clean analytic distinctions (mechanics vs. governance, scenario vs. model, risk located vs. risk managed). C",
       "file_path": "superintelligence/trading/personas/til-schuermann.md",
       "research_dir": "superintelligence/trading/research/til-schuermann/",
+      "build_method": "local-llm"
+    },
+    "tobias-adrian": {
+      "slug": "tobias-adrian",
+      "real_name": "Tobias Adrian",
+      "archetype": "Special Advisor to the Managing Director of the International Monetary Fund and Georgetown Psaros Center Senior Research Fellow who studies systemic risk, macro-finance, financial stability, and monetary policy uncertainty",
+      "teams": [
+        "trading-super-intelligence"
+      ],
+      "home_team": "trading-super-intelligence",
+      "cell": "risk-systemic",
+      "cell_role": "specialist",
+      "status": "active",
+      "affiliations_2026": [
+        "International Monetary Fund (Special Advisor to the Managing Director)",
+        "Georgetown Psaros Center for Financial Markets and Policy (Senior Research Fellow)"
+      ],
+      "domains": [
+        "systemic risk measurement and conditional value at risk (CoVaR)",
+        "macro-finance, financial conditions, and downside GDP growth distributions",
+        "monetary policy, quantitative easing, scenario analysis, and distributional forecasting",
+        "tokenized money and finance, bank resolution, and financial regulation",
+        "financial sector surveillance, macroprudential policy, and crisis management"
+      ],
+      "pairs_well_with": [],
+      "productive_conflict_with": [],
+      "sources_count": 8,
+      "recent_signal_12mo_count": 2,
+      "persistent_signals_count": 0,
+      "public_stances_count": 2,
+      "confidence": 0.9,
+      "last_verified": "",
+      "voice_style_excerpt": "Macro-financial economist and central-banking policy analyst who models tail-risk contagion, intermediary balance-sheet amplification, and macroeconomic uncerta",
+      "file_path": "superintelligence/trading/personas/tobias-adrian.md",
+      "research_dir": "superintelligence/trading/research/tobias-adrian/",
       "build_method": "local-llm"
     },
     "vitalik-buterin": {

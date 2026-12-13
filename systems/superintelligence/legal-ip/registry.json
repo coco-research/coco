@@ -1,17 +1,18 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-12-10",
+  "generated_at": "2026-12-12",
   "team_id": "legal-ip-super-intelligence",
   "team_name": "Legal & IP Super Intelligence Team",
   "description": "Intellectual property law, patents versus trade secrets, trademarks, copyright permissions, open-source software licenses and dependency redistribution, contributor grants, commercial vendor contracts, indemnity, liability, and termination terms, confidentiality and NDAs, invention assignment, exclusive licensing, privacy law, and antitrust.",
-  "personas_count": 40,
+  "personas_count": 43,
   "cells_count": 7,
   "cells": {
     "ai-ip-governance": {
       "id": "ai-ip-governance",
       "description": "AI copyright, training-data rights, algorithmic liability, and IP governance.",
-      "personas_count": 6,
+      "personas_count": 7,
       "personas": [
+        "alan-rozenshtein",
         "frank-pasquale",
         "james-grimmelmann",
         "kate-crawford",
@@ -38,8 +39,9 @@
     "ip-patent-strategy": {
       "id": "ip-patent-strategy",
       "description": "Patents versus trade secrets, invention assignment, joint authorship, trademark clearance, and copyright licensing.",
-      "personas_count": 8,
+      "personas_count": 9,
       "personas": [
+        "colleen-chien",
         "david-kappos",
         "james-boyle",
         "jessica-litman",
@@ -67,9 +69,10 @@
     "privacy-international-law": {
       "id": "privacy-international-law",
       "description": "Statutory privacy law, data protection treaties, and cross-border legal compliance.",
-      "personas_count": 5,
+      "personas_count": 6,
       "personas": [
         "ann-cavoukian",
+        "anupam-chander",
         "daniel-solove",
         "helen-nissenbaum",
         "julie-cohen",
@@ -105,6 +108,12 @@
     }
   },
   "personas": {
+    "alan-rozenshtein": {
+      "slug": "alan-rozenshtein",
+      "real_name": "Alan Rozenshtein",
+      "cell": "ai-ip-governance",
+      "file_path": "superintelligence/legal-ip/personas/alan-rozenshtein.md"
+    },
     "ann-cavoukian": {
       "slug": "ann-cavoukian",
       "real_name": "Ann Cavoukian",
@@ -117,6 +126,12 @@
       "cell": "antitrust-competition",
       "file_path": "superintelligence/legal-ip/personas/anu-bradford.md"
     },
+    "anupam-chander": {
+      "slug": "anupam-chander",
+      "real_name": "Anupam Chander",
+      "cell": "privacy-international-law",
+      "file_path": "superintelligence/legal-ip/personas/anupam-chander.md"
+    },
     "bradley-kuhn": {
       "slug": "bradley-kuhn",
       "real_name": "Bradley M. Kuhn",
@@ -128,6 +143,12 @@
       "real_name": "Carl Shapiro",
       "cell": "antitrust-competition",
       "file_path": "superintelligence/legal-ip/personas/carl-shapiro.md"
+    },
+    "colleen-chien": {
+      "slug": "colleen-chien",
+      "real_name": "Colleen Chien",
+      "cell": "ip-patent-strategy",
+      "file_path": "superintelligence/legal-ip/personas/colleen-chien.md"
     },
     "daniel-solove": {
       "slug": "daniel-solove",

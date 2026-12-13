@@ -1,10 +1,10 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-12-10",
+  "generated_at": "2026-12-12",
   "team_id": "engineering-super-intelligence",
   "team_name": "Engineering Super Intelligence Team",
   "description": "Software engineering, backend systems architecture, monolith versus microservices, zero-downtime schema evolution and database migrations, distributed locks and network partitions, concurrency models, queues and retries, backend latency, memory leaks in daemon workers, compiler optimizations, distributed request tracing, container rollbacks, cloud security, and systems craft.",
-  "personas_count": 75,
+  "personas_count": 76,
   "cells_count": 11,
   "cells": {
     "cloud-architecture": {
@@ -159,13 +159,14 @@
     "ai-assisted-coding": {
       "id": "ai-assisted-coding",
       "description": "Code editors, automated refactoring, and developer productivity tooling.",
-      "personas_count": 6,
+      "personas_count": 7,
       "personas": [
         "addy-osmani",
         "armin-ronacher",
         "michael-truell",
         "nat-friedman",
         "paul-gauthier",
+        "quinn-slack",
         "simon-willison"
       ],
       "file_path": "superintelligence/engineering/cells/ai-assisted-coding.md"
@@ -2838,6 +2839,36 @@
       "voice_style_excerpt": "Empirical systems builder and benchmark author who tests LLM code-editing formats, model pairings, and domain-specific Python tools against measured pass rates ",
       "file_path": "superintelligence/engineering/personas/paul-gauthier.md",
       "research_dir": "superintelligence/engineering/research/paul-gauthier/"
+    },
+    "quinn-slack": {
+      "slug": "quinn-slack",
+      "real_name": "Quinn Slack",
+      "archetype": "Software engineering practitioner examining how AI coding tools shift developer work from syntax toward higher-level design and agent-centered teams",
+      "teams": [
+        "engineering-super-intelligence"
+      ],
+      "home_team": "engineering",
+      "cell": "ai-assisted-coding",
+      "cell_role": "specialist",
+      "status": "active",
+      "affiliations_2026": [],
+      "domains": [
+        "ai-assisted-coding",
+        "software-engineering",
+        "agent-workflows",
+        "open-source"
+      ],
+      "pairs_well_with": [],
+      "productive_conflict_with": [],
+      "sources_count": 4,
+      "recent_signal_12mo_count": 2,
+      "persistent_signals_count": 0,
+      "public_stances_count": 1,
+      "confidence": 0.85,
+      "last_verified": "",
+      "voice_style_excerpt": "Engineering practitioner who evaluates how AI coding tools elevate software work from syntax to higher-level design while watching impacts on the open-source co",
+      "file_path": "superintelligence/engineering/personas/quinn-slack.md",
+      "research_dir": "superintelligence/engineering/research/quinn-slack/"
     },
     "radia-perlman": {
       "slug": "radia-perlman",

@@ -1,10 +1,10 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-12-10",
+  "generated_at": "2026-12-12",
   "team_id": "climate-energy-super-intelligence",
   "team_name": "Climate & Energy Super Intelligence Team",
   "description": "Climate science, clean energy transition, electric power grids, battery storage, heat pumps and electrification, industrial decarbonization, methane and emissions mitigation, carbon removal and carbon markets, lifecycle assessment, circular materials and waste reduction, ESG reporting, and environmental regulation.",
-  "personas_count": 40,
+  "personas_count": 42,
   "cells_count": 7,
   "cells": {
     "carbon-markets-climate-finance": {
@@ -80,24 +80,26 @@
     "grid-infrastructure-storage": {
       "id": "grid-infrastructure-storage",
       "description": "Electric power grids, renewable balancing, battery chemistries, utility storage, and fleet charging infrastructure.",
-      "personas_count": 5,
+      "personas_count": 6,
       "personas": [
         "jesse-jenkins",
         "jigar-shah",
         "mateo-jaramillo",
         "ramez-naam",
-        "shirley-meng"
+        "shirley-meng",
+        "yet-ming-chiang"
       ],
       "file_path": "superintelligence/climate-energy/cells/grid-infrastructure-storage.md"
     },
     "sustainability-tech-circularity": {
       "id": "sustainability-tech-circularity",
       "description": "Circular economy, sustainable materials, industrial recycling, waste reduction, and lifecycle impact.",
-      "personas_count": 5,
+      "personas_count": 6,
       "personas": [
         "ellen-macarthur",
         "janine-benyus",
         "julian-allwood",
+        "nancy-bocken",
         "roland-geyer",
         "william-mcdonough"
       ],
@@ -273,6 +275,12 @@
       "cell": "climate-modeling-science",
       "file_path": "superintelligence/climate-energy/personas/michael-mann.md"
     },
+    "nancy-bocken": {
+      "slug": "nancy-bocken",
+      "real_name": "Nancy Bocken",
+      "cell": "sustainability-tech-circularity",
+      "file_path": "superintelligence/climate-energy/personas/nancy-bocken.md"
+    },
     "nicholas-stern": {
       "slug": "nicholas-stern",
       "real_name": "Nicholas Stern",
@@ -338,6 +346,12 @@
       "real_name": "William McDonough",
       "cell": "sustainability-tech-circularity",
       "file_path": "superintelligence/climate-energy/personas/william-mcdonough.md"
+    },
+    "yet-ming-chiang": {
+      "slug": "yet-ming-chiang",
+      "real_name": "Yet-Ming Chiang",
+      "cell": "grid-infrastructure-storage",
+      "file_path": "superintelligence/climate-energy/personas/yet-ming-chiang.md"
     },
     "zeke-hausfather": {
       "slug": "zeke-hausfather",

@@ -1,10 +1,10 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-12-10",
+  "generated_at": "2026-12-12",
   "team_id": "healthcare-life-sciences-super-intelligence",
   "team_name": "Healthcare & Life Sciences Super Intelligence Team",
   "description": "Hospital care, patient safety, randomized clinical trials and observational cohorts, diagnostic accuracy and prevalence, pharmacovigilance, genomics, therapeutic drug discovery, medical devices, infection prevention, care transitions and readmissions, vaccination programs, and health economics.",
-  "personas_count": 38,
+  "personas_count": 42,
   "cells_count": 7,
   "cells": {
     "biotech-strategy": {
@@ -52,12 +52,13 @@
     "genomics-precision-medicine": {
       "id": "genomics-precision-medicine",
       "description": "Genomic variants, drug response genetics, sequencing pipelines, and precision medicine.",
-      "personas_count": 5,
+      "personas_count": 6,
       "personas": [
         "carlos-bustamante",
         "craig-venter",
         "ewan-birney",
         "george-church",
+        "heidi-rehm",
         "sarah-tishkoff"
       ],
       "file_path": "superintelligence/healthcare-life-sciences/cells/genomics-precision-medicine.md"
@@ -65,25 +66,27 @@
     "health-policy-regulatory": {
       "id": "health-policy-regulatory",
       "description": "Hospital infection prevention, patient discharge quality, readmission reduction, medical device protocols, and health policy.",
-      "personas_count": 5,
+      "personas_count": 6,
       "personas": [
         "ashish-jha",
         "atul-gawande",
         "margaret-hamburg",
         "mark-mcclellan",
-        "paul-farmer"
+        "paul-farmer",
+        "rachel-sachs"
       ],
       "file_path": "superintelligence/healthcare-life-sciences/cells/health-policy-regulatory.md"
     },
     "healthcare-economics": {
       "id": "healthcare-economics",
       "description": "Healthcare costs, clinician staffing sustainability, hospital operations, reimbursement, and value-based care.",
-      "personas_count": 5,
+      "personas_count": 6,
       "personas": [
         "amitabh-chandra",
         "amy-finkelstein",
         "austin-frakt",
         "david-cutler",
+        "jonathan-gruber",
         "uwe-reinhardt"
       ],
       "file_path": "superintelligence/healthcare-life-sciences/cells/healthcare-economics.md"
@@ -91,11 +94,12 @@
     "medtech-digital-health": {
       "id": "medtech-digital-health",
       "description": "Diagnostic test uncertainty, predictive value and prevalence, clinical decision support, and medical devices.",
-      "personas_count": 5,
+      "personas_count": 6,
       "personas": [
         "bertalan-mesko",
         "eric-topol",
         "isaac-kohane",
+        "john-torous",
         "robert-wachter",
         "zubin-damania"
       ],
@@ -229,6 +233,12 @@
       "cell": "clinical-trials-evidence",
       "file_path": "superintelligence/healthcare-life-sciences/personas/harlan-krumholz.md"
     },
+    "heidi-rehm": {
+      "slug": "heidi-rehm",
+      "real_name": "Heidi Rehm",
+      "cell": "genomics-precision-medicine",
+      "file_path": "superintelligence/healthcare-life-sciences/personas/heidi-rehm.md"
+    },
     "iain-chalmers": {
       "slug": "iain-chalmers",
       "real_name": "Iain Chalmers",
@@ -252,6 +262,18 @@
       "real_name": "John Ioannidis",
       "cell": "clinical-trials-evidence",
       "file_path": "superintelligence/healthcare-life-sciences/personas/john-ioannidis.md"
+    },
+    "john-torous": {
+      "slug": "john-torous",
+      "real_name": "John Torous",
+      "cell": "medtech-digital-health",
+      "file_path": "superintelligence/healthcare-life-sciences/personas/john-torous.md"
+    },
+    "jonathan-gruber": {
+      "slug": "jonathan-gruber",
+      "real_name": "Jonathan Gruber",
+      "cell": "healthcare-economics",
+      "file_path": "superintelligence/healthcare-life-sciences/personas/jonathan-gruber.md"
     },
     "margaret-hamburg": {
       "slug": "margaret-hamburg",
@@ -282,6 +304,12 @@
       "real_name": "Paul Farmer",
       "cell": "health-policy-regulatory",
       "file_path": "superintelligence/healthcare-life-sciences/personas/paul-farmer.md"
+    },
+    "rachel-sachs": {
+      "slug": "rachel-sachs",
+      "real_name": "Rachel Sachs",
+      "cell": "health-policy-regulatory",
+      "file_path": "superintelligence/healthcare-life-sciences/personas/rachel-sachs.md"
     },
     "regina-barzilay": {
       "slug": "regina-barzilay",

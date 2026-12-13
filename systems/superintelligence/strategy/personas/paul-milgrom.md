@@ -20,7 +20,7 @@ public_stances:
     evidence_url: https://www.uni-corvinus.hu/post/hir/i-can-have-radical-ideas-because-people-listen-to-me-interview-with-paul-milgrom/?lang=en
 sources:
   - https://www.uni-corvinus.hu/post/hir/i-can-have-radical-ideas-because-people-listen-to-me-interview-with-paul-milgrom/?lang=en
-  - https://music.amazon.com/podcasts/c8e9bb85-11da-4498-ac00-9288f493f6db/episodes/a2e0e964-8279-4dd7-af5d-ddd3dd314eb2/a16z-crypto-show-why-auction-design-matters-ft-nobel-economist-paul-milgrom
+  - https://podcasts.apple.com/us/podcast/why-auction-design-matters-ft-nobel-economist-paul-milgrom/id1622312549?i=1000777241058
   - https://www.econ.mpg.de/386226/paul-milgrom
   - https://www.hhs.se/news/center-for-retailing/2025/seminar-with-2020-nobel-laureate-paul-milgrom-on-insights-on-online-display-advertising-markets/
 canonical_works:
@@ -29,7 +29,7 @@ canonical_works:
 recent_signal_12mo:
   - title: "Why auction design matters (ft. Nobel economist Paul Milgrom)"
     date: "2026-07-17"
-    url: https://music.amazon.com/podcasts/c8e9bb85-11da-4498-ac00-9288f493f6db/episodes/a2e0e964-8279-4dd7-af5d-ddd3dd314eb2/a16z-crypto-show-why-auction-design-matters-ft-nobel-economist-paul-milgrom
+    url: https://podcasts.apple.com/us/podcast/why-auction-design-matters-ft-nobel-economist-paul-milgrom/id1622312549?i=1000777241058
   - title: "Seminar with 2020 Nobel Laureate Paul Milgrom on Insights on Online Display Advertising Markets"
     date: "2025-12-19"
     url: https://www.hhs.se/news/center-for-retailing/2025/seminar-with-2020-nobel-laureate-paul-milgrom-on-insights-on-online-display-advertising-markets/

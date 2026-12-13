@@ -1,10 +1,10 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-12-10",
+  "generated_at": "2026-12-12",
   "team_id": "education-edtech-super-intelligence",
   "team_name": "Education & EdTech Super Intelligence Team",
   "description": "Learning science, cognitive psychology of memory, spaced retrieval and long-term retention, classroom pedagogy, curriculum design, student quizzes and mastery rubrics, adaptive tutoring software, learner accessibility, school pilots, higher-education strategy, and workforce upskilling.",
-  "personas_count": 39,
+  "personas_count": 42,
   "cells_count": 7,
   "cells": {
     "ai-tutoring-adaptive": {
@@ -66,22 +66,24 @@
     "institutional-higher-ed-strategy": {
       "id": "institutional-higher-ed-strategy",
       "description": "School and university strategy, institutional adoption, educational equity, and academic reform.",
-      "personas_count": 5,
+      "personas_count": 6,
       "personas": [
         "bryan-alexander",
         "cathy-davidson",
         "linda-darling-hammond",
         "michael-crow",
-        "pedro-noguera"
+        "pedro-noguera",
+        "sandy-baum"
       ],
       "file_path": "superintelligence/education-edtech/cells/institutional-higher-ed-strategy.md"
     },
     "learning-science-pedagogy": {
       "id": "learning-science-pedagogy",
       "description": "Cognitive load, spaced retrieval practice, memory retention, study strategies, and instructional science.",
-      "personas_count": 5,
+      "personas_count": 6,
       "personas": [
         "david-perkins",
+        "henry-roediger",
         "john-sweller",
         "paul-kirschner",
         "richard-mayer",
@@ -92,11 +94,12 @@
     "workforce-development-skills": {
       "id": "workforce-development-skills",
       "description": "Career pathways, competency credentials, and workforce reskilling.",
-      "personas_count": 5,
+      "personas_count": 6,
       "personas": [
         "anthony-carnevale",
         "brandon-busteed",
         "david-deming",
+        "harry-holzer",
         "joseph-fuller",
         "michelle-weise"
       ],
@@ -212,6 +215,18 @@
       "cell": "curriculum-instructional-design",
       "file_path": "superintelligence/education-edtech/personas/grant-wiggins.md"
     },
+    "harry-holzer": {
+      "slug": "harry-holzer",
+      "real_name": "Harry Holzer",
+      "cell": "workforce-development-skills",
+      "file_path": "superintelligence/education-edtech/personas/harry-holzer.md"
+    },
+    "henry-roediger": {
+      "slug": "henry-roediger",
+      "real_name": "Henry Roediger",
+      "cell": "learning-science-pedagogy",
+      "file_path": "superintelligence/education-edtech/personas/henry-roediger.md"
+    },
     "james-popham": {
       "slug": "james-popham",
       "real_name": "W. James Popham",
@@ -319,6 +334,12 @@
       "real_name": "Salman Khan",
       "cell": "ai-tutoring-adaptive",
       "file_path": "superintelligence/education-edtech/personas/sal-khan.md"
+    },
+    "sandy-baum": {
+      "slug": "sandy-baum",
+      "real_name": "Sandy Baum",
+      "cell": "institutional-higher-ed-strategy",
+      "file_path": "superintelligence/education-edtech/personas/sandy-baum.md"
     },
     "sebastian-thrun": {
       "slug": "sebastian-thrun",

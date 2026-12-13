@@ -129,7 +129,7 @@ def build_persona_index(persona_files: list[Path]) -> tuple[dict, dict]:
             "voice_style_excerpt": (fm.get("voice_style", "") or "").strip().splitlines()[0][:160]
             if fm.get("voice_style") else "",
             "file_path": f"superintelligence/ai/personas/{path.name}",
-            "research_dir": f"superintelligenceTeam/research/{slug}/",
+            "research_dir": f"superintelligence/ai/research/{slug}/",
         }
     return personas, cells
 
@@ -142,7 +142,7 @@ def build_cells_section(cells: dict[str, list[str]]) -> OrderedDict:
             "description": KNOWN_CELLS_AI_SI[cell_id],
             "personas_count": len(slugs),
             "personas": slugs,
-            "file_path": f"superintelligenceTeam/cells/{cell_id}.md",
+            "file_path": f"superintelligence/ai/cells/{cell_id}.md",
         }
     return out
 

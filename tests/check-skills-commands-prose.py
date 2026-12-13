@@ -85,8 +85,8 @@ DEPARTMENTS = counts['departments']['total']
 check(r'(\d+) personas across (\d+) departments, \*\*(\d+) skills\*\*\[\^installed\] and \*\*(\d+) commands\*\* in the full catalog \(coco [^)]+\)',
       'hero line', (PERSONAS, DEPARTMENTS, SKILLS, COMMANDS))
 
-# 2. Skills Catalog opener: "CoCo ships **N skills** (X core + Y across bundles)."
-m = re.search(r'CoCo ships \*\*(\d+) skills\*\* \((\d+) core \+ (\d+) across bundles\)', text)
+# 2. Skills Catalog opener: "Coco ships **N skills** (X core + Y across bundles)."
+m = re.search(r'Co[Cc]o ships \*\*(\d+) skills\*\* \((\d+) core \+ (\d+) across bundles\)', text)
 if not m:
     fail_(f'{README}: could not find Skills Catalog opener (pattern not found)')
 else:

@@ -2,7 +2,9 @@
 
 Auto-generated. Run `python3 scripts/build-index.py` to refresh.
 
-**Total: 239 skills** — 87 core, 152 across 8 bundles.
+**Total: 239 skills** — 87 core, 152 across 8 bundles. A default Claude Code install delivers **201** of these skills (see [`docs/delivered-counts.json`](../docs/delivered-counts.json) and [`adapters/INDEX.md`](../adapters/INDEX.md)).
+
+Related indexes: [Commands](../commands/INDEX.md) · [Personas](../docs/personas/INDEX.md) · [Systems](../systems/INDEX.md) · [Agents](../agents/INDEX.md)
 
 ## Design (15)
 

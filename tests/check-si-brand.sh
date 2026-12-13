@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Verify Coco Research SI brand assets (pure-orb <=32px favicons, 1280x640 OG card,
-# and README dark/light <picture> banner).
+# and README hero banner).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -85,7 +85,7 @@ for ico in ("favicon.ico", "assets/favicon.ico", "assets/graphics-system/exports
     assert (rsv, typ, count) == (0, 1, 3), f"{ico}: invalid ICO header {(rsv, typ, count)}"
 
 readme = (root / "README.md").read_text(encoding="utf-8")
-assert "assets/banner-si-dark.png" in readme and "assets/banner-si-light.png" in readme
+assert "docs/readme/hero-dark.png" in readme
 PY
 
 VER_OUT=$(COCO_NO_UPDATE_CHECK=1 node bin/coco.js --version)

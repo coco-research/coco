@@ -46,6 +46,8 @@ P, D, PUB = 'personas', 'departments', 'data/product-pages-public.json'
 
 # (file, pattern, one key per capture group)
 PLACES = [
+    ('README.md', r'alt="Coco Super Intelligence: (\d+) PERSONAS \| (\d+) SKILLS \| (\d+) COMMANDS', (P, 'skills', 'commands')),
+    ('README.md', r'### Agent skills, slash commands, and an advisory board of (\d+) expert personas', (P,)),
     ('README.md', r'(\d+) personas across (\d+) departments, \*\*(\d+) skills\*\*\[\^installed\]', (P, D, 'skills')),
     ('README.md', r'badge/personas-(\d+)-', (P,)),
     ('README.md', r'shields\.io/badge/skills-(\d+)-', ('skills',)),
@@ -56,7 +58,7 @@ PLACES = [
     ('README.md', r'\*\*(\d+) expert personas\*\*, organized across (\d+) specialized departments:', (P, D)),
     ('README.md', r'The (\d+)-persona roster was compiled', (P,)),
     ('README.md', r'The \*\*(\d+)-persona advisory board\*\*', (P,)),
-    ('README.md', r'CoCo ships \*\*(\d+) skills\*\* \((\d+) core \+ (\d+) across bundles\)', ('skills', 'skills_core', 'skills_bundle')),
+    ('README.md', r'Co[Cc]o ships \*\*(\d+) skills\*\* \((\d+) core \+ (\d+) across bundles\)', ('skills', 'skills_core', 'skills_bundle')),
     ('README.md', r'Full catalog — every one of the (\d+) skills', ('skills',)),
     ('README.md', r'A default Claude Code install delivers \*\*(\d+) skills, \d+ commands and \d+ agents\*\*[^.]*\. The repository holds (\d+) skills;', ('delivered_skills', 'skills')),
     ('README.md', r'<h3>(\d+)</h3><sub>Skills</sub><br><small>(\d+) Core \+ (\d+) Bundle · (\d+) install by default</small>', ('skills', 'skills_core', 'skills_bundle', 'delivered_skills')),
@@ -80,6 +82,10 @@ PLACES = [
     ('docs/getting-started.md', r'\(\.\./skills/\) \((\d+) core skills,', ('skills_core',)),
     ('docs/distribution/claude-code-marketplace.md', r'Install (\d+) skills, \d+ commands, \d+ specialized agents', ('delivered_skills',)),
     ('docs/INDEX.md', r'(\d+)-persona expert board \(', (P,)),
+    ('docs/INDEX.md', r'— (\d+) core skills \((\d+) including bundles; (\d+) install by default', ('skills_core', 'skills', 'delivered_skills')),
+    ('docs/INDEX.md', r'— (\d+) core subagent definitions \((\d+) with the GSD bundle\)', ('agents_core', 'agents')),
+    ('docs/INDEX.md', r'— (\d+) shipped slash commands across \d+ namespaces \((\d+) with the (\d+) generated', ('commands_shipped', 'commands', 'commands_generated')),
+    ('docs/INDEX.md', r'— (\d+) expert personas across (\d+) departments', (P, D)),
     ('docs/prd.md', r'\| Personas \| (\d+) \| Across (\d+) Super Intelligence departments \|', (P, D)),
     ('docs/rules.md', r'15 rules, (\d+) personas across (\d+) departments', (P, D)),
     ('docs/tasks.md', r'Persona scale toward 1000 \| [^|\n]*the roster is at (\d+) \|', (P,)),

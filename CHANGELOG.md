@@ -9,6 +9,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 ### Features
 
+* **personas:** add 50 researched Super Intelligence personas (batch 1: 48 active, 2 held across climate-energy, data-analytics, education-edtech, engineering, gtm, healthcare-life-sciences, legal-ip, strategy, trading) ([#674](https://github.com/coco-research/coco/issues/674)) ([4c7cdb9](https://github.com/coco-research/coco/commit/4c7cdb901052d1ed523388aa96959ed862e24f97))
+* **personas:** add 25 researched Super Intelligence personas (batch 2: 24 active, 1 held across climate-energy, data-analytics, education-edtech, finance, healthcare-life-sciences, legal-ip, product-design, risk-compliance, strategy, trading) ([#675](https://github.com/coco-research/coco/issues/675)) ([797da83](https://github.com/coco-research/coco/commit/797da833c0cff867f22f41092205b0e5eefd6713))
 * **personas:** add pinned-date checks to the persona batch gate ([#670](https://github.com/coco-research/coco/issues/670)) ([9c98559](https://github.com/coco-research/coco/commit/9c9855980cfd8ecd1276ead3f4dfd6b147852bd6))
 * **personas:** check carried evidence spans in the persona batch gate ([#677](https://github.com/coco-research/coco/issues/677)) ([7359e52](https://github.com/coco-research/coco/commit/7359e5268326a98555f6f60a60c37e96a65842c0))
 * **personas:** tighten the dated-title rule in the carry check ([#678](https://github.com/coco-research/coco/issues/678)) ([e217fd2](https://github.com/coco-research/coco/commit/e217fd24267da15e22c15497ecff89a51511536f))

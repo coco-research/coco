@@ -1,0 +1,108 @@
+{
+  "schema": 1,
+  "skill": "generate-tests",
+  "round": "r001",
+  "date": "2026-12-13",
+  "commit": "44d3f1e7",
+  "outcome": "no change",
+  "reason": "no valid proposals",
+  "peek_count": 0,
+  "total_peeks": 0,
+  "executor": {
+    "kind": "ollama",
+    "model": "qwen3:4b-instruct-2507-q4_K_M",
+    "seed": 0
+  },
+  "proposer": {
+    "id": "pi-deepseek",
+    "cmd_sha256": "0eee30f385b1ed59c27a8a9be91cc3658a952c96ac85f5198f6ae1f91a798c46",
+    "calls": 4
+  },
+  "params": {
+    "k": 4,
+    "dev_margin": 0.05,
+    "min_wins": 2,
+    "win_eps": 0.01,
+    "max_changed_lines": 30,
+    "alpha": 0.05,
+    "peek_alpha": 0.01,
+    "n_boot": 10000
+  },
+  "hashes": {
+    "items": "a4806305ff7ab411bae8059747ea407c1be02decd5f20bfeffe84506a936d1ca",
+    "grader": "6b6838022862da5f0817c6c883d6dd443ae994cbb3864d5130305d151bcd746e",
+    "score_py": "fa4cd40b7116254815fd518cc8d1a9d1843337dca26c5549f60b93c69770be21",
+    "run_py": "cbfa0993e73acce98afe59c3b5136e833c01b4de2260b842e002b646bdaf7221",
+    "paired_py": "ef35601f2a8baaff19632d9ab898d5bed6e3dbd8be4bfe90fff16cc8021d0b92",
+    "improve_py": "4e2832bb9e43ea50c97bb1fa44851ef89e2b7989a2019dd54ef0812f4e6b7dbd",
+    "router_gate_py": "ea23fa6a91239e80b1e33344313c11d04812215dd29b0a71eccb0dc54df2cb32",
+    "local_http_py": "3b01f0448ab8e14b9f582c6bbe6d466a46f8107ec01e48838c1514d77c6d36d3",
+    "base_skill": "a8ea060969fabce3bac1a8094bccff9a73623d4979d87389fe2f495337482224",
+    "baseline_heldout_record": "699aaf36247d38890ce449252b80b647281e6dd2641628ee9f917e1471dcdca4"
+  },
+  "base_check": "ok",
+  "baseline": {
+    "dev_mean": 0.0,
+    "heldout_mean": 0.16666666666666666,
+    "n_dev": 12,
+    "n_heldout": 24,
+    "heldout_record": "evals/skills/generate-tests/runs/baseline-heldout.json"
+  },
+  "workspace": {
+    "SKILL.md": "a8ea060969fabce3bac1a8094bccff9a73623d4979d87389fe2f495337482224",
+    "dev_items.jsonl": "70478a12b4901856f47e25677bf173e6ab2d5d5119728fef38ca9ab0b822b14c",
+    "dev_run.json": "2c542e3688dd635117f27ec380160da2295c8cece476ff4157ed42be928b79bb"
+  },
+  "proposals": [
+    {
+      "id": "p1",
+      "focus": "gt01",
+      "status": "failed",
+      "reason": "timeout",
+      "prompt_sha256": "80548ab316f726315282413cfd2d88f9e6ed0150af606f752ad1ffeab22aee30",
+      "raw_sha256": null,
+      "skill_sha256": null,
+      "changed_lines": null
+    },
+    {
+      "id": "p2",
+      "focus": "gt02",
+      "status": "failed",
+      "reason": "timeout",
+      "prompt_sha256": "b9d4e05fd6050d80f76dd8026109463eba781257a2762d4bc1de5141f182e721",
+      "raw_sha256": null,
+      "skill_sha256": null,
+      "changed_lines": null
+    },
+    {
+      "id": "p3",
+      "focus": "gt03",
+      "status": "failed",
+      "reason": "timeout",
+      "prompt_sha256": "54f21b46f5ef2a910b33a37db3cd2deeea459be12760e07326f11783f0b75a7c",
+      "raw_sha256": null,
+      "skill_sha256": null,
+      "changed_lines": null
+    },
+    {
+      "id": "p4",
+      "focus": "gt04",
+      "status": "failed",
+      "reason": "timeout",
+      "prompt_sha256": "6a03c55b3fdab0cc9d1dc399df8d75ec887b9a7df22be49a89da9b957f06a06f",
+      "raw_sha256": null,
+      "skill_sha256": null,
+      "changed_lines": null
+    }
+  ],
+  "compose": null,
+  "gate": {
+    "router": {
+      "cmd": "default",
+      "exit": 0
+    },
+    "others": null,
+    "peek": null
+  },
+  "candidate": null
+}

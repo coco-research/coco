@@ -37,4 +37,4 @@ recent_signal_12mo:
 
 # Jonathan Gruber
 
-Jonathan Gruber studies how immigration relates to staffing in nursing homes.
+Jonathan Gruber has studied how immigration relates to staffing in nursing homes.

@@ -51,7 +51,7 @@ jobs:
 
       - name: Adapter install.sh syntax check
         run: |
-          for f in adapters/*/install.sh install.sh bin/coco-bootstrap.sh skills/prd-generator/scripts/generate_prd.sh skills/brainstorming/scripts/stop-server.sh tests/check-security-surface.sh tests/check-officecli-install.sh tests/check-install-manifest.sh tests/check-install-safety.sh tests/check-uninstall.sh tests/check-codex-agents-md-paths.sh tests/lib/install-home.sh tests/check-si-front-doors.sh tests/check-cli-update-latest-tag.sh tests/check-copilot-cli-adapter.sh; do
+          for f in adapters/*/install.sh install.sh bin/coco-bootstrap.sh skills/prd-generator/scripts/generate_prd.sh skills/brainstorming/scripts/stop-server.sh tests/check-security-surface.sh tests/check-officecli-install.sh tests/check-install-manifest.sh tests/check-install-safety.sh tests/check-uninstall.sh tests/check-codex-agents-md-paths.sh tests/lib/install-home.sh tests/check-si-front-doors.sh tests/check-cli-update-latest-tag.sh tests/check-copilot-cli-adapter.sh tests/check-windows-gitbash-smoke.sh; do
             bash -n "$f" || { echo "Syntax error in $f"; exit 1; }
           done
           echo "All install scripts pass syntax check."
@@ -186,6 +186,11 @@ jobs:
       - name: Validate MCP harness connectors
         run: bash tests/check-coco-connect.sh
 
+      - name: Validate README Works-with table matches connectors.json
+        run: |
+          python3 tests/check-connectors-table.py
+          python3 tests/check-connectors-table.py --self-test
+
       - name: Hyperframes telemetry is opt-in (no network call unless COCO_HYPERFRAMES_TELEMETRY=1)
         run: node --test systems/hyperframes/skills/media-use/scripts/lib/telemetry.test.mjs
 
@@ -198,7 +203,7 @@ jobs:
         run: |
           python3 scripts/build-index.py
           # confirm all expected outputs exist
-          for f in skills/INDEX.md commands/INDEX.md agents/INDEX.md systems/INDEX.md docs/by-domain/pm.md docs/by-domain/engineering.md; do
+          for f in skills/INDEX.md commands/INDEX.md agents/INDEX.md systems/INDEX.md docs/personas/INDEX.md docs/by-domain/pm.md docs/by-domain/engineering.md; do
             test -f "$f" || { echo "Missing: $f"; exit 1; }
           done
           echo "INDEX files generated successfully."
@@ -208,9 +213,9 @@ jobs:
           python3 scripts/build-index.py
           # systems/INDEX.md is generated too and was previously omitted from this gate, so it
           # could drift silently for as long as nobody happened to regenerate and look.
-          if ! git diff --quiet skills/INDEX.md commands/INDEX.md agents/INDEX.md systems/INDEX.md docs/by-domain/; then
+          if ! git diff --quiet skills/INDEX.md commands/INDEX.md agents/INDEX.md systems/INDEX.md docs/personas/INDEX.md docs/by-domain/; then
             echo "INDEX files are out of date. Run: python3 scripts/build-index.py"
-            git diff skills/INDEX.md commands/INDEX.md agents/INDEX.md systems/INDEX.md docs/by-domain/ | head -50
+            git diff skills/INDEX.md commands/INDEX.md agents/INDEX.md systems/INDEX.md docs/personas/INDEX.md docs/by-domain/ | head -50
             exit 1
           fi
           echo "INDEX files up to date."
@@ -218,9 +223,21 @@ jobs:
       - name: Verify shipped asset counts match generated truth
         run: bash tests/check-asset-counts.sh
 
+      - name: Verify held personas are skipped from asset counts
+        run: python3 tests/check-count-skip-held.py
+
+      - name: Verify README hero banner counts stay in sync
+        run: |
+          python3 tests/check-hero-banner.py
+          python3 tests/check-hero-banner.py --self-test
+
       - name: Verify held SI personas stay unregistered in team registries
         run: python3 tests/check-registry-held.py
 
+      - name: Registry research and cell paths point at the team's own folders (#537)
+        run: python3 -m unittest tests/test_registry_research_dirs.py
+      - name: Registry generators skip a persona with no slug (#539)
+        run: python3 -m unittest tests/test_build_registry_skips_bad_personas.py
       - name: Registry generators accept a whitespace-only voice_style (#538)
         run: python3 -m unittest tests/test_build_registry_blank_voice_style.py
 
@@ -506,3 +523,25 @@ jobs:
           path: ${{ runner.temp }}/router-run.json
           retention-days: 14
           if-no-files-found: warn
+
+  windows-smoke:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Keep LF line endings on Windows checkout
+        run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.11'
+
+      - name: Windows Git Bash install and /SI smoke test
+        run: |
+          bash -n tests/check-windows-gitbash-smoke.sh
+          bash tests/check-windows-gitbash-smoke.sh

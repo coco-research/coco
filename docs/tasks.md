@@ -17,6 +17,8 @@ Last updated: 2026-11-05.
 | 2 | Evolution loop task 1: the `skill-evolution` skill tree and its count coupling | in review | PR #200 |
 | 3 | Evolution loop tasks 2 to 15 | next | `.metagpt/plan.md` |
 | 10 | Reject empty dev and held-out scores in skill improvement helpers (#366) | ready for review | `evals/skills/improve.py`, `tests/test_skill_improve.py` |
+| — | ai registry `research_dir` and cell `file_path` point at `superintelligence/ai/` instead of the removed `superintelligenceTeam/` (#537) | ready for review | `systems/superintelligence/ai/scripts/build_registry.py`, `tests/test_registry_research_dirs.py` |
+| — | Registry generators skip a persona with no slug or empty frontmatter instead of stopping the build (#539) | ready for review | `systems/superintelligence/*/scripts/build_registry.py`, `tests/test_build_registry_skips_bad_personas.py` |
 | — | Registry generators give a whitespace-only `voice_style` an empty excerpt instead of stopping the build (#538) | ready for review | `systems/superintelligence/*/scripts/build_registry.py`, `tests/test_build_registry_blank_voice_style.py` |
 
 Task 3's first four tasks are the working set: `ledger.py`, `lane.py`, `observe.py` and
@@ -29,7 +31,7 @@ and can run in parallel.
 | # | Task | Why now | Blocked on |
 | --- | --- | --- | --- |
 | 4 | Fix `.githooks/pre-push`: a false positive in the secret scan, then point it at this repo's real fast gates | the gate that landed in #198 runs the secret scan and `npm test`, which is `node bin/coco.js --help`. It runs no check that catches a regression here. Worse, its secret scan regex is `(api[_-]?key|secret|token).*=.*(sk-\|ghp_\|xox[baprs]-)`, and a single-line file mentioning a token count and the department `risk-compliance` matches on the `sk-` inside "risk". Reproduced on 2026-09-19 while wiring the hook: the gate blocked a push over its own repository's content. Fixed then by not committing the generated ripwire map, but the regex is still fragile, and the playbook's rule 10 is about exactly this: a tool that cries wolf gets ignored and then protects nothing. The real gates total about 4.2 s, measured, so they fit a pre-push budget | nothing |
-| 5 | Persona scale toward 1000 | the owner asked for it on 2026-09-18; the roster is at 519 | tasks 10 and 11 of the loop plan |
+| 5 | Persona scale toward 1000 | the owner asked for it on 2026-09-18; the roster is at 611 | tasks 10 and 11 of the loop plan |
 
 ## Deferred on purpose
 

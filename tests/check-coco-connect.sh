@@ -17,8 +17,9 @@ mkdir -p "$USER_HOME" "$CODEX_DIR" "$PROJ_DIR"
 
 fail() { echo "FAIL: $*" >&2; exit 1; }
 
-# 1. Validate data/connectors.json schema, verification levels, paths, and notes.
-node - "$CATALOG" <<'NODE'
+# 1. Validate data/connectors.json schema, verification levels, checked dates, paths, and notes.
+validate_catalog() {
+  node - "$1" <<'NODE'
 'use strict';
 const fs = require('fs');
 const data = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
@@ -26,6 +27,14 @@ if (data.schema !== 1 || !Array.isArray(data.connectors) || data.connectors.leng
   process.stderr.write('FAIL: invalid connectors.json root\n');
   process.exit(1);
 }
+function isValidYmd(s) {
+  if (typeof s !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+  const [y, m, d] = s.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
+}
+const now = new Date();
+const todayUtcMs = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
 const allowedLevels = new Set(['tested', 'config', 'docs']);
 const allowedFormats = new Set(['json', 'toml', 'docs']);
 const byId = new Map();
@@ -38,6 +47,15 @@ for (const c of data.connectors) {
     process.stderr.write('FAIL: missing config_path or https source_url on ' + c.id + '\n');
     process.exit(1);
   }
+  if (!isValidYmd(c.checked)) {
+    process.stderr.write('FAIL: missing or invalid checked date on ' + c.id + '\n');
+    process.exit(1);
+  }
+  const [cy, cm, cd] = c.checked.split('-').map(Number);
+  const ageDays = Math.floor((todayUtcMs - Date.UTC(cy, cm - 1, cd)) / 86400000);
+  if (ageDays > 90) {
+    process.stderr.write(`WARN: connector ${c.id} checked date ${c.checked} is older than 90 days\n`);
+  }
 }
 const must = (cond, msg) => { if (!cond) { process.stderr.write('FAIL: ' + msg + '\n'); process.exit(1); } };
 must(byId.get('codex').level === 'tested', 'codex must be tested');
@@ -48,14 +66,69 @@ must(byId.get('antigravity').config_path === '~/.gemini/config/mcp_config.json',
 must(byId.get('amazon-q').config_path === '~/.kiro/settings/mcp.json', 'amazon-q must point to ~/.kiro/settings/mcp.json');
 must(/shut down/i.test(byId.get('roo-code').note || '') && /unverified/i.test(byId.get('roo-code').note || ''), 'roo-code must carry unverified shutdown note');
 NODE
+}
 
-# 2. `--list` prints every connector and accurate level without touching disk.
+validate_catalog "$CATALOG"
+
+# 1b. Hermetic temp-catalog tests: missing/malformed checked fails non-zero; >90d prints WARN and exits 0.
+node - "$CATALOG" "$T" <<'NODE'
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const base = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
+const outDir = process.argv[3];
+const clone = () => JSON.parse(JSON.stringify(base));
+
+const missing = clone();
+delete missing.connectors[0].checked;
+fs.writeFileSync(path.join(outDir, 'missing-checked.json'), JSON.stringify(missing));
+
+const bad = clone();
+bad.connectors[0].checked = '2026-02-30';
+fs.writeFileSync(path.join(outDir, 'bad-checked.json'), JSON.stringify(bad));
+
+const stale = clone();
+const cursorRow = stale.connectors.find((c) => c.id === 'cursor');
+cursorRow.checked = '2020-01-01';
+fs.writeFileSync(path.join(outDir, 'stale-checked.json'), JSON.stringify(stale));
+NODE
+
+rc=0
+validate_catalog "$T/missing-checked.json" >/dev/null 2>&1 || rc=$?
+[ "$rc" -ne 0 ] || fail "missing checked date did not fail"
+
+rc=0
+validate_catalog "$T/bad-checked.json" >/dev/null 2>&1 || rc=$?
+[ "$rc" -ne 0 ] || fail "malformed checked date did not fail"
+
+WARN_ERR="$T/stale-warn.err"
+validate_catalog "$T/stale-checked.json" 2>"$WARN_ERR" || fail "stale >90d checked date must warn without failing"
+grep -q '^WARN: connector cursor checked date 2020-01-01 is older than 90 days$' "$WARN_ERR" || fail "stale >90d checked date did not emit expected WARN line"
+
+# 2. `--list` prints every connector, accurate level, and CHECKED date without touching disk.
 LIST_OUT="$(HOME="$USER_HOME" CODEX_HOME="$CODEX_DIR" COCO_NO_UPDATE_CHECK=1 node "$CLI" connect --list)"
-printf '%s\n' "$LIST_OUT" | grep -qE '^codex[[:space:]]+tested' || fail "--list missing codex tested"
-printf '%s\n' "$LIST_OUT" | grep -qE '^claude-code[[:space:]]+tested' || fail "--list missing claude-code tested"
-printf '%s\n' "$LIST_OUT" | grep -qE '^claude-desktop[[:space:]]+config' || fail "--list missing claude-desktop config"
-printf '%s\n' "$LIST_OUT" | grep -qE '^cursor[[:space:]]+config' || fail "--list missing cursor config"
-printf '%s\n' "$LIST_OUT" | grep -qE '^goose[[:space:]]+docs' || fail "--list missing goose docs"
+printf '%s\n' "$LIST_OUT" | head -n 1 | grep -qE '^TOOL[[:space:]]+LEVEL[[:space:]]+FORMAT[[:space:]]+CHECKED[[:space:]]+CONFIG PATH$' || fail "--list header missing CHECKED column"
+printf '%s\n' "$LIST_OUT" | grep -qE '^codex[[:space:]]+tested[[:space:]]+toml[[:space:]]+[0-9]{4}-[0-9]{2}-[0-9]{2}[[:space:]]+' || fail "--list missing codex tested with checked date"
+printf '%s\n' "$LIST_OUT" | grep -qE '^claude-code[[:space:]]+tested[[:space:]]+json[[:space:]]+[0-9]{4}-[0-9]{2}-[0-9]{2}[[:space:]]+' || fail "--list missing claude-code tested with checked date"
+printf '%s\n' "$LIST_OUT" | grep -qE '^claude-desktop[[:space:]]+config[[:space:]]+json[[:space:]]+[0-9]{4}-[0-9]{2}-[0-9]{2}[[:space:]]+' || fail "--list missing claude-desktop config with checked date"
+printf '%s\n' "$LIST_OUT" | grep -qE '^cursor[[:space:]]+config[[:space:]]+json[[:space:]]+[0-9]{4}-[0-9]{2}-[0-9]{2}[[:space:]]+' || fail "--list missing cursor config with checked date"
+printf '%s\n' "$LIST_OUT" | grep -qE '^goose[[:space:]]+docs[[:space:]]+docs[[:space:]]+[0-9]{4}-[0-9]{2}-[0-9]{2}[[:space:]]+' || fail "--list missing goose docs with checked date"
+node - "$CATALOG" "$LIST_OUT" <<'NODE'
+'use strict';
+const fs = require('fs');
+const catalog = JSON.parse(fs.readFileSync(process.argv[2], 'utf8')).connectors;
+const lines = process.argv[3].trimEnd().split('\n').slice(1);
+if (lines.length !== catalog.length) {
+  process.stderr.write(`FAIL: --list printed ${lines.length} rows, expected ${catalog.length}\n`);
+  process.exit(1);
+}
+for (let i = 0; i < catalog.length; i++) {
+  if (!lines[i].includes(catalog[i].checked)) {
+    process.stderr.write(`FAIL: --list row for ${catalog[i].id} missing checked date ${catalog[i].checked}\n`);
+    process.exit(1);
+  }
+}
+NODE
 
 # 3. Unknown tool and docs-only `--write` exit 2 without writing files.
 rc=0

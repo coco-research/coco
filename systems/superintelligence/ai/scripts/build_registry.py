@@ -98,6 +98,9 @@ def build_persona_index(persona_files: list[Path]) -> tuple[dict, dict]:
         except Exception as exc:
             print(f"WARN: skipping {path.name}: {exc}", file=sys.stderr)
             continue
+        if not isinstance(fm, dict) or not fm.get("slug"):
+            print(f"WARN: skipping {path.name}: no slug in frontmatter", file=sys.stderr)
+            continue
         if fm.get("status") == "held":  # held out until it can be sourced: not in the registry, so not in ROSTER/SKILL/cells
             continue
         slug = fm["slug"]
@@ -128,7 +131,7 @@ def build_persona_index(persona_files: list[Path]) -> tuple[dict, dict]:
             "last_verified": str(fm.get("last_verified", "")),
             "voice_style_excerpt": next(iter((fm.get("voice_style") or "").strip().splitlines()), "")[:160],
             "file_path": f"superintelligence/ai/personas/{path.name}",
-            "research_dir": f"superintelligenceTeam/research/{slug}/",
+            "research_dir": f"superintelligence/ai/research/{slug}/",
         }
     return personas, cells
 
@@ -141,7 +144,7 @@ def build_cells_section(cells: dict[str, list[str]]) -> OrderedDict:
             "description": KNOWN_CELLS_AI_SI[cell_id],
             "personas_count": len(slugs),
             "personas": slugs,
-            "file_path": f"superintelligenceTeam/cells/{cell_id}.md",
+            "file_path": f"superintelligence/ai/cells/{cell_id}.md",
         }
     return out
 

@@ -4,6 +4,8 @@
 Copies systems/superintelligence to a temp dir, runs build_registry.py,
 build_cells_generic.py, build_roster_md.py and build_skill.py for legal-ip in that
 order, and fails on any difference from the committed tree (issue #570).
+build_skill.py runs with its default team list after SKILL.md is removed from the
+copy, so a default list without legal-ip fails too (issue #629).
 
 Run from repo root: python3 tests/check-legal-ip-generators.py
 """
@@ -22,7 +24,8 @@ STEPS = [
     [f"{TEAM}/scripts/build_registry.py"],
     ["scripts/build_cells_generic.py", TEAM],
     ["scripts/build_roster_md.py", TEAM],
-    ["scripts/build_skill.py", TEAM],
+    # No team argument: the default team list must include legal-ip (#629).
+    ["scripts/build_skill.py"],
 ]
 
 
@@ -41,6 +44,7 @@ def main() -> int:
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp) / "superintelligence"
         shutil.copytree(SRC, work, ignore=shutil.ignore_patterns("__pycache__"))
+        (work / TEAM / "SKILL.md").unlink()
         for step in STEPS:
             r = subprocess.run([sys.executable, str(work / step[0]), *step[1:]], capture_output=True, text=True)
             if r.returncode:

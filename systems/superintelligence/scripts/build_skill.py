@@ -2,7 +2,7 @@
 """Generate SKILL.md for each team from its registry.json. python3 scripts/build_skill.py [team...]"""
 import sys, json, pathlib
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-TEAMS = sys.argv[1:] or ["finance", "trading", "risk-compliance", "strategy", "data-analytics", "gtm"]
+TEAMS = sys.argv[1:] or ["finance", "trading", "risk-compliance", "strategy", "data-analytics", "gtm", "legal-ip"]
 
 for t in TEAMS:
     tdir = ROOT / t

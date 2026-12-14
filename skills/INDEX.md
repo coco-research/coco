@@ -2,7 +2,7 @@
 
 Auto-generated. Run `python3 scripts/build-index.py` to refresh.
 
-**Total: 240 skills** — 88 core, 152 across 8 bundles. A default Claude Code install delivers **202** of these skills (see [`docs/delivered-counts.json`](../docs/delivered-counts.json) and [`adapters/INDEX.md`](../adapters/INDEX.md)).
+**Total: 241 skills** — 89 core, 152 across 8 bundles. A default Claude Code install delivers **203** of these skills (see [`docs/delivered-counts.json`](../docs/delivered-counts.json) and [`adapters/INDEX.md`](../adapters/INDEX.md)).
 
 Related indexes: [Commands](../commands/INDEX.md) · [Personas](../docs/personas/INDEX.md) · [Systems](../systems/INDEX.md) · [Agents](../agents/INDEX.md)
 
@@ -96,12 +96,13 @@ Related indexes: [Commands](../commands/INDEX.md) · [Personas](../docs/personas
 | [pmstudio-nfr](nfr-tracker/SKILL.md) | Detailed completeness audit of all project documents. Use when someone asks "are we ready for production", "audit our docs", "readiness check", "nfr tracker", o |
 | [pmstudio-recovery](recovery-plan/SKILL.md) | Generate detailed service restoration runbooks with step-by-step procedures. Use when someone asks to "create recovery procedures", "restoration runbook", "reco |
 
-## PM (10)
+## PM (11)
 
 | Skill | Description |
 |-------|-------------|
 | [ai-product](ai-product/SKILL.md) | Use when building AI features into a product: LLM integration, RAG pipelines, guardrails, streaming, AI UX, prompt engineering, or AI cost control. Treats promp |
 | [pmstudio-changelog](change-log/SKILL.md) | Create or update a structured change log for a product or platform. Use when someone asks to "create a change log", "log this change", "what changed", "update t |
+| [community-pulse](community-pulse/SKILL.md) | Use when researching what people are discussing or shipping around a technical topic over the last 30 days across Reddit, Hacker News, and GitHub using a keyles |
 | [pmstudio-sync](doc-sync/SKILL.md) | Use when linked docs drift, when a source file changes and downstream PRDs, decks, or notes must follow, or when a .sync-report.md exists. Diffs the proposed ed |
 | [pmstudio-meeting-notes](meeting-notes/SKILL.md) | Generate structured meeting notes from transcripts or pasted text. Use when someone says "meeting notes", "process this transcript", "summarize this call", "not |
 | [pmstudio](pmstudio/SKILL.md) | PM Studio command center. Use for a quick overview of available commands and document inventory. Use when someone says "pmstudio", "show commands", "what can I  |

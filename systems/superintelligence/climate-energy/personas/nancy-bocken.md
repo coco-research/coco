@@ -37,4 +37,4 @@ recent_signal_12mo:
 
 # Nancy Bocken
 
-Nancy Bocken studies circular business models in the United States.
+Nancy Bocken studies circular business models.

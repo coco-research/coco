@@ -23,8 +23,8 @@ GEN_RE='^DRY: agent  '
 # Exact attribution file name; also its stem (pi-desktop) and a renamed copy (<name>.agent.md).
 THIRD_RE='^(Linked|DRY): .*[ /-]THIRD-PARTY(\.agent)?(\.md)?( |$)'
 
-H=""
-cleanup() { [[ -n "$H" ]] && rm -rf "$H"; return 0; }
+H=""; M=""
+cleanup() { rm -rf "$H" "$M"; return 0; }
 trap cleanup EXIT
 
 # Dry-run adapter $1 from install root $2 with extra args; sets $out. Fails clearly if the
@@ -61,4 +61,31 @@ for dir in "$ROOT"/adapters/*/; do
   fi
   checked=$((checked + 1))
 done
-echo "PASS: $checked adapters dry-run without linking THIRD-PARTY.md"
+
+# Opt-in bundles: the default dry-run never reaches the bundle loops (systems/<b>/agents/*.md).
+# No bundle ships a THIRD-PARTY.md today, so build a mirror of the repo (symlinks) whose bundle
+# agents/ also holds a decoy THIRD-PARTY.md, and dry-run each linking adapter with --systems.
+bundles=()
+for d in "$ROOT"/systems/*/agents; do [[ -d "$d" ]] && bundles+=("$(basename "$(dirname "$d")")"); done
+[[ ${#bundles[@]} -gt 0 ]] || fail "no systems/<bundle>/agents found; the bundle check would be vacuous"
+M=$(mktemp -d)
+for e in "$ROOT"/* "$ROOT"/.[!.]*; do
+  [[ -e "$e" ]] || continue
+  case "$(basename "$e")" in systems|.git) ;; *) ln -s "$e" "$M/$(basename "$e")" ;; esac
+done
+mkdir "$M/systems"
+for e in "$ROOT"/systems/*; do ln -s "$e" "$M/systems/$(basename "$e")"; done
+for b in "${bundles[@]}"; do
+  rm "$M/systems/$b"; mkdir "$M/systems/$b" "$M/systems/$b/agents"
+  for e in "$ROOT/systems/$b"/*; do [[ "$(basename "$e")" == agents ]] || ln -s "$e" "$M/systems/$b/$(basename "$e")"; done
+  for e in "$ROOT/systems/$b/agents"/*; do ln -s "$e" "$M/systems/$b/agents/$(basename "$e")"; done
+  printf '# Third-party attribution\n' > "$M/systems/$b/agents/THIRD-PARTY.md"
+done
+bundle_list=$(IFS=,; echo "${bundles[*]}")
+for a in $LINK_ADAPTERS; do
+  dry_run "$a" "$M" --systems "$bundle_list"
+  check_negative "$a --systems $bundle_list"
+  grep -qE '^(Linked: |DRY: ln -sf? ).*/systems/[^ /]+/agents/[^ ]+\.md' <<<"$out" \
+    || fail "$a printed no bundle agent link line for --systems $bundle_list; the bundle check would be vacuous for it"
+done
+echo "PASS: $checked adapters dry-run without linking THIRD-PARTY.md; bundles ($bundle_list) checked on $(wc -w <<<"$LINK_ADAPTERS" | tr -d ' ') adapters"

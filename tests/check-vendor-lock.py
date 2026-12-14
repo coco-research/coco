@@ -15,7 +15,10 @@ Rules, one line per problem:
   (d) `licence_spdx` is one of ALLOWED_SPDX, and an id in RESERVED_SPDX belongs
       to its one row alone: LicenseRef-GSAP, CC0-1.0, CC-BY-4.0;
   (e) GSAP's builds still carry their upstream notice verbatim;
-  (f) GSAP's `pinned_ref` still equals GSAP_REF.
+  (f) GSAP's `pinned_ref` still equals GSAP_REF;
+  (h) every locked skill folder under `skills/` has a `SKILL.md`, and every
+      relative Markdown link in it resolves to a file inside that folder
+      (except an `adapted` row linking to the repo-root `CREDITS.md`).
 
 Which CREDITS rows count as vendored. The first table credits every project,
 but some rows ship no code here: a link-only stub, an item that is not
@@ -60,6 +63,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 LOCK_PATH = ROOT / "data" / "vendor-lock.json"
 CREDITS_PATH = ROOT / "CREDITS.md"
+SKILLS_DIR = ROOT / "skills"
 
 ALLOWED_SPDX = ("MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC",
                 "OFL-1.1", "LicenseRef-GSAP", "CC0-1.0", "CC-BY-4.0")
@@ -231,6 +235,94 @@ def check_licences(label, row):
     return problems, notices
 
 
+def skill_folders():
+    """Every skill folder directly under skills/."""
+    if not SKILLS_DIR.is_dir():
+        return []
+    return sorted(
+        entry.name for entry in SKILLS_DIR.iterdir()
+        if entry.is_dir() and not entry.name.startswith(".") and entry.name != "__pycache__"
+    )
+
+
+def locked_skill_folders(rows):
+    """Skill folders under skills/ covered by a row in data/vendor-lock.json: {name: mode}."""
+    locked = {}
+    for name in skill_folders():
+        for row in rows:
+            if in_row_paths(row, f"skills/{name}/SKILL.md"):
+                locked[name] = row.get("mode")
+                break
+        if name not in locked:
+            for row in rows:
+                if in_row_paths(row, f"skills/{name}/_"):
+                    locked[name] = row.get("mode")
+                    break
+    return locked
+
+
+MD_FENCE = re.compile(r"^[ \t]*(`{3,}|~{3,})")
+MD_LINK = re.compile(r"\[[^\]]*\]\(([^)]+)\)")
+SKIP_LINK_PREFIXES = ("http://", "https://", "mailto:")
+
+
+def _strip_fenced_blocks(text):
+    """Return Markdown text outside ``` / ~~~ fenced code blocks."""
+    out = []
+    fence_char = None
+    fence_len = 0
+    for line in text.splitlines():
+        match = MD_FENCE.match(line)
+        if fence_char is None:
+            if match:
+                fence_char = match.group(1)[0]
+                fence_len = len(match.group(1))
+            else:
+                out.append(line)
+        elif match and match.group(1)[0] == fence_char and len(match.group(1)) >= fence_len and not line[match.end():].strip():
+            fence_char = None
+            fence_len = 0
+    return "\n".join(out)
+
+
+def _link_target(raw):
+    target = raw.strip()
+    if target.startswith("<") and ">" in target:
+        return target[1:target.index(">")].strip()
+    return re.split(r"\s+(?=[\"'])", target, maxsplit=1)[0].strip()
+
+
+def check_locked_skill_mds(rows):
+    """(h) every locked skill folder under skills/ has a SKILL.md with valid relative links."""
+    problems = []
+    credits_file = CREDITS_PATH.resolve()
+    for name, mode in sorted(locked_skill_folders(rows).items()):
+        folder = (SKILLS_DIR / name).resolve()
+        skill_md = folder / "SKILL.md"
+        if not skill_md.is_file():
+            problems.append(
+                f"skills/{name}: vendored but has no SKILL.md, so it installs as nothing."
+            )
+            continue
+        text = _strip_fenced_blocks(skill_md.read_text(encoding="utf-8"))
+        for match in MD_LINK.finditer(text):
+            target = _link_target(match.group(1))
+            if not target or target.startswith("#") or target.lower().startswith(SKIP_LINK_PREFIXES):
+                continue
+            rel = target.split("#", 1)[0]
+            if not rel:
+                continue
+            dest = (folder / rel).resolve()
+            if not (
+                dest.is_file()
+                and (folder in dest.parents or (mode == "adapted" and dest == credits_file))
+            ):
+                problems.append(
+                    f"skills/{name}/SKILL.md: link {target} does not resolve inside the skill folder."
+                )
+    return problems
+
+
 def check_credits(rows):
     """(c) the lock covers every vendored CREDITS row, and names no other."""
     problems = []
@@ -344,6 +436,7 @@ def main(argv):
     objects = [row for row in rows if isinstance(row, dict)]
     problems += check_gsap(objects)
     problems += check_credits(objects)
+    problems += check_locked_skill_mds(objects)
 
     if problems:
         for problem in problems:

@@ -86,6 +86,7 @@ fi
 for agent in "$REPO_ROOT/agents"/*.md; do
   [[ -f "$agent" ]] || continue
   name=$(basename "$agent")
+  [[ "$name" == "THIRD-PARTY.md" ]] && continue
   link_dir "$agent" "$TARGET_HOME/agents/$name"
 done
 
@@ -115,6 +116,7 @@ for sys in "${SYSTEMS[@]:-}"; do
     for a in "$sys_dir/agents"/*.md; do
       [[ -f "$a" ]] || continue
       name=$(basename "$a")
+      [[ "$name" == "THIRD-PARTY.md" ]] && continue
       link_dir "$a" "$TARGET_HOME/agents/$name"
     done
   fi

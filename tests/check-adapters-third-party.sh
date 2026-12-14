@@ -64,7 +64,7 @@ done
 
 # Opt-in bundles: the default dry-run never reaches the bundle loops (systems/<b>/agents/*.md).
 # No bundle ships a THIRD-PARTY.md today, so build a mirror of the repo (symlinks) whose bundle
-# agents/ also holds a decoy THIRD-PARTY.md, and dry-run each linking adapter with --systems.
+# agents/ also holds a decoy THIRD-PARTY.md, and dry-run each link and gen adapter with --systems.
 bundles=()
 for d in "$ROOT"/systems/*/agents; do [[ -d "$d" ]] && bundles+=("$(basename "$(dirname "$d")")"); done
 [[ ${#bundles[@]} -gt 0 ]] || fail "no systems/<bundle>/agents found; the bundle check would be vacuous"
@@ -74,11 +74,19 @@ for e in "$ROOT"/* "$ROOT"/.[!.]*; do
   case "$(basename "$e")" in systems|.git) ;; *) ln -s "$e" "$M/$(basename "$e")" ;; esac
 done
 mkdir "$M/systems"
-for e in "$ROOT"/systems/*; do ln -s "$e" "$M/systems/$(basename "$e")"; done
+for e in "$ROOT"/systems/*; do [[ -e "$e" ]] || continue; ln -s "$e" "$M/systems/$(basename "$e")"; done
 for b in "${bundles[@]}"; do
   rm "$M/systems/$b"; mkdir "$M/systems/$b" "$M/systems/$b/agents"
-  for e in "$ROOT/systems/$b"/*; do [[ "$(basename "$e")" == agents ]] || ln -s "$e" "$M/systems/$b/$(basename "$e")"; done
-  for e in "$ROOT/systems/$b/agents"/*; do ln -s "$e" "$M/systems/$b/agents/$(basename "$e")"; done
+  for e in "$ROOT/systems/$b"/*; do
+    [[ -e "$e" && "$(basename "$e")" != agents ]] || continue
+    ln -s "$e" "$M/systems/$b/$(basename "$e")"
+  done
+  # Never mirror a real THIRD-PARTY.md: writing the decoy through that symlink would
+  # overwrite the repo's file. The decoy is always a fresh regular file in the mirror.
+  for e in "$ROOT/systems/$b/agents"/*; do
+    [[ -e "$e" && "$(basename "$e")" != THIRD-PARTY.md ]] || continue
+    ln -s "$e" "$M/systems/$b/agents/$(basename "$e")"
+  done
   printf '# Third-party attribution\n' > "$M/systems/$b/agents/THIRD-PARTY.md"
 done
 bundle_list=$(IFS=,; echo "${bundles[*]}")
@@ -88,4 +96,10 @@ for a in $LINK_ADAPTERS; do
   grep -qE '^(Linked: |DRY: ln -sf? ).*/systems/[^ /]+/agents/[^ ]+\.md' <<<"$out" \
     || fail "$a printed no bundle agent link line for --systems $bundle_list; the bundle check would be vacuous for it"
 done
-echo "PASS: $checked adapters dry-run without linking THIRD-PARTY.md; bundles ($bundle_list) checked on $(wc -w <<<"$LINK_ADAPTERS" | tr -d ' ') adapters"
+for a in $GEN_ADAPTERS; do
+  dry_run "$a" "$M" --systems "$bundle_list"
+  check_negative "$a --systems $bundle_list"
+  grep -qE "$GEN_RE" <<<"$out" \
+    || fail "$a printed no 'DRY: agent' line for --systems $bundle_list; the bundle check would be vacuous for it"
+done
+echo "PASS: $checked adapters dry-run without linking THIRD-PARTY.md; bundles ($bundle_list) checked on $(wc -w <<<"$LINK_ADAPTERS$GEN_ADAPTERS" | tr -d ' ') adapters"

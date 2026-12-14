@@ -19,6 +19,7 @@ Last updated: 2026-11-05.
 | 10 | Reject empty dev and held-out scores in skill improvement helpers (#366) | ready for review | `evals/skills/improve.py`, `tests/test_skill_improve.py` |
 | — | ai registry `research_dir` and cell `file_path` point at `superintelligence/ai/` instead of the removed `superintelligenceTeam/` (#537) | ready for review | `systems/superintelligence/ai/scripts/build_registry.py`, `tests/test_registry_research_dirs.py` |
 | — | Registry generators skip a persona with no slug or empty frontmatter instead of stopping the build (#539) | ready for review | `systems/superintelligence/*/scripts/build_registry.py`, `tests/test_build_registry_skips_bad_personas.py` |
+| — | Registry generators give a whitespace-only `voice_style` an empty excerpt instead of stopping the build (#538) | ready for review | `systems/superintelligence/*/scripts/build_registry.py`, `tests/test_build_registry_blank_voice_style.py` |
 
 Task 3's first four tasks are the working set: `ledger.py`, `lane.py`, `observe.py` and
 `validate.py`, in that order, because `propose.py` needs the lane adapter and the guard.

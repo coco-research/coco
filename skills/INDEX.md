@@ -2,7 +2,7 @@
 
 Auto-generated. Run `python3 scripts/build-index.py` to refresh.
 
-**Total: 240 skills** — 88 core, 152 across 8 bundles. A default Claude Code install delivers **202** of these skills (see [`docs/delivered-counts.json`](../docs/delivered-counts.json) and [`adapters/INDEX.md`](../adapters/INDEX.md)).
+**Total: 241 skills** — 89 core, 152 across 8 bundles. A default Claude Code install delivers **203** of these skills (see [`docs/delivered-counts.json`](../docs/delivered-counts.json) and [`adapters/INDEX.md`](../adapters/INDEX.md)).
 
 Related indexes: [Commands](../commands/INDEX.md) · [Personas](../docs/personas/INDEX.md) · [Systems](../systems/INDEX.md) · [Agents](../agents/INDEX.md)
 
@@ -26,7 +26,7 @@ Related indexes: [Commands](../commands/INDEX.md) · [Personas](../docs/personas
 | [visual-explainer](visual-explainer/SKILL.md) | Generate self-contained HTML visual explanations for systems, code changes, plans, data, and technical concepts. Use for diagrams, architecture overviews, diff  |
 | [web-design-guidelines](web-design-guidelines/SKILL.md) | Review UI code for Web Interface Guidelines compliance. Use when asked to "review my UI", "check accessibility", "audit design", "review UX", or "check my site  |
 
-## Engineering (22)
+## Engineering (23)
 
 | Skill | Description |
 |-------|-------------|
@@ -48,6 +48,7 @@ Related indexes: [Commands](../commands/INDEX.md) · [Personas](../docs/personas
 | [openai-whisper](openai-whisper/SKILL.md) | Speech-to-text transcription via OpenAI Whisper. Supports two modes — Local CLI (no API key, runs on-device) and Cloud API (fast, scalable, requires OPENAI_API_ |
 | [receiving-code-review](receiving-code-review/SKILL.md) | Use when receiving code review feedback, before implementing suggestions, especially if feedback seems unclear or technically questionable - requires technical  |
 | [requesting-code-review](requesting-code-review/SKILL.md) | Use when completing tasks, implementing major features, or before merging to verify work meets requirements |
+| [review-pin](review-pin/SKILL.md) | Use when a code review must apply to an exact git change, to pin its base SHA, head SHA, and full-index diff SHA-256 into review-pin.json and later check MATCH, |
 | [test-driven-development](test-driven-development/SKILL.md) | Use when implementing any feature or bugfix, before writing implementation code |
 | [using-git-worktrees](using-git-worktrees/SKILL.md) | Use when starting feature work that needs isolation from current workspace or before executing implementation plans - creates isolated git worktrees with smart  |
 | [vercel-react-best-practices](vercel-react-best-practices/SKILL.md) | Pointer to the upstream skill for React and Next.js performance work (data fetching, bundle size, re-renders), installed from upstream. |

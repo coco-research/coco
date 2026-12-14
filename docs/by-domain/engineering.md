@@ -2,7 +2,7 @@
 
 Auto-generated view. Filtered to `domain: engineering` skills.
 
-**22 skills.**
+**23 skills.**
 
 | Skill | Description |
 |-------|-------------|
@@ -28,6 +28,7 @@ Use when: developing ChatGPT extensions, implementing MCP servers, or |
 | [openai-whisper](../../skills/openai-whisper/SKILL.md) | Speech-to-text transcription via OpenAI Whisper. Supports two modes — Local CLI (no API key, runs on-device) and Cloud API (fast, scalable, requires OPENAI_API_KEY). Use when the user needs to transcr |
 | [receiving-code-review](../../skills/receiving-code-review/SKILL.md) | Use when receiving code review feedback, before implementing suggestions, especially if feedback seems unclear or technically questionable - requires technical rigor and verification, not performative |
 | [requesting-code-review](../../skills/requesting-code-review/SKILL.md) | Use when completing tasks, implementing major features, or before merging to verify work meets requirements |
+| [review-pin](../../skills/review-pin/SKILL.md) | Use when a code review must apply to an exact git change, to pin its base SHA, head SHA, and full-index diff SHA-256 into review-pin.json and later check MATCH, SAME-PATCH-NEW-BASE, or DRIFT without m |
 | [test-driven-development](../../skills/test-driven-development/SKILL.md) | Use when implementing any feature or bugfix, before writing implementation code |
 | [using-git-worktrees](../../skills/using-git-worktrees/SKILL.md) | Use when starting feature work that needs isolation from current workspace or before executing implementation plans - creates isolated git worktrees with smart directory selection and safety verificat |
 | [vercel-react-best-practices](../../skills/vercel-react-best-practices/SKILL.md) | Pointer to the upstream skill for React and Next.js performance work (data fetching, bundle size, re-renders), installed from upstream. |

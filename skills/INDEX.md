@@ -2,7 +2,7 @@
 
 Auto-generated. Run `python3 scripts/build-index.py` to refresh.
 
-**Total: 240 skills** — 88 core, 152 across 8 bundles. A default Claude Code install delivers **202** of these skills (see [`docs/delivered-counts.json`](../docs/delivered-counts.json) and [`adapters/INDEX.md`](../adapters/INDEX.md)).
+**Total: 241 skills** — 89 core, 152 across 8 bundles. A default Claude Code install delivers **203** of these skills (see [`docs/delivered-counts.json`](../docs/delivered-counts.json) and [`adapters/INDEX.md`](../adapters/INDEX.md)).
 
 Related indexes: [Commands](../commands/INDEX.md) · [Personas](../docs/personas/INDEX.md) · [Systems](../systems/INDEX.md) · [Agents](../agents/INDEX.md)
 
@@ -85,7 +85,7 @@ Related indexes: [Commands](../commands/INDEX.md) · [Personas](../docs/personas
 | [skill-evolution](skill-evolution/SKILL.md) | Use when running, reviewing or changing coco's self-evolution cycle: the 30-day loop that observes how skills are actually used, proposes evidence-backed edits  |
 | [writing-skills](writing-skills/SKILL.md) | Use when creating new skills, editing existing skills, or verifying skills work before deployment |
 
-## Ops (6)
+## Ops (7)
 
 | Skill | Description |
 |-------|-------------|
@@ -94,6 +94,7 @@ Related indexes: [Commands](../commands/INDEX.md) · [Personas](../docs/personas
 | [pmstudio-irp](irp/SKILL.md) | Use when the user asks for an incident response plan, IRP, escalation matrix or incident playbook. Writes an offline HTML plan with severities, escalation conta |
 | [local-llm](local-llm/SKILL.md) | Use when working with this machine's local LLM setup (LM Studio + mlx-dspark) -- checking status, changing context window, diagnosing a reasoning hang or dead r |
 | [pmstudio-nfr](nfr-tracker/SKILL.md) | Detailed completeness audit of all project documents. Use when someone asks "are we ready for production", "audit our docs", "readiness check", "nfr tracker", o |
+| [publish-safety-check](publish-safety-check/SKILL.md) | Use when checking a PR description, commit message, release note, README, or issue comment before it goes public to catch secrets, machine paths, emails, intern |
 | [pmstudio-recovery](recovery-plan/SKILL.md) | Generate detailed service restoration runbooks with step-by-step procedures. Use when someone asks to "create recovery procedures", "restoration runbook", "reco |
 
 ## PM (10)

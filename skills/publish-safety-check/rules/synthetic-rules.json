@@ -1,0 +1,7 @@
+{
+  "secret: standin token": "\\bSTANDIN_TOK_[A-Za-z0-9]{16,}\\b",
+  "secret: standin key block": "-{5}BEGIN STANDIN KEY BLOCK-{5}",
+  "machine path": "(?:^|[\\s\"'(=])/standin-root/[A-Za-z0-9._-]+/[A-Za-z0-9._/-]+",
+  "email address": "\\b[A-Za-z0-9._%+-]+@example\\.invalid\\b",
+  "internal host": "\\b[A-Za-z0-9-]+(?:\\.[A-Za-z0-9-]+)*\\.standin-internal\\b"
+}

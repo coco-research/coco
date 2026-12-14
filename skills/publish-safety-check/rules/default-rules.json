@@ -1,0 +1,9 @@
+{
+  "secret: pem block header": "-{5}BEGIN [A-Z0-9 ]{4,32} KEY-{5}",
+  "secret: prefixed token": "\\b[a-z]{2,6}_[A-Za-z0-9]{20,}\\b",
+  "secret: uppercase key id": "\\b[A-Z]{4}[A-Z0-9]{16}\\b",
+  "machine path": "(?:^|[\\s\"'(=])/[A-Z][a-z]{4}/[A-Za-z0-9._-]+/[A-Za-z0-9._/-]+",
+  "windows machine path": "[A-Za-z]:\\\\[A-Z][a-z]{4}\\\\[A-Za-z0-9._-]+\\\\[^\\s\"']+",
+  "email address": "\\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}\\b",
+  "internal host": "\\b[A-Za-z0-9-]+(?:\\.[A-Za-z0-9-]+)*\\.(?:local|internal|corp)\\b"
+}

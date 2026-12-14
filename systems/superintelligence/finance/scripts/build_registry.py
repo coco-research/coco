@@ -77,6 +77,9 @@ def main() -> None:
         except Exception as exc:
             print(f"WARN: skipping {path.name}: {exc}", file=sys.stderr)
             continue
+        if not isinstance(fm, dict) or not fm.get("slug"):
+            print(f"WARN: skipping {path.name}: no slug in frontmatter", file=sys.stderr)
+            continue
         if fm.get("status") == "held":  # held out until it can be sourced: not in the registry, so not in ROSTER/SKILL/cells
             continue
         slug = fm["slug"]; cell = fm.get("cell")
@@ -96,8 +99,7 @@ def main() -> None:
             "persistent_signals_count": length_of(fm.get("persistent_signals")),
             "public_stances_count": length_of(fm.get("public_stances")),
             "confidence": fm.get("confidence"), "last_verified": str(fm.get("last_verified", "")),
-            "voice_style_excerpt": (fm.get("voice_style", "") or "").strip().splitlines()[0][:160]
-            if fm.get("voice_style") else "",
+            "voice_style_excerpt": next(iter((fm.get("voice_style") or "").strip().splitlines()), "")[:160],
             "file_path": f"superintelligence/finance/personas/{path.name}",
             "research_dir": f"superintelligence/finance/research/{slug}/",
             "build_method": "local-llm",

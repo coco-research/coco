@@ -4,6 +4,21 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 ---
 
+## [2.10.0](https://github.com/coco-research/coco/compare/v2.9.0...v2.10.0) (2026-12-14)
+
+
+### Features
+
+* **skills:** add impeccable SKILL.md and vendor-lock rule (h) ([#700](https://github.com/coco-research/coco/issues/700)) ([ddce39c](https://github.com/coco-research/coco/commit/ddce39c0bd95437f9f56e012aed5632696b42a9d))
+
+
+### Bug Fixes
+
+* **personas:** correct two persona summaries and one source link ([#696](https://github.com/coco-research/coco/issues/696)) ([c153e07](https://github.com/coco-research/coco/commit/c153e07547210aac662ee606b0823005efa46da6))
+* **si:** give a whitespace-only voice_style an empty excerpt instead of stopping the build ([#538](https://github.com/coco-research/coco/issues/538)) ([#650](https://github.com/coco-research/coco/issues/650)) ([420ec57](https://github.com/coco-research/coco/commit/420ec570e4ec95d63822bdfa6aba531f3796b7eb))
+* **si:** point the ai registry at superintelligence/ai/ research and cell paths ([#537](https://github.com/coco-research/coco/issues/537)) ([#651](https://github.com/coco-research/coco/issues/651)) ([2cf1e89](https://github.com/coco-research/coco/commit/2cf1e89e91ddcf28bc090350bd91f2f37d80be78))
+* **si:** skip a persona with no slug instead of stopping the registry build ([#539](https://github.com/coco-research/coco/issues/539)) ([#649](https://github.com/coco-research/coco/issues/649)) ([f445642](https://github.com/coco-research/coco/commit/f44564283cd1ce15e07b30b727c77749e84799f7))
+
 ## [2.9.0](https://github.com/coco-research/coco/compare/v2.8.0...v2.9.0) (2026-12-13)
 
 

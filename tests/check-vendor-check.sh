@@ -214,12 +214,39 @@ echo ""
 echo "=== (b) a new upstream commit edits one vendored file ==="
 printf 'a new line from upstream\n' >> "$work/skills/demo/SKILL.md"
 publish "upstream version 2"
-run
+mkdir "$tmp/drift-tmp"
+TMPDIR="$tmp/drift-tmp" run
+rmdir "$tmp/drift-tmp" || fail_ "(b) drift left files in its private TMPDIR"
 assert demo status eq drift "(b) drift after a new commit"
 assert demo new_ref eq main "(b) names the branch that moved"
 assert demo changed_files eq 1 "(b) exactly one file changed"
 assert demo licence_changed bool false "(b) licence still unchanged"
 assert demo risky_lines eq 0 "(b) the new line is not risky"
+
+# Simulate a fetch timeout without starting a process or sending a signal.
+python3 -I -W error - "$tmp" "$upstream" <<'PY'
+import os, runpy, signal, subprocess, sys
+from unittest.mock import patch
+
+fetch = runpy.run_path("scripts/vendor-check.py")["fetch"]
+with patch.object(subprocess, "Popen") as spawn, patch.object(os, "killpg") as group:
+    child = spawn.return_value
+    child.__enter__.return_value = child
+    child.pid, child.returncode = object(), None
+    child.communicate.side_effect = subprocess.TimeoutExpired("git", 1)
+    group.side_effect = lambda *_: child.__exit__.assert_not_called()
+
+    assert not fetch(sys.argv[1], "file://" + sys.argv[2], ["refs/heads/main"])
+    group.assert_called_once_with(child.pid, signal.SIGKILL)
+    child.__exit__.assert_called_once()
+    child.kill.assert_not_called()
+    assert child.communicate.call_args.kwargs.get("timeout", 0) > 0
+    assert spawn.call_args.kwargs.get("start_new_session") is True
+    argv = spawn.call_args.args[0]
+    for setting in ("maintenance.auto=false", "gc.auto=0"):
+        assert ("-c", setting) in zip(argv, argv[1:]), setting
+PY
+pass "(b) fetch disables automatic maintenance and stops its group before cleanup"
 
 echo ""
 echo "=== (c) the upstream licence changes ==="

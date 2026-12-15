@@ -4,6 +4,7 @@ import contextlib
 import io
 import os
 import pathlib
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -252,10 +253,21 @@ class PrSplitTests(unittest.TestCase):
 
             rc, out, _ = _cli("--repo", str(repo), "--cap", "35", "main..refactor")
             self.assertEqual(rc, pr_split.EXIT_OK)
+            cmd_steps = [
+                [shlex.split(part) for part in line.split("&&")]
+                for line in out.splitlines()
+                if line.strip().startswith("git ")
+            ]
             self.assertIn("src/legacy.py -> src/modern.py [R]", out)
-            self.assertIn("git rm -- src/legacy.py && git checkout refactor -- src/modern.py", out)
+            self.assertTrue(
+                any(
+                    ["git", "rm", "--", "src/legacy.py"] in steps
+                    and ["git", "checkout", "refactor", "--", "src/modern.py"] in steps
+                    for steps in cmd_steps
+                )
+            )
             self.assertIn("src/obsolete.py [D]", out)
-            self.assertIn("git rm -- src/obsolete.py", out)
+            self.assertTrue(any(["git", "rm", "--", "src/obsolete.py"] in steps for steps in cmd_steps))
             for line in out.splitlines():
                 if "git checkout" in line:
                     self.assertNotIn("src/obsolete.py", line)

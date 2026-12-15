@@ -497,6 +497,21 @@ class ReviewPinTests(unittest.TestCase):
             self.assertIn(old_spaced, res_pure["changed_files"])
             self.assertIn(new_spaced, res_pure["changed_files"])
 
+    def test_non_utf8_pin_file_exits_3_without_side_effects(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            repo = root / "repo"
+            repo.mkdir()
+            _init_repo(repo)
+            bad_pin = root / "bad-utf8.json"
+            bad_pin.write_bytes(b"\xff\xfe\x00\x80")
+            before = sorted(p.name for p in root.iterdir())
+            rc, out, err = _run_cli(["check", "--repo", str(repo), "--pin", str(bad_pin), "--head", "HEAD"])
+            self.assertEqual(rc, 3, out + err)
+            self.assertEqual(out, "")
+            self.assertIn("error:", err)
+            self.assertEqual(sorted(p.name for p in root.iterdir()), before)
+
 
 if __name__ == "__main__":
     unittest.main()

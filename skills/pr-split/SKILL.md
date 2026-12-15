@@ -14,7 +14,7 @@ Plan how to break an oversized change (`base..head` or working tree) into ordere
 2. Keep every test file in the same PR slice as the implementation code it tests, resolved within its own package scope. Never cross-pair across packages or pick silently among duplicate stems; flag ambiguous or unpaired tests explicitly.
 3. Keep generated files such as lockfiles and count files in the same PR slice as the change that regenerates them within their package scope. Never dump generated files onto an unrelated code or doc unit; flag ambiguous or unpaired generated files explicitly.
 4. List PR slices in dependency order with title, file list, `+/-` line counts under the cap (marking binary files as `binary (size unknown)` rather than `0`), and explicit dependencies. Detect dependency cycles explicitly: group mutually dependent units into one slice when their combined size fits under `--cap`, or mark the cycle blocked when it exceeds `--cap`.
-5. For feasible commit-range plans, print the `git switch -c` and `git checkout` (plus `git rm` for deleted files and renamed source paths; never `git checkout <head>` for a deleted path) commands for each slice without running them, pushing, or rewriting history. Reflect prerequisites in the printed base: stack a slice with one direct prerequisite on `split/<n>-<slug>` (or note that it can branch from `<base>` after that slice lands), and state when multiple independent prerequisites must land into `<base>` first.
+5. For feasible commit-range plans, resolve immutable base (using the unique merge-base for `base...head`) and source commit SHAs upfront, and print `git switch -c`, `git checkout` (plus `git rm` for deleted files and renamed source paths; never `git checkout <sha>` for a deleted path), and `git commit` commands for each slice without running them, pushing, or rewriting history. Require a clean working tree/index before running the sequence so each committed slice forms an isolated boundary, and reflect prerequisites in the printed base (stack on the committed `split/<n>-<slug>` branch, or state when multiple independent prerequisites must land into the base first).
 6. For `--working-tree` mode (uncommitted changes with no stable commit ref), withhold `git switch -c` / staging commands because dirty worktree files would leak across branches, disclose any excluded untracked files, and instruct the user to commit to a temporary ref before generating isolated branch commands.
 7. When a single file or any indivisible group (such as an implementation+test pair, trigger+generated pair, or dependency cycle) exceeds `--cap` — even if each member file fits individually — mark the plan blocked, suggest a manual split rather than splitting silently, suppress unusable git commands, and exit with status `2`.
 
@@ -53,10 +53,11 @@ Exit codes:
    - docs/guide.md (+40/-2)
 
 # Git commands (printed only; none executed):
-git switch -c split/1-tokenizer main && git checkout feature -- src/tok.ts test/tok.test.ts
-# slice 2 depends on slice 1 (stack on split/1-tokenizer, or land slice 1 into main first and branch from updated main):
-git switch -c split/2-parser split/1-tokenizer && git checkout feature -- src/parser.ts test/parser.test.ts
-git switch -c split/3-docs main && git checkout feature -- README.md docs/guide.md
+# Prerequisite: start from a clean working tree and index; each command commits its slice cleanly before switching.
+git switch -c split/1-tokenizer <base-sha> && git checkout <head-sha> -- src/tok.ts test/tok.test.ts && git commit -m 'split 1: tokenizer + tests'
+# slice 2 depends on slice 1 (stack on committed split/1-tokenizer, or land slice 1 into <base-sha> first and branch from updated base):
+git switch -c split/2-parser split/1-tokenizer && git checkout <head-sha> -- src/parser.ts test/parser.test.ts && git commit -m 'split 2: parser + tests'
+git switch -c split/3-docs <base-sha> && git checkout <head-sha> -- README.md docs/guide.md && git commit -m 'split 3: docs'
 ```
 
 If any single file, paired impl+test/trigger+generated group, or dependency cycle exceeds `--cap`, the output marks it `[BLOCKED: OVER CAP]` with a manual split or cycle-breaking suggestion, suppresses git commands, never edits or splits files silently, and exits with status `2`.

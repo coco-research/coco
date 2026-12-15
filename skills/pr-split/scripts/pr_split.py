@@ -7,13 +7,16 @@ Exit codes: 0 feasible, 1 usage/runtime/git error, 2 blocked/infeasible under --
 """
 
 import argparse
+import errno
 import os
 import pathlib
 import re
 import shlex
+import shutil
 import stat
 import subprocess
 import sys
+import tempfile
 
 DOC_EXTS = frozenset({".md", ".rst", ".txt", ".adoc"})
 
@@ -67,8 +70,8 @@ class _CLIParser(argparse.ArgumentParser):
         self.exit(EXIT_ERROR, f"{self.prog}: error: {message}\n")
 
 
-def _git_bytes(repo, args):
-    proc = subprocess.run(["git", "-C", str(repo), "-c", "core.quotePath=false", *args], capture_output=True)
+def _git_bytes(repo, args, *, env=None):
+    proc = subprocess.run(["git", "--no-optional-locks", "-C", str(repo), "-c", "core.quotePath=false", *args], capture_output=True, env=env)
     if proc.returncode != 0:
         raise RuntimeError(f"git {' '.join(args)} failed: {proc.stderr.decode('utf-8', errors='replace').strip()}")
     return proc.stdout
@@ -106,40 +109,77 @@ def _parse_z_diff(raw_bytes, *, is_status=False):
 
 
 def collect_untracked_files(repo):
-    """List excluded untracked files via read-only git status --porcelain -z."""
-    it, out = iter(_git_bytes(repo, ["status", "--porcelain", "-z", "--untracked-files=all"]).split(b"\x00")), []
-    for tok in it:
-        e = _dec(tok) if tok else ""
-        if e.startswith("?? "):
-            out.append(e[3:])
-        elif len(e) >= 2 and ("R" in e[:2] or "C" in e[:2]):
-            next(it, b"")
-    return sorted(out)
+    """List excluded untracked files without touching or refreshing the Git index."""
+    raw = _git_bytes(repo, ["ls-files", "--others", "--exclude-standard", "-z"])
+    return sorted(_dec(tok) for tok in raw.split(b"\x00") if tok)
+
+
+def _resolve_commit(repo, rev):
+    return _git_bytes(repo, ["rev-parse", "--verify", f"{rev}^{{commit}}"]).decode("utf-8").strip()
+
+
+def _merge_diff_inventories(numstat_items, status_items):
+    """Join --numstat -z and --name-status -z inventories strictly; fail closed on any mismatch."""
+    ns_map = {}
+    for x in numstat_items:
+        key = (x["path"], x["old_path"])
+        if key in ns_map:
+            raise RuntimeError(f"inconsistent git diff inventory: duplicate --numstat entry for {x['path']}")
+        ns_map[key] = x
+    stats, seen_st = [], set()
+    for st in status_items:
+        key = (st["path"], st["old_path"])
+        if key in seen_st:
+            raise RuntimeError(f"inconsistent git diff inventory: duplicate --name-status entry for {st['path']}")
+        seen_st.add(key)
+        ns = ns_map.pop(key, None)
+        if ns is None:
+            raise RuntimeError(f"inconsistent git diff inventory: missing --numstat entry for {st['path']}")
+        stats.append({**st, "add": ns["add"], "del": ns["del"], "total": ns["total"], "binary": ns["binary"]})
+    if ns_map:
+        extra = ", ".join(sorted(k[0] for k in ns_map))
+        raise RuntimeError(f"inconsistent git diff inventory: missing --name-status entry for {extra}")
+    return stats
 
 
 def collect_diff_stats(repo, range_spec=None, working_tree=False):
-    """Read changed file stats from git without mutating repository state."""
+    """Read changed file stats from git using immutable commit SHAs without mutating state."""
     if range_spec and range_spec.startswith("-"):
         raise ValueError(f"invalid range spec: {range_spec}")
     if working_tree or not range_spec:
-        spec, base, head = "HEAD", "HEAD", "WORKTREE"
+        base_sha, head_sha = _resolve_commit(repo, "HEAD"), "WORKTREE"
+        diff_args = [base_sha]
+    elif "..." in range_spec:
+        b, h = range_spec.split("...", 1)
+        left_sha, head_sha = _resolve_commit(repo, b or "HEAD"), _resolve_commit(repo, h or "HEAD")
+        mbs = [line.strip() for line in _git_bytes(repo, ["merge-base", "--all", left_sha, head_sha]).decode("utf-8").splitlines() if line.strip()]
+        if len(mbs) != 1:
+            raise RuntimeError(f"cannot determine unique merge-base for {range_spec} (found {len(mbs)})")
+        base_sha = mbs[0]
+        diff_args = [f"{base_sha}..{head_sha}"]
     elif ".." in range_spec:
-        sep = "..." if "..." in range_spec else ".."
-        base, head = range_spec.split(sep, 1)
-        spec = f"{base or 'HEAD'}{sep}{head or 'HEAD'}"
+        b, h = range_spec.split("..", 1)
+        base_sha, head_sha = _resolve_commit(repo, b or "HEAD"), _resolve_commit(repo, h or "HEAD")
+        diff_args = [f"{base_sha}..{head_sha}"]
     else:
-        base, head = range_spec, "HEAD"
-        spec = f"{base}..{head}"
+        base_sha, head_sha = _resolve_commit(repo, range_spec), _resolve_commit(repo, "HEAD")
+        diff_args = [f"{base_sha}..{head_sha}"]
     flags = ["diff", "--no-ext-diff", "--no-color", "-M"]
-    ns_map = {(x["path"], x["old_path"]): x for x in _parse_z_diff(_git_bytes(repo, [*flags, "--numstat", "-z", spec]))}
-    stats = []
-    for st in _parse_z_diff(_git_bytes(repo, [*flags, "--name-status", "-z", spec]), is_status=True):
-        ns = ns_map.pop((st["path"], st["old_path"]), None) or ns_map.pop((st["path"], None), None) or {"add": 0, "del": 0, "total": 0, "binary": False}
-        stats.append({**st, "add": ns["add"], "del": ns["del"], "total": ns["total"], "binary": ns["binary"]})
-    for ns in ns_map.values():
-        code = "R" if ns["old_path"] else "M"
-        stats.append({**ns, "status": code, "raw_status": code})
-    return stats, base or "HEAD", head or "HEAD"
+    if head_sha == "WORKTREE":
+        # Copy the index into a throwaway temp dir so git diff never refreshes the real .git/index.
+        idx_spec = os.environ.get("GIT_INDEX_FILE") or _dec(_git_bytes(repo, ["rev-parse", "--git-path", "index"])).strip()
+        real_idx = pathlib.Path(idx_spec) if os.path.isabs(idx_spec) else (pathlib.Path(repo) / idx_spec)
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            tmp_idx = pathlib.Path(tmp_dir) / "index"
+            if real_idx.is_file():
+                shutil.copy2(real_idx, tmp_idx)
+            env = {**os.environ, "GIT_INDEX_FILE": str(tmp_idx)}
+            ns_items = _parse_z_diff(_git_bytes(repo, [*flags, "--numstat", "-z", *diff_args], env=env))
+            st_items = _parse_z_diff(_git_bytes(repo, [*flags, "--name-status", "-z", *diff_args], env=env), is_status=True)
+    else:
+        ns_items = _parse_z_diff(_git_bytes(repo, [*flags, "--numstat", "-z", *diff_args]))
+        st_items = _parse_z_diff(_git_bytes(repo, [*flags, "--name-status", "-z", *diff_args]), is_status=True)
+    return _merge_diff_inventories(ns_items, st_items), base_sha, head_sha
 
 
 def is_test_file(path):
@@ -205,32 +245,56 @@ def _valid_rel(path):
     return None if (p is None or p.is_absolute() or any(x in ("", ".", "..") for x in p.parts)) else p
 
 
-def _safe_worktree_path(repo, rel_path):
+def _open_worktree_fd(repo, rel_path, *, directory=False):
+    """Open rel_path inside repo via step-by-step dir_fd + O_NOFOLLOW traversal (no TOCTOU)."""
     rel = _valid_rel(rel_path)
     if rel is None:
         return None, f"invalid repository path ({rel_path})"
-    repo_real = os.path.realpath(str(repo))
-    cur = pathlib.Path(repo_real)
-    for part in rel.parts:
-        cur = cur / part
-        if cur.is_symlink():
-            return None, f"symlink skipped ({rel_path})"
+    nofollow, o_dir = getattr(os, "O_NOFOLLOW", None), getattr(os, "O_DIRECTORY", None)
+    if nofollow is None or o_dir is None or os.open not in getattr(os, "supports_dir_fd", set()):
+        return None, f"safe dir_fd traversal unsupported on this platform ({rel_path})"
+    o_clo = getattr(os, "O_CLOEXEC", 0)
+    o_nb = getattr(os, "O_NONBLOCK", 0)
     try:
-        rc = os.path.relpath(os.path.realpath(str(cur)), repo_real)
-    except ValueError:
-        return None, f"path outside repository ({rel_path})"
-    return (None, f"path outside repository ({rel_path})") if (rc in (".", "..") or rc.startswith(".." + os.sep) or os.path.isabs(rc)) else (cur, None)
+        cur_fd = os.open(os.path.realpath(str(repo)), os.O_RDONLY | o_dir | o_clo)
+    except OSError:
+        return None, f"unreadable repository root ({rel_path})"
+    try:
+        for i, part in enumerate(rel.parts):
+            is_last = i == len(rel.parts) - 1
+            flags = os.O_RDONLY | nofollow | o_clo | (o_dir if (directory or not is_last) else o_nb)
+            try:
+                next_fd = os.open(part, flags, dir_fd=cur_fd)
+            except OSError as exc:
+                if exc.errno == errno.ENOENT:
+                    return None, f"missing path ({rel_path})"
+                if exc.errno == errno.ELOOP:
+                    return None, f"symlink skipped ({rel_path})"
+                if exc.errno == errno.ENOTDIR:
+                    try:
+                        if stat.S_ISLNK(os.lstat(part, dir_fd=cur_fd).st_mode):
+                            return None, f"symlink skipped ({rel_path})"
+                    except OSError:
+                        pass
+                return None, f"unreadable file ({rel_path})"
+            os.close(cur_fd)
+            cur_fd = next_fd
+        out_fd, cur_fd = cur_fd, -1
+        return out_fd, None
+    finally:
+        if cur_fd >= 0:
+            os.close(cur_fd)
 
 
 def _read_text_for_deps(repo, head_ref, path, *, max_bytes=None):
     """Read a regular in-repo UTF-8 file (<= max_bytes, no symlinks). Returns (text, err)."""
     limit = MAX_DEP_READ_BYTES if max_bytes is None else max_bytes
     if head_ref == "WORKTREE":
-        full, err = _safe_worktree_path(repo, path)
+        fd, err = _open_worktree_fd(repo, path)
         if err:
             return None, err
         try:
-            with os.fdopen(os.open(str(full), os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)), "rb") as fh:
+            with os.fdopen(fd, "rb") as fh:
                 st = os.fstat(fh.fileno())
                 if not stat.S_ISREG(st.st_mode):
                     return None, f"non-regular file ({path})"
@@ -242,7 +306,12 @@ def _read_text_for_deps(repo, head_ref, path, *, max_bytes=None):
             return None, f"invalid repository path ({path})"
         try:
             entries = [t for t in _git_bytes(repo, ["ls-tree", "-z", "-l", head_ref, "--", path]).split(b"\x00") if t]
-            fields = entries[0].split(b"\t", 1)[0].decode("utf-8", errors="replace").split() if entries and b"\t" in entries[0] else []
+            if len(entries) != 1 or b"\t" not in entries[0]:
+                return None, f"expected single exact git tree entry ({path})"
+            meta_b, entry_path_b = entries[0].split(b"\t", 1)
+            if _dec(entry_path_b) != path:
+                return None, f"git tree entry path mismatch ({path})"
+            fields = meta_b.decode("utf-8", errors="replace").split()
             if len(fields) < 4:
                 return None, f"missing git object ({path})"
             mode, obj_type, sha, size_s = fields[:4]
@@ -262,25 +331,47 @@ def _read_text_for_deps(repo, head_ref, path, *, max_bytes=None):
 
 
 def _detect_manifest_dirs(stats, repo=None, head_ref="HEAD"):
-    mdirs, ancs = set(), set()
+    mdirs, ancs, mnotes = set(), set(), []
     for s in stats:
         p = pathlib.PurePosixPath(s["path"])
         if p.name in PACKAGE_MANIFESTS and p.parent.as_posix() not in ("", "."):
             mdirs.add(p.parent.as_posix())
         ancs.update(a.as_posix() for a in p.parents if a.as_posix() not in ("", "."))
     if repo is None or not ancs:
-        return mdirs
+        return mdirs, mnotes
     if head_ref == "WORKTREE":
-        mdirs.update(a for a in sorted(ancs) if any((r := _safe_worktree_path(repo, f"{a}/{m}"))[1] is None and r[0].is_file() for m in PACKAGE_MANIFESTS))
-    elif safe_ancs := [f"{a}/" for a in sorted(ancs) if not a.startswith("-")]:
-        try:
-            for tok in _git_bytes(repo, ["ls-tree", "-z", "--name-only", head_ref, "--", *safe_ancs]).split(b"\x00"):
-                p = pathlib.PurePosixPath(_dec(tok)) if tok else None
-                if p and p.name in PACKAGE_MANIFESTS and p.parent.as_posix() not in ("", "."):
-                    mdirs.add(p.parent.as_posix())
-        except RuntimeError:
-            pass
-    return mdirs
+        nofollow, o_clo, o_nb = getattr(os, "O_NOFOLLOW", 0), getattr(os, "O_CLOEXEC", 0), getattr(os, "O_NONBLOCK", 0)
+        for a in sorted(ancs):
+            dir_fd, err = _open_worktree_fd(repo, a, directory=True)
+            if err:
+                if not err.startswith("missing path "):
+                    mnotes.append(f"Package manifest lookup skipped for {a}: {err}; using diff paths and layout conventions.")
+                continue
+            try:
+                for m in PACKAGE_MANIFESTS:
+                    try:
+                        mfd = os.open(m, os.O_RDONLY | nofollow | o_clo | o_nb, dir_fd=dir_fd)
+                    except OSError:
+                        continue
+                    try:
+                        if stat.S_ISREG(os.fstat(mfd).st_mode):
+                            mdirs.add(a)
+                            break
+                    finally:
+                        os.close(mfd)
+            finally:
+                os.close(dir_fd)
+    else:
+        valid_ancs = [f"{a}/" for a in sorted(ancs) if _valid_rel(a) is not None]
+        if valid_ancs:
+            try:
+                for tok in _git_bytes(repo, ["ls-tree", "-z", "--name-only", head_ref, "--", *valid_ancs]).split(b"\x00"):
+                    p = pathlib.PurePosixPath(_dec(tok)) if tok else None
+                    if p and p.name in PACKAGE_MANIFESTS and p.parent.as_posix() not in ("", "."):
+                        mdirs.add(p.parent.as_posix())
+            except RuntimeError as exc:
+                mnotes.append(f"Package manifest lookup failed at {head_ref}: {exc}; using diff paths and layout conventions.")
+    return mdirs, mnotes
 
 
 def resolve_package_scope(path, manifest_dirs=()):
@@ -297,7 +388,7 @@ def resolve_package_scope(path, manifest_dirs=()):
 
 def _build_units(stats, repo=None, head_ref="HEAD"):
     """Group files into package-scoped atomic units, flagging ambiguous or unpaired files."""
-    mdirs, notes = _detect_manifest_dirs(stats, repo=repo, head_ref=head_ref), []
+    mdirs, notes = _detect_manifest_dirs(stats, repo=repo, head_ref=head_ref)
     stats = [{"old_path": None, "status": "M", "raw_status": s.get("status", "M"), **s, "package": resolve_package_scope(s["path"], mdirs)} for s in stats]
     generated = [s for s in stats if is_generated_file(s["path"])]
     tests = [s for s in stats if not is_generated_file(s["path"]) and is_test_file(s["path"])]
@@ -371,8 +462,8 @@ def _build_units(stats, repo=None, head_ref="HEAD"):
         }
         doc_units.append(du)
 
-    # Attach generated files ONLY to an unambiguous trigger in the same package scope
-    non_gen, orphan_gen = [u for u in (*units, *doc_units) if u["kind"] in ("code", "docs")], {}
+    # Attach generated files ONLY to a known trigger in the same package scope
+    orphan_gen = {}
     for g in generated:
         pkg, g_name = g["package"], pathlib.PurePosixPath(g["path"]).name
         sc, ln = pkg or "<root>", g_name.lower()
@@ -384,8 +475,8 @@ def _build_units(stats, repo=None, head_ref="HEAD"):
             cands = list(impl_by_stem.get((pkg, gen_stem), ()))
             empty, ambig = f"no matching '{gen_stem}' source changed in this scope", f"matches: {', '.join(sorted(u['files'][0]['path'] for u in cands))}"
         else:
-            cands = non_gen if pkg == "" else [u for u in non_gen if u["package"] == pkg or u["package"].startswith(pkg + "/")]
-            empty, ambig = "no triggering change in this scope", f"{len(cands)} possible triggering units — keep it with the slice that regenerates it"
+            cands = []
+            empty, ambig = "no explicit trigger mapping — keep it with the slice that regenerates it", ""
         if len(cands) == 1:
             cands[0]["files"].append(g)
             cands[0]["has_generated"] = True
@@ -673,6 +764,7 @@ def format_plan(plan, base_ref, head_ref):
         lines.append("# Commit your working tree to a temporary branch (or create a commit/stash ref), then re-run pr_split.py <base>..<temp-ref> to print isolated slice commands.")
     else:
         lines.append("# Git commands (printed only; none executed):")
+        lines.append("# Prerequisite: start from a clean working tree and index; each command commits its slice cleanly before switching.")
         anc = {}
         for sl in slices:
             deps = sl["depends_on"]
@@ -682,9 +774,9 @@ def format_plan(plan, base_ref, head_ref):
             if len(prereqs) == 1:
                 pr_sl = slices[prereqs[0] - 1]
                 eff_base = f"split/{pr_sl['index']}-{pr_sl['slug']}"
-                lines.append(f"# slice {sl['index']} depends on slice {pr_sl['index']} (stack on {eff_base}, or land slice {pr_sl['index']} into {base_ref} first and branch from updated {base_ref}):")
+                lines.append(f"# slice {sl['index']} depends on slice {pr_sl['index']} (stack on committed {eff_base}, or land slice {pr_sl['index']} into {base_ref} first and branch from updated base):")
             elif len(prereqs) > 1:
-                lines.append(f"# prerequisite: land slices {', '.join(map(str, prereqs))} into {base_ref} first (multiple independent prerequisites), then branch from updated {base_ref}:")
+                lines.append(f"# prerequisite: land slices {', '.join(map(str, prereqs))} into {base_ref} first (multiple independent prerequisites), then branch from updated base:")
             rm_p = sorted({f["path"] for f in sl["files"] if f.get("status") == "D"} | {f["old_path"] for f in sl["files"] if f.get("status") == "R" and f.get("old_path")})
             co_p = sorted({f["path"] for f in sl["files"] if f.get("status") != "D"})
             parts = [f"git switch -c {shlex.quote(branch)} {shlex.quote(eff_base)}"]
@@ -692,6 +784,8 @@ def format_plan(plan, base_ref, head_ref):
                 parts.append("git rm -- " + " ".join(shlex.quote(p) for p in rm_p))
             if co_p:
                 parts.append(f"git checkout {shlex.quote(head_ref)} -- " + " ".join(shlex.quote(p) for p in co_p))
+            msg = f"split {sl['index']}: {sl['title']}"
+            parts.append(f"git commit -m {shlex.quote(msg)}")
             lines.append(" && ".join(parts))
     return "\n".join(lines)
 

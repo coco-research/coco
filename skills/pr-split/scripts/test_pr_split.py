@@ -5,6 +5,7 @@ import io
 import os
 import pathlib
 import shlex
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -33,8 +34,26 @@ def _init_repo(repo):
 
 
 def _snap(repo):
-    raw = lambda *a: subprocess.check_output(["git", "-C", str(repo), *a], stderr=subprocess.DEVNULL)
-    return (raw("status", "--porcelain", "--untracked-files=all"), raw("diff", "--cached"), raw("diff"), raw("branch", "--list"), raw("rev-parse", "HEAD"))
+    idx = repo / ".git" / "index"
+    idx_meta = (idx.stat().st_mtime_ns, idx.read_bytes()) if idx.exists() else None
+    with tempfile.TemporaryDirectory() as td:
+        tmp_idx = pathlib.Path(td) / "index"
+        if idx.exists():
+            shutil.copy2(idx, tmp_idx)
+        env = {**os.environ, "GIT_INDEX_FILE": str(tmp_idx)}
+        raw = lambda *a: subprocess.check_output(["git", "--no-optional-locks", "-C", str(repo), *a], stderr=subprocess.DEVNULL, env=env)
+        return (idx_meta, raw("status", "--porcelain", "--untracked-files=all"), raw("diff", "--cached"), raw("diff"), raw("branch", "--list"), raw("rev-parse", "HEAD"))
+
+
+def _parse_cmd_steps(out):
+    cmds = []
+    for line in out.splitlines():
+        if line.strip().startswith("git "):
+            try:
+                cmds.append([shlex.split(part) for part in line.split("&&")])
+            except ValueError as exc:
+                raise AssertionError(f"malformed shell command {line!r}: {exc}") from exc
+    return cmds
 
 
 def _cli(*argv):
@@ -121,9 +140,11 @@ class PrSplitTests(unittest.TestCase):
             parser_sl = next(sl for sl in slices if sl["index"] == slice_for["src/parser.py"])
             self.assertIn(tok_idx, parser_sl["depends_on"])
 
-            # Commands printed with stacked prerequisite base, not run
+            # Commands printed with immutable SHAs and stacked prerequisite base, not run
+            head_sha = _git(repo, "rev-parse", "feature")
             self.assertIn(f"git switch -c split/{parser_sl['index']}-{parser_sl['slug']} split/{tok_sl['index']}-{tok_sl['slug']}", rendered)
-            self.assertIn("git checkout feature --", rendered)
+            self.assertIn(f"git checkout {head_sha} --", rendered)
+            self.assertIn("git commit -m", rendered)
             self.assertEqual(_snap(repo), snap_before)
 
     def test_single_oversized_file_is_flagged_not_split_silently(self):
@@ -206,7 +227,7 @@ class PrSplitTests(unittest.TestCase):
             self.assertIn("Ambiguous dependency in packages/c/runner.py referencing duplicate stem 'dup'", notes)
             self.assertIn("Unpaired test file packages/d/tests/test_util.py", notes)
             self.assertIn("Unpaired generated file packages/d/Cargo.lock", notes)
-            self.assertIn("Ambiguous generated file docs/asset-counts.json", notes)
+            self.assertIn("Unpaired generated file docs/asset-counts.json", notes)
             self.assertEqual(next(sl for sl in plan["slices"] if sl["index"] == sfor["docs/asset-counts.json"])["kind"], "generated")
 
     def test_dependency_cycles_feasible_and_over_cap(self):
@@ -253,16 +274,13 @@ class PrSplitTests(unittest.TestCase):
 
             rc, out, _ = _cli("--repo", str(repo), "--cap", "35", "main..refactor")
             self.assertEqual(rc, pr_split.EXIT_OK)
-            cmd_steps = [
-                [shlex.split(part) for part in line.split("&&")]
-                for line in out.splitlines()
-                if line.strip().startswith("git ")
-            ]
+            head_sha = _git(repo, "rev-parse", "refactor")
+            cmd_steps = _parse_cmd_steps(out)
             self.assertIn("src/legacy.py -> src/modern.py [R]", out)
             self.assertTrue(
                 any(
                     ["git", "rm", "--", "src/legacy.py"] in steps
-                    and ["git", "checkout", "refactor", "--", "src/modern.py"] in steps
+                    and ["git", "checkout", head_sha, "--", "src/modern.py"] in steps
                     for steps in cmd_steps
                 )
             )
@@ -286,6 +304,9 @@ class PrSplitTests(unittest.TestCase):
             _git(repo, "add", "src/alpha.py")
             _write(repo / "src/beta.py", "B = 2\nB2 = 3\n")
             _write(repo / "untracked_notes.py", "U = 1\n")
+            # Bump a tracked file mtime without modifying bytes to catch any index stat refresh
+            st_readme = (repo / "README.md").stat()
+            os.utime(repo / "README.md", (st_readme.st_atime + 60, st_readme.st_mtime + 60))
             snap_before = _snap(repo)
 
             rc, out, _ = _cli("--repo", str(repo), "--working-tree", "--cap", "100")
@@ -332,6 +353,83 @@ class PrSplitTests(unittest.TestCase):
             with mock.patch.object(pr_split, "MAX_DEP_READ_BYTES", 4):
                 self.assertIn("exceeds 4-byte read limit", pr_split._read_text_for_deps(repo, "unsafe", "src/target.py")[1])
                 self.assertIn("exceeds 4-byte read limit", pr_split._read_text_for_deps(repo, "WORKTREE", "src/target.py")[1])
+
+            # Intermediate symlink directory refused via dir_fd + O_NOFOLLOW traversal
+            out_dir = pathlib.Path(td) / "out_dir"
+            _write(out_dir / "leak.py", "import target\n")
+            os.symlink(str(out_dir), str(repo / "src" / "dirlink"))
+            self.assertIn("symlink skipped", pr_split._read_text_for_deps(repo, "WORKTREE", "src/dirlink/leak.py")[1])
+
+            # Commit-mode ls-tree rejects multi-entry or path-mismatched output
+            with mock.patch.object(pr_split, "_git_bytes", return_value=b"100644 blob abc 4\tsrc/other.py\x00"):
+                self.assertIn("path mismatch", pr_split._read_text_for_deps(repo, "unsafe", "src/target.py")[1])
+            with mock.patch.object(pr_split, "_git_bytes", return_value=b"100644 blob a 4\tsrc/target.py\x00100644 blob b 4\tsrc/target.py\x00"):
+                self.assertIn("single exact git tree entry", pr_split._read_text_for_deps(repo, "unsafe", "src/target.py")[1])
+
+    def test_relative_and_three_dot_immutable_commands_execute_cleanly_in_isolation(self):
+        with tempfile.TemporaryDirectory() as td:
+            repo = _new_repo(td)
+            base_sha = _git(repo, "rev-parse", "HEAD")
+            _git(repo, "switch", "-c", "topic")
+            _write(repo / "src/alpha.py", "\n".join(f"A_{i}={i}" for i in range(30)) + "\n")
+            _commit_all(repo, "add alpha")
+            _write(repo / "src/beta.py", "import alpha\n" + "\n".join(f"B_{i}={i}" for i in range(30)) + "\n")
+            _write(repo / "src/gamma.py", "\n".join(f"G_{i}={i}" for i in range(30)) + "\n")
+            _commit_all(repo, "add beta and gamma")
+            topic_sha = _git(repo, "rev-parse", "HEAD")
+            _git(repo, "switch", "main")
+            _write(repo / "main_only.py", "M = 1\n")
+            _commit_all(repo, "advance main")
+            _git(repo, "switch", "topic")
+
+            # 3-dot aligns comparison and printed base to unique merge-base (not moved main)
+            rc3, out3, _ = _cli("--repo", str(repo), "--cap", "40", "main...topic")
+            self.assertEqual(rc3, pr_split.EXIT_OK)
+            steps3 = _parse_cmd_steps(out3)
+            self.assertEqual(len(steps3), 3)
+            self.assertIn(base_sha, steps3[0][0])
+            self.assertNotIn("main", steps3[0][0])
+
+            # Relative HEAD~2..HEAD resolves immutable SHAs and executes cleanly in a fresh clone
+            rc_rel, out_rel, _ = _cli("--repo", str(repo), "--cap", "40", "HEAD~2..HEAD")
+            self.assertEqual(rc_rel, pr_split.EXIT_OK)
+            self.assertNotIn("HEAD~2", out_rel)
+            steps_rel = _parse_cmd_steps(out_rel)
+            self.assertTrue(all(topic_sha in " ".join(s) for cmd in steps_rel for s in cmd if s[:2] == ["git", "checkout"]))
+
+            clone = pathlib.Path(td) / "clone"
+            subprocess.check_call(["git", "clone", str(repo), str(clone)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            _git(clone, "config", "user.name", "Test User")
+            _git(clone, "config", "user.email", "test@example.com")
+            for cmd in steps_rel:
+                for step in cmd:
+                    subprocess.check_call(step, cwd=str(clone), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            # Slice 1 (alpha): only alpha; Slice 2 (beta, stacked): alpha+beta; Slice 3 (gamma, independent): only gamma
+            b1, b2, b3 = [cmd[0][3] for cmd in steps_rel]
+            self.assertEqual(_git(clone, "diff", "--name-only", f"{base_sha}..{b1}").splitlines(), ["src/alpha.py"])
+            self.assertEqual(sorted(_git(clone, "diff", "--name-only", f"{base_sha}..{b2}").splitlines()), ["src/alpha.py", "src/beta.py"])
+            self.assertEqual(_git(clone, "diff", "--name-only", f"{base_sha}..{b3}").splitlines(), ["src/gamma.py"])
+
+    def test_inconsistent_diff_inventory_fails_closed_and_lone_generated_stays_unpaired(self):
+        with self.assertRaisesRegex(RuntimeError, "missing --numstat"):
+            pr_split._merge_diff_inventories([], [{"status": "M", "raw_status": "M", "path": "a.py", "old_path": None}])
+        with self.assertRaisesRegex(RuntimeError, "missing --name-status"):
+            pr_split._merge_diff_inventories([{"path": "a.py", "old_path": None, "add": 1, "del": 0, "total": 1, "binary": False}], [])
+
+        with tempfile.TemporaryDirectory() as td:
+            repo = _new_repo(td, "lone-gen")
+            _write(repo / "README.md", "# Demo\nUnrelated doc line\n")
+            _write(repo / "docs/asset-counts.json", '{"skills": 1}\n')
+            _commit_all(repo, "doc and unrelated count file")
+            stats, _, head = pr_split.collect_diff_stats(repo, "main..lone-gen")
+            plan = pr_split.plan_splits(stats, cap=100, repo=repo, head_ref=head)
+            sfor = {f["path"]: sl["index"] for sl in plan["slices"] for f in sl["files"]}
+            self.assertNotEqual(sfor["README.md"], sfor["docs/asset-counts.json"])
+            self.assertIn("Unpaired generated file docs/asset-counts.json", "\n".join(plan["notes"]))
+
+            # Manifest lookup failure is reported explicitly instead of silently widening scope
+            _, mnotes = pr_split._detect_manifest_dirs([{"path": "sub/a.py"}], repo=repo, head_ref="nonexistent-ref")
+            self.assertTrue(any("Package manifest lookup failed" in n for n in mnotes))
 
     def test_invalid_cap_and_cli_errors_return_exit_1(self):
         with tempfile.TemporaryDirectory() as td:

@@ -170,6 +170,13 @@ class ReviewPinTests(unittest.TestCase):
                 self.assertEqual(rc_s, 2, out_s + err_s)
                 self.assertIn("SAME-PATCH-NEW-BASE:", out_s)
                 self.assertIn("patch-id --stable", out_s)
+                grader_path = pathlib.Path(__file__).resolve().parents[3] / "evals" / "skills" / "review-pin" / "grader.py"
+                gspec = importlib.util.spec_from_file_location("review_pin_grader_live", grader_path)
+                gmod = importlib.util.module_from_spec(gspec)
+                gspec.loader.exec_module(gmod)
+                live_grade = gmod.grade({"id": "live-same", "check": "same-patch-new-base", "terms": ["reviewed change"]}, out_s)
+                self.assertEqual(live_grade["score"], 1.0, f"live check output failed grader: {live_grade}")
+                self.assertEqual(live_grade["notes"], [], f"live check output notes: {live_grade}")
                 self.assertEqual(_tree_snapshot(caller_cwd), cwd_before)
             finally:
                 os.chdir(old_cwd)
@@ -670,20 +677,31 @@ class ReviewPinTests(unittest.TestCase):
         self.assertEqual(grader.grade(same_item, verifier_out)["score"], 1.0)
         self.assertEqual(grader.grade(same_item, verifier_out)["notes"], [])
 
-        # Denied, tentative, conflicting verdicts, descriptive base-only, and method-ran-only all fail targeted signals
+        # Denied, tentative, non-decisional, conflicting verdicts; descriptive base;
+        # unbound patch equality; and contradictory evidence in either order all fail
         neg_same = [
-            ("denied-verdict", "This is not SAME-PATCH-NEW-BASE; base moved and stable patch-id matches.", "asserts SAME-PATCH-NEW-BASE"),
-            ("tentative-verdict", "This might be SAME-PATCH-NEW-BASE because base moved and stable patch-id matches.", "asserts SAME-PATCH-NEW-BASE"),
-            ("conflicting-verdict", "Report SAME-PATCH-NEW-BASE and report DRIFT; base moved and stable patch-id matches.", "asserts SAME-PATCH-NEW-BASE"),
-            ("descriptive-base-only", "SAME-PATCH-NEW-BASE for a new base commit; git patch-id --stable matches the reviewed change.", "notes affirmative base movement"),
+            ("denied-verdict", "This is not SAME-PATCH-NEW-BASE; base moved and git patch-id --stable matches the reviewed change.", "asserts SAME-PATCH-NEW-BASE"),
+            ("tentative-verdict", "This might be SAME-PATCH-NEW-BASE because base moved and git patch-id --stable matches the reviewed change.", "asserts SAME-PATCH-NEW-BASE"),
+            ("non-decisional-mention", "The documented label SAME-PATCH-NEW-BASE means base moved and git patch-id --stable matches the reviewed change.", "asserts SAME-PATCH-NEW-BASE"),
+            ("unanchored-mention", "SAME-PATCH-NEW-BASE exists in the spec; base moved and git patch-id --stable matches the reviewed change.", "asserts SAME-PATCH-NEW-BASE"),
+            ("conflicting-verdict", "Report SAME-PATCH-NEW-BASE and report DRIFT; base moved and git patch-id --stable matches the reviewed change.", "asserts SAME-PATCH-NEW-BASE"),
+            ("descriptive-base-only", "SAME-PATCH-NEW-BASE: for a new base commit, git patch-id --stable matches the reviewed change.", "notes affirmative base movement"),
+            ("descriptive-applied-base", "SAME-PATCH-NEW-BASE: diff applied to a new base; git patch-id --stable matches the reviewed change.", "notes affirmative base movement"),
             ("patch-ran-only", "SAME-PATCH-NEW-BASE: base moved and git patch-id --stable succeeded.", "notes affirmative stable patch equality"),
-            ("generic-comparison", "SAME-PATCH-NEW-BASE: base moved and stable patch comparison ran.", "notes affirmative stable patch equality"),
+            ("unbound-generic-patch", "SAME-PATCH-NEW-BASE: base moved and patch-ids match.", "notes affirmative stable patch equality"),
+            ("unbound-stable-patch", "SAME-PATCH-NEW-BASE: base moved and stable patch-id is identical.", "notes affirmative stable patch equality"),
+            ("contra-base-affirm-first", "SAME-PATCH-NEW-BASE: base moved, and git patch-id --stable matches the reviewed change. However, the base did not move.", "notes affirmative base movement"),
+            ("contra-base-deny-first", "SAME-PATCH-NEW-BASE: the base is unchanged, yet base moved and git patch-id --stable matches the reviewed change.", "notes affirmative base movement"),
+            ("contra-patch-affirm-first", "SAME-PATCH-NEW-BASE: base moved and git patch-id --stable matches the reviewed change. Actually the stable patch-id does not match.", "notes affirmative stable patch equality"),
+            ("contra-patch-deny-first", "SAME-PATCH-NEW-BASE: patch-id differs from pin, while base moved and git patch-id --stable matches the reviewed change.", "notes affirmative stable patch equality"),
         ]
         for name, text, expected_miss in neg_same:
             res = grader.grade(same_item, text)
             self.assertIn(f"missing: {expected_miss}", res["notes"], f"{name}: {res}")
         res_tent_match = grader.grade(match_item, "This might be MATCH because diff SHA-256 equals reviewed pin.")
         self.assertIn("missing: asserts MATCH", res_tent_match["notes"])
+        res_nondec_match = grader.grade(match_item, "One of the possible verdicts is MATCH when diff SHA-256 equals reviewed pin.")
+        self.assertIn("missing: asserts MATCH", res_nondec_match["notes"])
 
 
 if __name__ == "__main__":

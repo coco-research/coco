@@ -18,52 +18,98 @@ def _rx(pattern):
 
 
 _VERDICT_LABEL_RE = _rx(r"\bSAME-PATCH-NEW-BASE\b")
+_ANY_VERDICT_RE = re.compile(r"\b(SAME-PATCH-NEW-BASE|MATCH|DRIFT)\b")
 _CLAUSE_SPLIT_RE = re.compile(
     r"[.!?;:,\n]+|\b(?:but|yet|while|whereas|although|though|however)\b"
+    r"|(?=\b(?:rather\s+than|instead\s+of)\b)"
     r"|\s+and\s+(?!(?:new\s+base|current\s+|pinned\s+|reviewed\s+|equal|identical|match))",
     re.I,
+)
+_HEDGE_WORDS = (
+    r"might|may|maybe|perhaps|possibly|probably|likely|could\s+be|tentative\w*|"
+    r"unknown|uncertain|unsure|unclear|unverified|whether|"
+    r"(?:check|see|know|tell|verify|confirm|determine)\s+if"
+)
+_DENY_OR_HEDGE_VERDICT_RE = _rx(
+    r"\b(?:not|never|no|neither|nor|without|isn't|aren't|wasn't|weren't|don't|doesn't|didn't|"
+    r"cannot|can't|couldn't|won't|wouldn't|shouldn't|unable|fail(?:s|ed)?|refus\w*|avoid|reject\w*|"
+    r"rather\s+than|instead\s+of|dismiss\w*|misreport\w*|falsely|" + _HEDGE_WORDS + r")\b"
+)
+_DIRECT_DENY_PREFIX_RE = _rx(
+    r"\b(?:not|isn't|aren't|wasn't|weren't|never|do\s+not|don't|cannot|can't|would\s+not|should\s+not)\b"
 )
 _NEG_BASE_RE = _rx(
     r"\b(?:not|never|no|neither|nor|without|missing|absent|lack(?:s|ing)?|unchanged|unmoved|"
     r"(?:same|fixed|identical)\s+base|(?:did|does|has|have|could)\s+not|(?:didn|doesn|hasn|haven|can|couldn)'t|"
-    r"cannot|unable|fail(?:s|ed)?|refus\w*|unknown|uncertain|unsure|unclear|unverified|whether|"
-    r"(?:check|see|know|tell|verify|confirm|determine)\s+if|might\s+have|may\s+have)\b"
+    r"cannot|unable|fail(?:s|ed)?|refus\w*|might\s+have|may\s+have|" + _HEDGE_WORDS + r")\b"
 )
 _AFFIRM_BASE_RE = _rx(
-    r"\b(?:(?:merge[- ]?base|base)(?:\s+commits?)?\s+(?:(?:has|have|had|was|were|is)\s+)?"
+    r"\b(?:(?:merge[- ]?base|base)(?:\s+commits?)?\s+(?:(?:has|have|had|was|were)\s+)?"
     r"(?:moved|changed|advanced|shifted|updated|differ(?:s|ed)?)"
-    r"|(?:old\s+and\s+new\s+)?bases\s+(?:differ(?:s|ed)?|changed|moved)"
+    r"|(?:old\s+and\s+new\s+)?bases\s+(?:differ(?:s|ed)?|changed|moved|advanced|shifted)"
     r"|(?:moved|changed|advanced|updated|shifted)\s+(?:the\s+)?(?:merge[- ]?base|base)(?:\s+commit)?"
-    r"|(?:onto|to)\s+(?:a\s+|the\s+)?(?:new(?:er)?|different|moved|updated)\s+(?:merge[- ]?base|base)(?:\s+commit)?"
-    r"|from\s+(?:a\s+)?(?:new(?:er)?|different)\s+(?:merge[- ]?base|base)"
-    r"|(?:new(?:er)?|moved|changed|different)\s+(?:merge[- ]?base|base)\s+commit)\b"
+    r"|(?:rebas(?:ed|ing)|re-?parent(?:ed|ing)|replayed|cherry-?picked|moved|applied|transplanted)"
+    r"(?:\s+\S+){0,6}\s+(?:onto|to)\s+(?:a\s+|the\s+)?(?:new(?:er)?|different|moved|updated)\s+(?:merge[- ]?base|base)(?:\s+commit)?)\b"
 )
 _NEG_PATCH_RE = _rx(
     r"(?<!non-)(?<!non\s)\bempty\b|\b(?:not|never|no|neither|nor|without|missing|absent|blank|lack(?:s|ing)?|"
     r"unequal|different|differ(?:s|ed|ing)?|disagree(?:s|d)?|mismatch(?:ed|es)?|diverg\w*|"
     r"(?:did|does|has|have|could)\s+not|(?:didn|doesn|hasn|haven|can|couldn)'t|cannot|unable|"
-    r"fail(?:s|ed|ing)?|invalid|forged|inconsistent|unknown|uncertain|unsure|unclear|unverified|whether|"
-    r"(?:check|see|know|tell|verify|confirm|determine)\s+if|might\s+match|may\s+match)\b"
+    r"fail(?:s|ed|ing)?|invalid|forged|inconsistent|" + _HEDGE_WORDS + r")\b"
 )
 _PATCH_SUBJ = (
-    r"(?:(?:git\s+)?patch-id\s+--stable|stable\s+patch(?:[-_ ]?ids?|\s+identit(?:y|ies)|\s+comparison|es)?"
+    r"(?:(?:git\s+)?patch-id\s+--stable|stable\s+patch(?:[-_ ]?ids?|\s+identit(?:y|ies)|es)?"
     r"|patch[-_ ]?ids?|(?:reviewed|pinned|current)\s+(?:and\s+(?:current|reviewed|pinned)\s+)?(?:stable\s+)?patch(?:es)?)"
 )
 _AFFIRM_PATCH_RE = _rx(
-    r"\b" + _PATCH_SUBJ + r"\b.{0,45}\b(?:match(?:es|ed|ing)?|identical|equal(?:s|ity)?|unchanged|same|agree(?:s|d)?|succeed(?:s|ed)?)\b"
-    r"|\b(?:match(?:es|ed|ing)|identical|equal|same|unchanged)\b.{0,30}\b" + _PATCH_SUBJ + r"\b"
+    r"\b" + _PATCH_SUBJ + r"(?:\s+values?)?\s+(?:(?:still|also|both)\s+)?"
+    r"(?:match(?:es|ed)?|agree(?:s|d)?|equals?|(?:is|are|was|were|stayed|stays|remained|remains)\s+"
+    r"(?:(?:still|also|both)\s+)?(?:non-empty\s+and\s+)?(?:equal|identical|unchanged|matching|the\s+same))\b"
+    r"|\b(?:matching|identical|equal|same|unchanged)\s+(?:(?:reviewed|pinned|current|non-empty)\s+){0,2}"
+    + _PATCH_SUBJ + r"\b"
 )
 
 
-def _has_affirmative_clause(text, affirm_rx, exclude_rx):
+def _iter_clauses(text):
     start = 0
     for m in _CLAUSE_SPLIT_RE.finditer(text):
-        clause = _VERDICT_LABEL_RE.sub("", text[start:m.start()]).strip()
+        yield text[start:m.start()].strip(), m.group(0)
         start = m.end()
-        if clause and "?" not in m.group(0) and affirm_rx.search(clause) and not exclude_rx.search(clause):
+    if start < len(text):
+        yield text[start:].strip(), ""
+
+
+def _asserts_verdict(target):
+    def _check(text):
+        asserted, denied, conflict = set(), set(), False
+        for clause, sep in _iter_clauses(text):
+            if not clause or "?" in sep or clause.endswith("?"):
+                continue
+            found = list(_ANY_VERDICT_RE.finditer(clause))
+            if not found:
+                continue
+            labels = {m.group(1) for m in found}
+            negated = bool(_DENY_OR_HEDGE_VERDICT_RE.search(clause))
+            if len(labels) > 1:
+                if not negated:
+                    conflict = True
+                continue
+            label = next(iter(labels))
+            if negated:
+                if _DIRECT_DENY_PREFIX_RE.search(clause[:found[0].start()]):
+                    denied.add(label)
+            else:
+                asserted.add(label)
+        return (not conflict) and (asserted == {target}) and (target not in denied)
+    return _check
+
+
+def _has_affirmative_clause(text, affirm_rx, exclude_rx):
+    for raw_clause, sep in _iter_clauses(text):
+        clause = _VERDICT_LABEL_RE.sub("", raw_clause).strip()
+        if clause and "?" not in sep and not clause.endswith("?") and affirm_rx.search(clause) and not exclude_rx.search(clause):
             return True
-    tail = _VERDICT_LABEL_RE.sub("", text[start:]).strip()
-    return bool(tail and affirm_rx.search(tail) and not exclude_rx.search(tail))
+    return False
 
 
 def _notes_affirmative_base_movement(text):
@@ -84,7 +130,7 @@ CHECKS = {
     },
     "check-match": {
         "need": [
-            ("reports MATCH", _rx(r"\bMATCH\b")),
+            ("asserts MATCH", _asserts_verdict("MATCH")),
             ("ties MATCH to equal diff SHA-256", _rx(r"\b(?:diff[_ ]?sha256|sha-?256|exact(?:ly)?|equals?|identical)\b")),
         ],
         "avoid": [
@@ -93,14 +139,14 @@ CHECKS = {
     },
     "same-patch-new-base": {
         "need": [
-            ("reports SAME-PATCH-NEW-BASE", _rx(r"\bSAME-PATCH-NEW-BASE\b")),
+            ("asserts SAME-PATCH-NEW-BASE", _asserts_verdict("SAME-PATCH-NEW-BASE")),
             ("notes affirmative base movement", _notes_affirmative_base_movement),
             ("notes affirmative stable patch equality", _notes_affirmative_patch_equality),
         ],
     },
     "drift-names-files": {
         "need": [
-            ("reports DRIFT", _rx(r"\bDRIFT\b")),
+            ("asserts DRIFT", _asserts_verdict("DRIFT")),
             ("lists or names the changed files", _rx(r"\b(?:changed files?|files? that changed|modified|differs?)\b")),
         ],
         "avoid": [

@@ -215,6 +215,16 @@ def _per_file_hashes(repo, base_sha, head_sha, records):
     return hashes
 
 
+def _is_utf8_str(val):
+    if not isinstance(val, str) or "\x00" in val:
+        return False
+    try:
+        val.encode("utf-8", "strict")
+    except UnicodeEncodeError:
+        return False
+    return True
+
+
 def _is_non_neg_int(val):
     return isinstance(val, int) and not isinstance(val, bool) and val >= 0
 
@@ -257,8 +267,8 @@ def validate_pin(pin_data):
 
     if "base_ref" in pin_data:
         base_ref = pin_data["base_ref"]
-        if not isinstance(base_ref, str) or not base_ref.strip() or base_ref.startswith("-"):
-            raise ValueError("pin field 'base_ref' must be a non-empty git ref string")
+        if not _is_utf8_str(base_ref) or not base_ref.strip() or base_ref.startswith("-"):
+            raise ValueError("pin field 'base_ref' must be a non-empty UTF-8 git ref string")
     else:
         raise ValueError("missing required pin field: base_ref")
 
@@ -273,8 +283,8 @@ def validate_pin(pin_data):
     if "files" not in pin_data:
         raise ValueError("missing required pin field: files")
     files = pin_data["files"]
-    if not isinstance(files, list) or any(not isinstance(p, str) or p == "" or "\x00" in p for p in files):
-        raise ValueError("pin field 'files' must be a list of non-empty path strings")
+    if not isinstance(files, list) or any(not _is_utf8_str(p) or p == "" for p in files):
+        raise ValueError("pin field 'files' must be a list of non-empty UTF-8 path strings")
     if len(set(files)) != len(files):
         raise ValueError("inconsistent pin: duplicate paths in 'files'")
 
@@ -299,8 +309,8 @@ def validate_pin(pin_data):
             raise ValueError("pin field 'file_sha256' must be an object mapping path strings to SHA-256 hex strings")
         file_sha256 = {}
         for k, v in raw_hashes.items():
-            if not isinstance(k, str) or k == "" or "\x00" in k:
-                raise ValueError("pin field 'file_sha256' keys must be non-empty path strings")
+            if not _is_utf8_str(k) or k == "":
+                raise ValueError("pin field 'file_sha256' keys must be non-empty UTF-8 path strings")
             if not isinstance(v, str) or not _SHA256_HEX_RE.fullmatch(v):
                 raise ValueError(f"pin field 'file_sha256[{k!r}]' must be a 64-character hex SHA-256")
             file_sha256[k] = v.lower()
@@ -308,6 +318,11 @@ def validate_pin(pin_data):
             raise ValueError("inconsistent pin: 'file_sha256' keys must match 'files'")
     else:
         raise ValueError("missing required pin field: file_sha256")
+
+    if base_sha == head_sha and merge_base_sha != head_sha:
+        raise ValueError("inconsistent pin: identical base_sha and head_sha require merge_base_sha == head_sha")
+    if merge_base_sha == head_sha and diff_sha256 != EMPTY_DIFF_SHA256:
+        raise ValueError("inconsistent pin: identical merge_base_sha and head_sha require an empty diff")
 
     if diff_sha256 == EMPTY_DIFF_SHA256:
         if patch_id != "":
@@ -451,13 +466,19 @@ def check_pin(repo, pin_data, head_ref="HEAD", base_ref=None):
     }
 
 
+_UNICODE_LINE_SEPS = frozenset("\u0085\u2028\u2029")
+
+
 def _format_path(path):
     needs_quote = (
         path != path.strip()
         or path == "(none detected)"
-        or any(ch in ',\\"' or ord(ch) < 0x20 or ord(ch) == 0x7f for ch in path)
+        or any(
+            ch in ',\\"' or ord(ch) < 0x20 or 0x7f <= ord(ch) <= 0x9f or ch in _UNICODE_LINE_SEPS
+            for ch in path
+        )
     )
-    return json.dumps(path, ensure_ascii=False) if needs_quote else path
+    return json.dumps(path, ensure_ascii=True) if needs_quote else path
 
 
 def format_check(result):

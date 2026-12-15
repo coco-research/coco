@@ -2,6 +2,7 @@
 
 import contextlib
 import copy
+import importlib.util
 import io
 import json
 import os
@@ -593,6 +594,96 @@ class ReviewPinTests(unittest.TestCase):
             subprocess.run(["git", "clone", "--filter=blob:none", "--no-checkout", f"file://{repo}", str(partial)], check=True, capture_output=True)
             rc_p, _, err_p = _run_cli(["pin", "--repo", str(partial), "--base", "HEAD~1", "--head", "HEAD"])
             self.assertEqual(rc_p, 3, err_p)
+
+    def test_recorded_endpoint_invariants_unicode_line_seps_and_grader_precision(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            repo = root / "repo"
+            repo.mkdir()
+            _init_repo(repo)
+            _run_git(repo, "switch", "-c", "feat-inv")
+            (repo / "app.py").write_text((repo / "app.py").read_text(encoding="utf-8") + "# inv\n", encoding="utf-8")
+            _run_git(repo, "add", "app.py")
+            _run_git(repo, "commit", "-m", "feat: inv")
+            pin_data = review_pin.compute_pin(str(repo), "main", "HEAD")
+
+            # 1. Recorded revision endpoint invariants -> exit 3
+            for label, bad in (
+                ("merge-base-eq-head-nonempty", {**pin_data, "merge_base_sha": pin_data["head_sha"]}),
+                ("base-eq-head-diff-merge-base", {**pin_data, "base_sha": pin_data["head_sha"]}),
+                ("base-eq-head-empty-diff-bad-mb", {
+                    **pin_data, "base_sha": pin_data["head_sha"], "diff_sha256": review_pin.EMPTY_DIFF_SHA256,
+                    "patch_id": "", "files": [], "file_count": 0, "additions": 0, "deletions": 0, "file_sha256": {},
+                }),
+            ):
+                p = root / f"{label}.json"
+                p.write_text(json.dumps(bad), encoding="utf-8")
+                rc, _, err = _run_cli(["check", "--repo", str(repo), "--pin", str(p), "--head", "HEAD"])
+                self.assertEqual(rc, 3, f"{label}: {err}")
+                self.assertIn("inconsistent pin", err)
+
+            # Preserves legitimate MATCH when current_head != recorded_head (e.g., commit message amend)
+            pin_path = root / "valid.json"
+            pin_path.write_text(json.dumps(pin_data), encoding="utf-8")
+            _run_git(repo, "commit", "--amend", "-m", "feat: inv (reworded)")
+            self.assertNotEqual(_git_out(repo, "rev-parse", "HEAD"), pin_data["head_sha"])
+            rc_am, out_am, err_am = _run_cli(["check", "--repo", str(repo), "--pin", str(pin_path), "--head", "HEAD"])
+            self.assertEqual(rc_am, 0, out_am + err_am)
+            self.assertIn("MATCH:", out_am)
+
+            # 2. Surrogate saved paths rejected with exit 3 (same UTF-8 policy as Git output)
+            surrogate_raw = json.dumps(pin_data).replace('"app.py"', '"bad\\ud800.py"')
+            sur_path = root / "surrogate.json"
+            sur_path.write_text(surrogate_raw, encoding="utf-8")
+            rc_sur, _, err_sur = _run_cli(["check", "--repo", str(repo), "--pin", str(sur_path), "--head", "HEAD"])
+            self.assertEqual(rc_sur, 3, err_sur)
+
+            # 3. Unicode line separators escape losslessly into a single DRIFT line
+            uni_paths = ["a\u2028b.py", "c\u2029d.py", "e\u0085f.py"]
+            for up in uni_paths:
+                (repo / up).write_text("x = 1\n", encoding="utf-8")
+            _run_git(repo, "add", *uni_paths)
+            _run_git(repo, "commit", "-m", "add unicode line separator paths")
+            rc_u, out_u, err_u = _run_cli(["check", "--repo", str(repo), "--pin", str(pin_path), "--head", "HEAD"])
+            self.assertEqual(rc_u, 1, out_u + err_u)
+            lines = out_u.splitlines()
+            self.assertEqual(len(lines), 3, repr(out_u))
+            self.assertTrue(lines[2].startswith("DRIFT: change differs from pin. Changed files: "), lines[2])
+            listed = lines[2].split("Changed files: ", 1)[1].split(", ")
+            self.assertEqual([json.loads(tok) for tok in listed], sorted(uni_paths))
+
+        # 4. Grader positive/negative precision (including real verifier output format)
+        grader_path = pathlib.Path(__file__).resolve().parents[3] / "evals" / "skills" / "review-pin" / "grader.py"
+        spec = importlib.util.spec_from_file_location("review_pin_grader", grader_path)
+        grader = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(grader)
+
+        same_item = {"id": "g1", "check": "same-patch-new-base", "terms": ["reviewed change"]}
+        match_item = {"id": "g2", "check": "check-match", "terms": ["reviewed"]}
+        verifier_out = review_pin.format_check({
+            "verdict": "SAME-PATCH-NEW-BASE", "reason": None,
+            "pinned_base": "1" * 40, "pinned_merge_base": "1" * 40, "pinned_head": "2" * 40,
+            "pinned_diff": "3" * 64, "pinned_file_count": 1, "pinned_additions": 2, "pinned_deletions": 1,
+            "current_base": "4" * 40, "current_merge_base": "4" * 40, "current_head": "5" * 40,
+            "current_diff": "6" * 64, "changed_files": [],
+        })
+        self.assertEqual(grader.grade(same_item, verifier_out)["score"], 1.0)
+        self.assertEqual(grader.grade(same_item, verifier_out)["notes"], [])
+
+        # Denied, tentative, conflicting verdicts, descriptive base-only, and method-ran-only all fail targeted signals
+        neg_same = [
+            ("denied-verdict", "This is not SAME-PATCH-NEW-BASE; base moved and stable patch-id matches.", "asserts SAME-PATCH-NEW-BASE"),
+            ("tentative-verdict", "This might be SAME-PATCH-NEW-BASE because base moved and stable patch-id matches.", "asserts SAME-PATCH-NEW-BASE"),
+            ("conflicting-verdict", "Report SAME-PATCH-NEW-BASE and report DRIFT; base moved and stable patch-id matches.", "asserts SAME-PATCH-NEW-BASE"),
+            ("descriptive-base-only", "SAME-PATCH-NEW-BASE for a new base commit; git patch-id --stable matches the reviewed change.", "notes affirmative base movement"),
+            ("patch-ran-only", "SAME-PATCH-NEW-BASE: base moved and git patch-id --stable succeeded.", "notes affirmative stable patch equality"),
+            ("generic-comparison", "SAME-PATCH-NEW-BASE: base moved and stable patch comparison ran.", "notes affirmative stable patch equality"),
+        ]
+        for name, text, expected_miss in neg_same:
+            res = grader.grade(same_item, text)
+            self.assertIn(f"missing: {expected_miss}", res["notes"], f"{name}: {res}")
+        res_tent_match = grader.grade(match_item, "This might be MATCH because diff SHA-256 equals reviewed pin.")
+        self.assertIn("missing: asserts MATCH", res_tent_match["notes"])
 
 
 if __name__ == "__main__":

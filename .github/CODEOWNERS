@@ -5,30 +5,31 @@
 # Changes here need review from the kernel owner, whose credentials are not on
 # any machine that runs the improvement loop. The ruleset on main enforces
 # "require review from code owners". Everything else follows the normal review rule.
+# ponytail: ryanbossmk01 is temporary until cococyracto 2FA recovery; revert after (hq-cyra-codeowners-temp-2026-12-15).
 
-/.github/                         @cococyracto
-/.githooks/                       @cococyracto
-/hooks/coco-*                     @cococyracto
-/AGENTS.md                        @cococyracto
-/docs/rules.md                    @cococyracto
-/.coco/                           @cococyracto
-/evals/                           @cococyracto
-/tests/                           @cococyracto
-/install.sh                       @cococyracto
-/bin/                             @cococyracto
-/adapters/                        @cococyracto
-/Formula/                         @cococyracto
-/scripts/                         @cococyracto
-/skills/skill-evolution/scripts/  @cococyracto
-/skills/skill-evolution/references/ @cococyracto
-/skills/skill-evolution/state/     @cococyracto
-/skills/skill-evolution/SKILL.md   @cococyracto
-/skills/team-gate/                @cococyracto
-/skills/arch-index/scripts/       @cococyracto
-/skills/arch-index/references/    @cococyracto
-/skills/arch-index/templates/     @cococyracto
-/skills/arch-index/SKILL.md       @cococyracto
-/commands/team/                   @cococyracto
+/.github/                         @cococyracto @ryanbossmk01
+/.githooks/                       @cococyracto @ryanbossmk01
+/hooks/coco-*                     @cococyracto @ryanbossmk01
+/AGENTS.md                        @cococyracto @ryanbossmk01
+/docs/rules.md                    @cococyracto @ryanbossmk01
+/.coco/                           @cococyracto @ryanbossmk01
+/evals/                           @cococyracto @ryanbossmk01
+/tests/                           @cococyracto @ryanbossmk01
+/install.sh                       @cococyracto @ryanbossmk01
+/bin/                             @cococyracto @ryanbossmk01
+/adapters/                        @cococyracto @ryanbossmk01
+/Formula/                         @cococyracto @ryanbossmk01
+/scripts/                         @cococyracto @ryanbossmk01
+/skills/skill-evolution/scripts/  @cococyracto @ryanbossmk01
+/skills/skill-evolution/references/ @cococyracto @ryanbossmk01
+/skills/skill-evolution/state/     @cococyracto @ryanbossmk01
+/skills/skill-evolution/SKILL.md   @cococyracto @ryanbossmk01
+/skills/team-gate/                @cococyracto @ryanbossmk01
+/skills/arch-index/scripts/       @cococyracto @ryanbossmk01
+/skills/arch-index/references/    @cococyracto @ryanbossmk01
+/skills/arch-index/templates/     @cococyracto @ryanbossmk01
+/skills/arch-index/SKILL.md       @cococyracto @ryanbossmk01
+/commands/team/                   @cococyracto @ryanbossmk01
 
 # The loop's code (skill-evolution/scripts), its caps and proposal schema
 # (skill-evolution/references) and the other rule-enforcing code and the rules it

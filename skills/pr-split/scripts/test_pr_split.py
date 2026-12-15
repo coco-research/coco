@@ -40,7 +40,14 @@ def _snap(repo):
         tmp_idx = pathlib.Path(td) / "index"
         if idx.exists():
             shutil.copy2(idx, tmp_idx)
-        env = {**os.environ, "GIT_INDEX_FILE": str(tmp_idx)}
+        env = {"GIT_INDEX_FILE": str(tmp_idx)}
+        keys = ("PATH", "HOME", "TMPDIR", "LANG", "LC_ALL", "XDG_CONFIG_HOME", "GIT_CONFIG_GLOBAL", "GIT_CONFIG_NOSYSTEM")
+        if sys.platform == "win32":
+            keys += ("SystemRoot", "TEMP", "TMP", "USERPROFILE", "HOMEDRIVE", "HOMEPATH", "APPDATA")
+        for key in keys:
+            val = os.getenv(key)
+            if val is not None:
+                env[key] = val
         raw = lambda *a: subprocess.check_output(["git", "--no-optional-locks", "-C", str(repo), *a], stderr=subprocess.DEVNULL, env=env)
         return (idx_meta, raw("status", "--porcelain", "--untracked-files=all"), raw("diff", "--cached"), raw("diff"), raw("branch", "--list"), raw("rev-parse", "HEAD"))
 
@@ -140,10 +147,11 @@ class PrSplitTests(unittest.TestCase):
             parser_sl = next(sl for sl in slices if sl["index"] == slice_for["src/parser.py"])
             self.assertIn(tok_idx, parser_sl["depends_on"])
 
-            # Commands printed with immutable SHAs and stacked prerequisite base, not run
+            # Commands printed with immutable SHAs, literal pathspecs, and stacked prerequisite base, not run
             head_sha = _git(repo, "rev-parse", "feature")
+            steps_all = _parse_cmd_steps(rendered)
             self.assertIn(f"git switch -c split/{parser_sl['index']}-{parser_sl['slug']} split/{tok_sl['index']}-{tok_sl['slug']}", rendered)
-            self.assertIn(f"git checkout {head_sha} --", rendered)
+            self.assertTrue(any(s[:4] == ["git", "--literal-pathspecs", "checkout", head_sha] for cmd in steps_all for s in cmd))
             self.assertIn("git commit -m", rendered)
             self.assertEqual(_snap(repo), snap_before)
 
@@ -269,6 +277,7 @@ class PrSplitTests(unittest.TestCase):
             _write(repo / "src/base_a.py", "\n".join(f"A_{i}={i}" for i in range(25)) + "\n")
             _write(repo / "src/base_b.py", "\n".join(f"B_{i}={i}" for i in range(25)) + "\n")
             _write(repo / "src/facade.py", "import base_a\nimport base_b\n" + "\n".join(f"F_{i}={i}" for i in range(20)) + "\n")
+            _write(repo / "src/entrypoint.py", "import facade\n" + "\n".join(f"E_{i}={i}" for i in range(20)) + "\n")
             _commit_all(repo, "refactor")
             snap_before = _snap(repo)
 
@@ -279,19 +288,26 @@ class PrSplitTests(unittest.TestCase):
             self.assertIn("src/legacy.py -> src/modern.py [R]", out)
             self.assertTrue(
                 any(
-                    ["git", "rm", "--", "src/legacy.py"] in steps
-                    and ["git", "checkout", head_sha, "--", "src/modern.py"] in steps
+                    ["git", "--literal-pathspecs", "rm", "--", "src/legacy.py"] in steps
+                    and ["git", "--literal-pathspecs", "checkout", head_sha, "--", "src/modern.py"] in steps
                     for steps in cmd_steps
                 )
             )
             self.assertIn("src/obsolete.py [D]", out)
-            self.assertTrue(any(["git", "rm", "--", "src/obsolete.py"] in steps for steps in cmd_steps))
-            for line in out.splitlines():
-                if "git checkout" in line:
-                    self.assertNotIn("src/obsolete.py", line)
+            self.assertTrue(any(["git", "--literal-pathspecs", "rm", "--", "src/obsolete.py"] in steps for steps in cmd_steps))
+            for steps in cmd_steps:
+                for step in steps:
+                    if len(step) >= 3 and step[2] == "checkout":
+                        self.assertNotIn("src/obsolete.py", step)
             self.assertIn("assets/icon.png (binary (size unknown))", out)
             self.assertIn("1 binary (size unknown)", out)
+            # Diamond merge slice (facade) AND its transitive descendant (entrypoint) withhold commands
             self.assertIn("multiple independent prerequisites", out)
+            self.assertIn("depends on withheld slice(s)", out)
+            all_tokens = [tok for steps in cmd_steps for step in steps for tok in step]
+            self.assertNotIn("src/facade.py", all_tokens)
+            self.assertNotIn("src/entrypoint.py", all_tokens)
+            self.assertFalse(any("facade" in tok or "entrypoint" in tok for tok in all_tokens))
             self.assertEqual(_snap(repo), snap_before)
 
     def test_working_tree_withholds_commands_discloses_untracked_and_preserves_state(self):
@@ -395,7 +411,9 @@ class PrSplitTests(unittest.TestCase):
             self.assertEqual(rc_rel, pr_split.EXIT_OK)
             self.assertNotIn("HEAD~2", out_rel)
             steps_rel = _parse_cmd_steps(out_rel)
-            self.assertTrue(all(topic_sha in " ".join(s) for cmd in steps_rel for s in cmd if s[:2] == ["git", "checkout"]))
+            co_steps = [s for cmd in steps_rel for s in cmd if s[:3] == ["git", "--literal-pathspecs", "checkout"]]
+            self.assertEqual(len(co_steps), 3)
+            self.assertTrue(all(s[3] == topic_sha for s in co_steps))
 
             clone = pathlib.Path(td) / "clone"
             subprocess.check_call(["git", "clone", str(repo), str(clone)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -410,26 +428,77 @@ class PrSplitTests(unittest.TestCase):
             self.assertEqual(sorted(_git(clone, "diff", "--name-only", f"{base_sha}..{b2}").splitlines()), ["src/alpha.py", "src/beta.py"])
             self.assertEqual(_git(clone, "diff", "--name-only", f"{base_sha}..{b3}").splitlines(), ["src/gamma.py"])
 
-    def test_inconsistent_diff_inventory_fails_closed_and_lone_generated_stays_unpaired(self):
+    def test_inconsistent_diff_inventory_strict_numstat_and_unpaired_generated(self):
         with self.assertRaisesRegex(RuntimeError, "missing --numstat"):
             pr_split._merge_diff_inventories([], [{"status": "M", "raw_status": "M", "path": "a.py", "old_path": None}])
         with self.assertRaisesRegex(RuntimeError, "missing --name-status"):
             pr_split._merge_diff_inventories([{"path": "a.py", "old_path": None, "add": 1, "del": 0, "total": 1, "binary": False}], [])
+        # Strict numstat: reject short/malformed records and arbitrary non-numeric pairs; accept exact -\t- as binary
+        with self.assertRaisesRegex(RuntimeError, "malformed --numstat"):
+            pr_split._parse_z_diff(b"short_malformed_record\x00")
+        for bad in (b"-\t5\ta.py\x00", b"5\t-\ta.py\x00", b"abc\tdef\ta.py\x00"):
+            with self.assertRaisesRegex(RuntimeError, "malformed --numstat"):
+                pr_split._parse_z_diff(bad)
+        bin_rec = pr_split._parse_z_diff(b"-\t-\tassets/img.png\x00")
+        self.assertEqual(len(bin_rec), 1)
+        self.assertTrue(bin_rec[0]["binary"])
 
         with tempfile.TemporaryDirectory() as td:
             repo = _new_repo(td, "lone-gen")
             _write(repo / "README.md", "# Demo\nUnrelated doc line\n")
-            _write(repo / "docs/asset-counts.json", '{"skills": 1}\n')
-            _commit_all(repo, "doc and unrelated count file")
+            _write(repo / "docs/asset-counts.json", "\n".join(f'"{i}": {i}' for i in range(70)) + "\n")
+            _write(repo / "docs/delivered-counts.json", "\n".join(f'"{i}": {i}' for i in range(70)) + "\n")
+            _commit_all(repo, "doc and two unrelated large count files")
             stats, _, head = pr_split.collect_diff_stats(repo, "main..lone-gen")
             plan = pr_split.plan_splits(stats, cap=100, repo=repo, head_ref=head)
+            self.assertFalse(plan["is_blocked"])
             sfor = {f["path"]: sl["index"] for sl in plan["slices"] for f in sl["files"]}
             self.assertNotEqual(sfor["README.md"], sfor["docs/asset-counts.json"])
+            self.assertNotEqual(sfor["docs/asset-counts.json"], sfor["docs/delivered-counts.json"])
             self.assertIn("Unpaired generated file docs/asset-counts.json", "\n".join(plan["notes"]))
 
-            # Manifest lookup failure is reported explicitly instead of silently widening scope
-            _, mnotes = pr_split._detect_manifest_dirs([{"path": "sub/a.py"}], repo=repo, head_ref="nonexistent-ref")
+            # Manifest lookup failure is reported explicitly and marks scope uncertain
+            _, udirs, mnotes = pr_split._detect_manifest_dirs([{"path": "sub/a.py"}], repo=repo, head_ref="nonexistent-ref")
+            self.assertIn("sub", udirs)
             self.assertTrue(any("Package manifest lookup failed" in n for n in mnotes))
+
+    def test_inaccessible_worktree_manifest_surfaces_uncertainty_and_withholds_pairing(self):
+        with tempfile.TemporaryDirectory() as td:
+            repo = _new_repo(td)
+            _write(repo / "sub_sym/util.py", "U = 1\n")
+            _write(repo / "sub_perm/helper.py", "H = 1\n")
+            _write(repo / "tests/test_util.py", "assert True\n")
+            _write(repo / "tests/test_helper.py", "assert True\n")
+            _write(repo / "src/caller.py", "C = 1\n")
+            _commit_all(repo, "base")
+
+            # Untracked broken symlink manifest + unreadable chmod 000 manifest in worktree
+            os.symlink("/nonexistent/cargo_manifest", str(repo / "sub_sym/Cargo.toml"))
+            perm_manifest = repo / "sub_perm/Cargo.toml"
+            _write(perm_manifest, "[package]\nname = 'p'\n")
+            os.chmod(perm_manifest, 0o000)
+            try:
+                _write(repo / "sub_sym/util.py", "U = 2\n")
+                _write(repo / "sub_perm/helper.py", "H = 2\n")
+                _write(repo / "tests/test_util.py", "assert 1 == 1\n")
+                _write(repo / "tests/test_helper.py", "assert 2 == 2\n")
+                _write(repo / "src/caller.py", "import util\nimport helper\nC = 2\n")
+
+                stats, _, head = pr_split.collect_diff_stats(repo, working_tree=True)
+                plan = pr_split.plan_splits(stats, cap=100, repo=repo, head_ref=head)
+                notes = "\n".join(plan["notes"])
+                self.assertIn("Uncertain package scope for sub_sym", notes)
+                if os.geteuid() != 0:
+                    self.assertIn("Uncertain package scope for sub_perm", notes)
+                sfor = {f["path"]: sl["index"] for sl in plan["slices"] for f in sl["files"]}
+                self.assertNotEqual(sfor["sub_sym/util.py"], sfor["tests/test_util.py"])
+                self.assertNotEqual(sfor["sub_sym/util.py"], sfor["src/caller.py"])
+                if os.geteuid() != 0:
+                    self.assertNotEqual(sfor["sub_perm/helper.py"], sfor["tests/test_helper.py"])
+                caller_sl = next(sl for sl in plan["slices"] if sl["index"] == sfor["src/caller.py"])
+                self.assertEqual(caller_sl["depends_on"], [])
+            finally:
+                os.chmod(perm_manifest, 0o644)
 
     def test_invalid_cap_and_cli_errors_return_exit_1(self):
         with tempfile.TemporaryDirectory() as td:

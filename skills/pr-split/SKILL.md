@@ -20,7 +20,7 @@ Plan how to break an oversized change (`base..head` or working tree) into ordere
 
 ## Usage
 
-Run the bundled standard-library script (strictly read-only on git and the repository tree; bounds dependency reads to regular in-repository UTF-8 files <= 1 MiB without symlink traversal, reporting unreadable/symlink/corrupt files as unknown dependencies):
+CLI reference (standard-library script, read-only git subcommands only: `merge-base`, `diff`, `status`, `rev-parse`; no git mutations, file writes, or network calls; bounds dependency reads to regular in-repository UTF-8 files <= 1 MiB without symlink traversal, reporting unreadable/symlink/corrupt files as unknown dependencies):
 
 ```bash
 # Plan splits for a commit range with the default 400-line cap

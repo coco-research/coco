@@ -93,17 +93,26 @@ def _parse_z_diff(raw_bytes, *, is_status=False):
                 old_path, path = (_dec(next(it)), _dec(next(it))) if raw_st[0] in ("R", "C") else (None, _dec(next(it)))
             except StopIteration as exc:
                 raise RuntimeError("truncated --name-status -z record") from exc
+            if not path or (old_path is not None and not old_path):
+                raise RuntimeError("malformed --name-status -z record: empty path")
             items.append({"status": raw_st[0], "raw_status": raw_st, "path": path, "old_path": old_path})
         else:
-            if len(parts := _dec(tok).split("\t", 2)) < 3:
-                continue
+            parts = _dec(tok).split("\t", 2)
+            if len(parts) != 3:
+                raise RuntimeError(f"malformed --numstat -z record: {_dec(tok)!r}")
             add_s, del_s, path = parts
             try:
                 old_path, path = (_dec(next(it)), _dec(next(it))) if path == "" else (None, path)
             except StopIteration as exc:
                 raise RuntimeError("truncated --numstat -z rename record") from exc
-            binary = not (add_s.isdigit() and del_s.isdigit())
-            add, delete = (0, 0) if binary else (int(add_s), int(del_s))
+            if not path or (old_path is not None and not old_path):
+                raise RuntimeError("malformed --numstat -z record: empty path")
+            if add_s == "-" and del_s == "-":
+                binary, add, delete = True, 0, 0
+            elif add_s.isascii() and add_s.isdigit() and del_s.isascii() and del_s.isdigit():
+                binary, add, delete = False, int(add_s), int(del_s)
+            else:
+                raise RuntimeError(f"malformed --numstat -z counts for {path}: {add_s!r}/{del_s!r}")
             items.append({"path": path, "old_path": old_path, "add": add, "del": delete, "total": add + delete, "binary": binary})
     return items
 
@@ -167,13 +176,20 @@ def collect_diff_stats(repo, range_spec=None, working_tree=False):
     flags = ["diff", "--no-ext-diff", "--no-color", "-M"]
     if head_sha == "WORKTREE":
         # Copy the index into a throwaway temp dir so git diff never refreshes the real .git/index.
-        idx_spec = os.environ.get("GIT_INDEX_FILE") or _dec(_git_bytes(repo, ["rev-parse", "--git-path", "index"])).strip()
+        idx_spec = os.getenv("GIT_INDEX_FILE") or _dec(_git_bytes(repo, ["rev-parse", "--git-path", "index"])).strip()
         real_idx = pathlib.Path(idx_spec) if os.path.isabs(idx_spec) else (pathlib.Path(repo) / idx_spec)
         with tempfile.TemporaryDirectory() as tmp_dir:
             tmp_idx = pathlib.Path(tmp_dir) / "index"
             if real_idx.is_file():
                 shutil.copy2(real_idx, tmp_idx)
-            env = {**os.environ, "GIT_INDEX_FILE": str(tmp_idx)}
+            env = {"GIT_INDEX_FILE": str(tmp_idx)}
+            keys = ("PATH", "HOME", "TMPDIR", "LANG", "LC_ALL", "XDG_CONFIG_HOME", "GIT_CONFIG_GLOBAL", "GIT_CONFIG_NOSYSTEM", "GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR")
+            if sys.platform == "win32":
+                keys += ("SystemRoot", "TEMP", "TMP", "USERPROFILE", "HOMEDRIVE", "HOMEPATH", "APPDATA")
+            for key in keys:
+                val = os.getenv(key)
+                if val is not None:
+                    env[key] = val
             ns_items = _parse_z_diff(_git_bytes(repo, [*flags, "--numstat", "-z", *diff_args], env=env))
             st_items = _parse_z_diff(_git_bytes(repo, [*flags, "--name-status", "-z", *diff_args], env=env), is_status=True)
     else:
@@ -331,34 +347,47 @@ def _read_text_for_deps(repo, head_ref, path, *, max_bytes=None):
 
 
 def _detect_manifest_dirs(stats, repo=None, head_ref="HEAD"):
-    mdirs, ancs, mnotes = set(), set(), []
+    mdirs, uncertain_dirs, ancs, mnotes = set(), set(), set(), []
     for s in stats:
         p = pathlib.PurePosixPath(s["path"])
         if p.name in PACKAGE_MANIFESTS and p.parent.as_posix() not in ("", "."):
             mdirs.add(p.parent.as_posix())
         ancs.update(a.as_posix() for a in p.parents if a.as_posix() not in ("", "."))
     if repo is None or not ancs:
-        return mdirs, mnotes
+        return mdirs, uncertain_dirs, mnotes
     if head_ref == "WORKTREE":
         nofollow, o_clo, o_nb = getattr(os, "O_NOFOLLOW", 0), getattr(os, "O_CLOEXEC", 0), getattr(os, "O_NONBLOCK", 0)
         for a in sorted(ancs):
             dir_fd, err = _open_worktree_fd(repo, a, directory=True)
             if err:
                 if not err.startswith("missing path "):
-                    mnotes.append(f"Package manifest lookup skipped for {a}: {err}; using diff paths and layout conventions.")
+                    uncertain_dirs.add(a)
+                    mnotes.append(f"Uncertain package scope for {a}: {err}; withholding inferred pairings across this directory.")
                 continue
             try:
-                for m in PACKAGE_MANIFESTS:
+                dir_notes = []
+                for m in sorted(PACKAGE_MANIFESTS):
                     try:
                         mfd = os.open(m, os.O_RDONLY | nofollow | o_clo | o_nb, dir_fd=dir_fd)
-                    except OSError:
+                    except OSError as exc:
+                        if exc.errno == errno.ENOENT:
+                            continue
+                        reason = f"symlink skipped ({a}/{m})" if exc.errno == errno.ELOOP else f"cannot inspect {a}/{m} ({errno.errorcode.get(exc.errno, exc.errno)})"
+                        uncertain_dirs.add(a)
+                        dir_notes.append(f"Uncertain package scope for {a}: {reason}; withholding inferred pairings across this directory.")
                         continue
                     try:
                         if stat.S_ISREG(os.fstat(mfd).st_mode):
                             mdirs.add(a)
+                            uncertain_dirs.discard(a)
+                            dir_notes.clear()
                             break
+                    except OSError as exc:
+                        uncertain_dirs.add(a)
+                        dir_notes.append(f"Uncertain package scope for {a}: cannot stat {a}/{m} ({errno.errorcode.get(exc.errno, exc.errno)}); withholding inferred pairings across this directory.")
                     finally:
                         os.close(mfd)
+                mnotes.extend(dir_notes)
             finally:
                 os.close(dir_fd)
     else:
@@ -370,8 +399,9 @@ def _detect_manifest_dirs(stats, repo=None, head_ref="HEAD"):
                     if p and p.name in PACKAGE_MANIFESTS and p.parent.as_posix() not in ("", "."):
                         mdirs.add(p.parent.as_posix())
             except RuntimeError as exc:
-                mnotes.append(f"Package manifest lookup failed at {head_ref}: {exc}; using diff paths and layout conventions.")
-    return mdirs, mnotes
+                uncertain_dirs.update(ancs - mdirs)
+                mnotes.append(f"Package manifest lookup failed at {head_ref}: {exc}; uncertain package scope — withholding inferred pairings across affected directories.")
+    return mdirs, uncertain_dirs, mnotes
 
 
 def resolve_package_scope(path, manifest_dirs=()):
@@ -386,10 +416,24 @@ def resolve_package_scope(path, manifest_dirs=()):
     return parts[0] if len(parts) == 2 and parts[0].lower() in CONTAINER_DIRS else ""
 
 
+def _resolve_scope_checked(path, manifest_dirs, uncertain_dirs):
+    for anc in pathlib.PurePosixPath(path).parents:
+        a = anc.as_posix()
+        if a in manifest_dirs:
+            return a, False
+        if a in uncertain_dirs:
+            return a, True
+    return resolve_package_scope(path, manifest_dirs), False
+
+
 def _build_units(stats, repo=None, head_ref="HEAD"):
     """Group files into package-scoped atomic units, flagging ambiguous or unpaired files."""
-    mdirs, notes = _detect_manifest_dirs(stats, repo=repo, head_ref=head_ref)
-    stats = [{"old_path": None, "status": "M", "raw_status": s.get("status", "M"), **s, "package": resolve_package_scope(s["path"], mdirs)} for s in stats]
+    mdirs, uncertain_dirs, notes = _detect_manifest_dirs(stats, repo=repo, head_ref=head_ref)
+    scoped = []
+    for s in stats:
+        pkg, is_uncertain = _resolve_scope_checked(s["path"], mdirs, uncertain_dirs)
+        scoped.append({"old_path": None, "status": "M", "raw_status": s.get("status", "M"), **s, "package": pkg, "scope_uncertain": is_uncertain})
+    stats = scoped
     generated = [s for s in stats if is_generated_file(s["path"])]
     tests = [s for s in stats if not is_generated_file(s["path"]) and is_test_file(s["path"])]
     docs = [s for s in stats if not is_generated_file(s["path"]) and not is_test_file(s["path"]) and is_doc_file(s["path"])]
@@ -411,28 +455,33 @@ def _build_units(stats, repo=None, head_ref="HEAD"):
             "stems": {stem},
             "has_tests": False,
             "has_generated": False,
+            "scope_uncertain": s["scope_uncertain"],
         }
         units.append(unit)
-        impls_by_pkg.setdefault(pkg, []).append(unit)
-        impl_by_stem.setdefault((pkg, stem), []).append(unit)
-        impl_by_name.setdefault((pkg, pathlib.PurePosixPath(s["path"]).name), []).append(unit)
+        if not s["scope_uncertain"]:
+            impls_by_pkg.setdefault(pkg, []).append(unit)
+            impl_by_stem.setdefault((pkg, stem), []).append(unit)
+            impl_by_name.setdefault((pkg, pathlib.PurePosixPath(s["path"]).name), []).append(unit)
 
     def _same_dir(cands, file_path):
         d = pathlib.PurePosixPath(file_path).parent.as_posix()
         coloc = [u for u in cands if pathlib.PurePosixPath(u["files"][0]["path"]).parent.as_posix() == d]
         return coloc if len(coloc) == 1 else cands
 
-    # Attach every test file ONLY within its own package scope
+    # Attach every test file ONLY within its own confirmed package scope
     orphan_tests = []
     for t in tests:
-        pkg, t_stem = t["package"], canonical_stem(t["path"])
+        pkg, t_stem, sc = t["package"], canonical_stem(t["path"]), t["package"] or "<root>"
+        if t["scope_uncertain"]:
+            notes.append(f"Unpaired test file {t['path']} in uncertain scope {sc} (inferred pairing withheld due to uncertain package scope).")
+            orphan_tests.append(t)
+            continue
         candidates = list(impl_by_stem.get((pkg, t_stem), ()))
         candidates = _same_dir(candidates, t["path"]) if len(candidates) > 1 else (candidates or [u for u in impls_by_pkg.get(pkg, ()) if len(u["name"]) >= 3 and (u["name"] in t_stem or t_stem in u["name"])])
         if len(candidates) == 1:
             candidates[0]["files"].append(t)
             candidates[0]["has_tests"] = True
         else:
-            sc = pkg or "<root>"
             notes.append(f"Ambiguous test target for {t['path']} in scope {sc} (matches: {', '.join(sorted(u['files'][0]['path'] for u in candidates))}); kept unpaired — verify pairing manually." if candidates else f"Unpaired test file {t['path']} in scope {sc} (no matching implementation file changed in this scope).")
             orphan_tests.append(t)
 
@@ -446,6 +495,7 @@ def _build_units(stats, repo=None, head_ref="HEAD"):
                 "stems": {canonical_stem(t["path"])},
                 "has_tests": True,
                 "has_generated": False,
+                "scope_uncertain": t["scope_uncertain"],
             })
 
     # Attach docs into one unit (or separate by top-level doc file if large)
@@ -459,14 +509,19 @@ def _build_units(stats, repo=None, head_ref="HEAD"):
             "stems": {canonical_stem(d["path"])},
             "has_tests": False,
             "has_generated": False,
+            "scope_uncertain": d["scope_uncertain"],
         }
         doc_units.append(du)
 
-    # Attach generated files ONLY to a known trigger in the same package scope
-    orphan_gen = {}
+    # Attach generated files ONLY to a known trigger in the same confirmed package scope; keep unmatched orphans separate
+    orphan_gen = []
     for g in generated:
         pkg, g_name = g["package"], pathlib.PurePosixPath(g["path"]).name
         sc, ln = pkg or "<root>", g_name.lower()
+        if g["scope_uncertain"]:
+            notes.append(f"Unpaired generated file {g['path']} in uncertain scope {sc} (inferred pairing withheld due to uncertain package scope).")
+            orphan_gen.append(g)
+            continue
         gen_stem = ln[:-7] if ln.endswith("_pb2.py") else (ln[:-6] if ln.endswith(".pb.go") else next((ln.split(m, 1)[0] for m in (".generated.", ".gen.") if m in ln), None))
         if g_name in GENERATED_TRIGGERS:
             cands = _same_dir([u for trig in GENERATED_TRIGGERS[g_name] for u in impl_by_name.get((pkg, trig), ())], g["path"])
@@ -482,10 +537,10 @@ def _build_units(stats, repo=None, head_ref="HEAD"):
             cands[0]["has_generated"] = True
         else:
             notes.append(f"{'Ambiguous' if cands else 'Unpaired'} generated file {g['path']} in scope {sc} ({ambig if cands else empty}); kept unpaired.")
-            orphan_gen.setdefault(pkg, []).append(g)
+            orphan_gen.append(g)
 
-    for pkg in sorted(orphan_gen):
-        units.append({"kind": "generated", "package": pkg, "name": "generated", "files": orphan_gen[pkg], "stems": set(), "has_tests": False, "has_generated": True})
+    for g in sorted(orphan_gen, key=lambda x: x["path"]):
+        units.append({"kind": "generated", "package": g["package"], "name": f"generated-{canonical_stem(g['path'])}", "files": [g], "stems": set(), "has_tests": False, "has_generated": True, "scope_uncertain": g["scope_uncertain"]})
 
     units.extend(doc_units)
 
@@ -506,12 +561,12 @@ def _detect_unit_dependencies(units, repo, head_ref):
         return deps, notes
     pkg_stems = {}
     for i, u in enumerate(units):
-        if u["kind"] == "code":
+        if u["kind"] == "code" and not u.get("scope_uncertain"):
             for stem in u["stems"]:
                 if len(stem) >= 3:
                     pkg_stems.setdefault((u["package"], stem), []).append(i)
     for i, u in enumerate(units):
-        if u["kind"] != "code":
+        if u["kind"] != "code" or u.get("scope_uncertain"):
             continue
         pkg = u["package"]
         for f in u["files"]:
@@ -579,7 +634,7 @@ def _condense_cycles(units, deps):
             ms = sorted(comp, key=lambda x: (units[x]["name"], units[x]["files"][0]["path"]))
             files = sorted((f for x in ms for f in units[x]["files"]), key=lambda f: f["path"])
             mnames = [units[x]["name"] for x in ms]
-            groups.append({"kind": "code", "package": units[ms[0]]["package"], "name": " + ".join(mnames), "names": mnames, "files": files, "add": sum(f["add"] for f in files), "del": sum(f["del"] for f in files), "total": sum(f["total"] for f in files), "binary_count": sum(1 for f in files if f["binary"]), "has_tests": any(units[x]["has_tests"] for x in ms), "has_generated": any(units[x]["has_generated"] for x in ms), "is_cycle": True, "cycle_members": mnames})
+            groups.append({"kind": "code", "package": units[ms[0]]["package"], "name": " + ".join(mnames), "names": mnames, "files": files, "add": sum(f["add"] for f in files), "del": sum(f["del"] for f in files), "total": sum(f["total"] for f in files), "binary_count": sum(1 for f in files if f["binary"]), "has_tests": any(units[x]["has_tests"] for x in ms), "has_generated": any(units[x]["has_generated"] for x in ms), "scope_uncertain": any(units[x].get("scope_uncertain") for x in ms), "is_cycle": True, "cycle_members": mnames})
     gdeps = {g: {u2g[d] for u_idx, ds in deps.items() if u2g[u_idx] == g for d in ds if u2g[d] != g} for g in range(len(groups))}
     return groups, gdeps
 
@@ -593,7 +648,7 @@ def _topo_order(units, deps):
         ready = [i for i in remaining if not (deps[i] & remaining)]
         if not ready:
             raise RuntimeError("internal error: condensed dependency graph contains a cycle")
-        ready.sort(key=lambda i: (kind_rank.get(units[i]["kind"], 9), units[i]["package"], units[i]["name"]))
+        ready.sort(key=lambda i: (kind_rank.get(units[i]["kind"], 9), units[i]["package"], units[i]["name"], units[i]["files"][0]["path"]))
         pick = ready[0]
         ordered.append(pick)
         remaining.remove(pick)
@@ -645,6 +700,7 @@ def plan_splits(stats, cap=400, repo=None, head_ref="HEAD", *, untracked_files=N
             last = slices[-1]
             same_bucket = (
                 u["package"] == last["package"] and not u["is_cycle"] and not last["is_cycle"]
+                and not u.get("scope_uncertain") and not last.get("scope_uncertain")
                 and u["binary_count"] == 0 and last["binary_count"] == 0 and u["total"] <= cap and last["total"] <= cap
                 and (
                     (u["kind"] == "docs" and last["kind"] == "docs")
@@ -677,6 +733,7 @@ def plan_splits(stats, cap=400, repo=None, head_ref="HEAD", *, untracked_files=N
                 "binary_count": u["binary_count"],
                 "has_tests": u["has_tests"],
                 "has_generated": u["has_generated"],
+                "scope_uncertain": u.get("scope_uncertain", False),
                 "is_cycle": u["is_cycle"],
                 "cycle_members": list(u["cycle_members"]),
                 "depends_on": [],
@@ -765,26 +822,36 @@ def format_plan(plan, base_ref, head_ref):
     else:
         lines.append("# Git commands (printed only; none executed):")
         lines.append("# Prerequisite: start from a clean working tree and index; each command commits its slice cleanly before switching.")
-        anc = {}
+        anc, withheld = {}, set()
         for sl in slices:
-            deps = sl["depends_on"]
-            anc[sl["index"]] = set(deps).union(*(anc.get(d, set()) for d in deps))
+            idx, deps = sl["index"], sl["depends_on"]
+            anc[idx] = set(deps).union(*(anc.get(d, set()) for d in deps))
             prereqs = sorted(d for d in deps if not any(d in anc.get(o, set()) for o in deps if o != d))
-            branch, eff_base = f"split/{sl['index']}-{sl['slug']}", base_ref
+            withheld_deps = sorted(d for d in deps if d in withheld)
+            if len(prereqs) > 1 or withheld_deps:
+                withheld.add(idx)
+                if len(prereqs) > 1:
+                    reason = f"multiple independent prerequisites (slices {', '.join(map(str, prereqs))})"
+                else:
+                    reason = f"depends on withheld slice(s) {', '.join(map(str, withheld_deps))}"
+                lines.append(
+                    f"# Commands withheld for slice {idx} ({sl['title']}): {reason}. "
+                    f"Integrate the prerequisites into a verified commit first, then re-run pr_split.py <integrated-sha>..{head_ref} to generate commands."
+                )
+                continue
+            branch, eff_base = f"split/{idx}-{sl['slug']}", base_ref
             if len(prereqs) == 1:
                 pr_sl = slices[prereqs[0] - 1]
                 eff_base = f"split/{pr_sl['index']}-{pr_sl['slug']}"
-                lines.append(f"# slice {sl['index']} depends on slice {pr_sl['index']} (stack on committed {eff_base}, or land slice {pr_sl['index']} into {base_ref} first and branch from updated base):")
-            elif len(prereqs) > 1:
-                lines.append(f"# prerequisite: land slices {', '.join(map(str, prereqs))} into {base_ref} first (multiple independent prerequisites), then branch from updated base:")
+                lines.append(f"# slice {idx} depends on slice {pr_sl['index']} (stack on committed {eff_base}, or land slice {pr_sl['index']} into {base_ref} first and branch from updated base):")
             rm_p = sorted({f["path"] for f in sl["files"] if f.get("status") == "D"} | {f["old_path"] for f in sl["files"] if f.get("status") == "R" and f.get("old_path")})
             co_p = sorted({f["path"] for f in sl["files"] if f.get("status") != "D"})
             parts = [f"git switch -c {shlex.quote(branch)} {shlex.quote(eff_base)}"]
             if rm_p:
-                parts.append("git rm -- " + " ".join(shlex.quote(p) for p in rm_p))
+                parts.append("git --literal-pathspecs rm -- " + " ".join(shlex.quote(p) for p in rm_p))
             if co_p:
-                parts.append(f"git checkout {shlex.quote(head_ref)} -- " + " ".join(shlex.quote(p) for p in co_p))
-            msg = f"split {sl['index']}: {sl['title']}"
+                parts.append(f"git --literal-pathspecs checkout {shlex.quote(head_ref)} -- " + " ".join(shlex.quote(p) for p in co_p))
+            msg = f"split {idx}: {sl['title']}"
             parts.append(f"git commit -m {shlex.quote(msg)}")
             lines.append(" && ".join(parts))
     return "\n".join(lines)

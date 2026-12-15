@@ -191,30 +191,49 @@ class PublishSafetyCheckTests(unittest.TestCase):
     def test_policy_loading_and_input_errors_return_exit_2(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             root = pathlib.Path(td)
-            (root / "bad.bl").write_text("regex:CANARY_BL_SECRET_([\n", encoding="utf-8")
-            (root / "empty.bl").write_text("regex:  \n", encoding="utf-8")
+            (root / "bad.bl").write_text("regex:CANARY_BL_RX_([\n", encoding="utf-8")
+            (root / "empty-rx.bl").write_text("regex:  \n", encoding="utf-8")
+            (root / "zero.bl").write_text("", encoding="utf-8")
+            (root / "comments.bl").write_text("# comment only\n   \n", encoding="utf-8")
             (root / "bad.bin").write_bytes(b"\xff\xfe\x80")
+            broken_link = root / "broken.bl"
+            broken_link.symlink_to(root / "nonexistent-target.bl")
+            unreadable = root / "locked.bl"
+            unreadable.write_text("STANDIN-LOCKED\n", encoding="utf-8")
+            unreadable.chmod(0)
             cases = [
-                ["--rules", str(SYNTHETIC_RULES), "--blocklist", str(root / "missing.bl"), "--text", "ok"],
+                ["--rules", str(SYNTHETIC_RULES), "--blocklist", str(root / "canary_missing.bl"), "--text", "ok"],
                 ["--blocklist", "", "--text", "ok"], ["--rules", "", "--text", "ok"],
                 ["--rules", str(SYNTHETIC_RULES), "--blocklist", str(root), "--text", "ok"],
                 ["--rules", str(SYNTHETIC_RULES), "--blocklist", str(root / "bad.bl"), "--text", "ok"],
-                ["--rules", str(SYNTHETIC_RULES), "--blocklist", str(root / "empty.bl"), "--text", "ok"],
+                ["--rules", str(SYNTHETIC_RULES), "--blocklist", str(root / "empty-rx.bl"), "--text", "ok"],
+                ["--rules", str(SYNTHETIC_RULES), "--blocklist", str(root / "zero.bl"), "--text", "ok"],
+                ["--rules", str(SYNTHETIC_RULES), "--blocklist", str(root / "comments.bl"), "--text", "ok"],
+                ["--rules", str(SYNTHETIC_RULES), "--blocklist", str(broken_link), "--text", "ok"],
+                ["--rules", str(SYNTHETIC_RULES), "--blocklist", "bad\x00path", "--text", "ok"],
                 ["--rules", str(SYNTHETIC_RULES), "--blocklist", str(root / "bad.bin"), "--text", "ok"],
                 ["--rules", str(root / "bad.bin"), "--no-default-blocklist", "--text", "ok"],
+                ["--rules", str(root), "--no-default-blocklist", "--text", "ok"],
+                ["--rules", "bad\x00rules", "--no-default-blocklist", "--text", "ok"],
                 ["--rules", str(SYNTHETIC_RULES), "--no-default-blocklist", str(root / "bad.bin")],
-                ["--rules", str(SYNTHETIC_RULES), "--no-default-blocklist", str(root / "missing.md")],
+                ["--rules", str(SYNTHETIC_RULES), "--no-default-blocklist", str(root / "canary_missing.md")],
                 ["--rules", str(SYNTHETIC_RULES), "--no-default-blocklist", str(root)],
+                ["--rules", str(SYNTHETIC_RULES), "--no-default-blocklist", "bad\x00input"],
             ]
-            bad_jsons = ["{}", "[]", "{broken", '{"r":"A","r":"B"}', '{"R":"A"," r ":"B"}', '{"r":" "}', '{"r":"CANARY_RULE_SECRET_(["}', '{"r":"A|"}', '{"r":{"pattern":"A","bad":1}}', '{"r":{"pattern":"A","sensitive":"no"}}', '{"r":{"sensitive":true}}', '{"r":123}']
+            if os.geteuid() != 0:
+                cases.append(["--rules", str(SYNTHETIC_RULES), "--blocklist", str(unreadable), "--text", "ok"])
+            bad_jsons = ["{}", "[]", "{broken", '{"CANARY_DUP":"A","CANARY_DUP":"B"}', '{"CANARY_FOLD":"A"," canary_fold ":"B"}', '{"CANARY_EMPTY":" "}', '{"CANARY_BADRX":"CANARY_RX_BODY_(["}', '{"CANARY_ZERO":"A|"}', '{"CANARY_KEY":{"pattern":"A","CANARY_UNKNOWN":1}}', '{"CANARY_BOOL":{"pattern":"A","sensitive":"no"}}', '{"CANARY_NOPAT":{"sensitive":true}}', '{"CANARY_TYPE":123}']
             for i, payload in enumerate(bad_jsons):
                 p = root / f"r{i}.json"
                 p.write_text(payload, encoding="utf-8")
                 cases.append(["--rules", str(p), "--no-default-blocklist", "--text", "ok"])
-            for argv in cases:
-                rc, out, err = _run_cli(argv)
-                self.assertEqual((rc, out), (2, ""), f"argv={argv} err={err!r}")
-                self.assertTrue(err.strip() and "CANARY_BL_SECRET" not in err and "CANARY_RULE_SECRET" not in err, err)
+            try:
+                for argv in cases:
+                    rc, out, err = _run_cli(argv)
+                    self.assertEqual((rc, out), (2, ""), f"argv={argv} err={err!r}")
+                    self.assertTrue(err.strip() and all(c not in err for c in ("CANARY_", "canary_missing", "unterminated", "missing )")), err)
+            finally:
+                unreadable.chmod(0o600)
             orig_stdin = sys.stdin
             try:
                 sys.stdin = io.TextIOWrapper(io.BytesIO(b"\xff\xfe"), encoding="utf-8")
@@ -268,6 +287,30 @@ class PublishSafetyCheckTests(unittest.TestCase):
             self.assertIn("STAN****", out2)
             self.assertNotIn(fake_tok, out2)
             self.assertEqual(_redacted_body(out2), "Path [REDACTED] and token [REDACTED]\n")
+
+    def test_partial_overlap_collision_nested_counts_and_boundary_trim(self) -> None:
+        tail_a, tail_b = "8aB2cD4eF6gH9jK1mN3pQ5rS7tU0vW2x", "9fK3mP8xQ2vL7nR4tW6yZ1cB5hJ0dS8u"
+        with tempfile.TemporaryDirectory() as td:
+            rfile, bl = pathlib.Path(td) / "delta-rules.json", pathlib.Path(td) / ".publish-blocklist"
+            rfile.write_text(
+                '{"project blocklist":{"pattern":"COLLIDE_VAL_999","sensitive":false},"mid hit":{"pattern":"mP8xQ2vL","sensitive":true},'
+                '"eq val":{"pattern":"=VAL_12345678","sensitive":true},"machine path":{"pattern":"(?:^|[\\\\s\\"\'(=])/standin-root/[A-Za-z0-9._-]+/[A-Za-z0-9._/-]+","sensitive":false}}\n',
+                encoding="utf-8",
+            )
+            bl.write_text("STANDIN\nSTANDIN-TERM-A\nCOLLIDE_VAL_999\n", encoding="utf-8")
+            sample = f"PartA: STANDIN-TERM-A_{tail_a} (k1)\nPartB: PRE_{tail_b} (k2)\nCollide: COLLIDE_VAL_999 (k3)\nNested: STANDIN-TERM-A (k4)\nDelim: =VAL_12345678 and path=/standin-root/u/f (k5)\n"
+            rc, out, err = _run_cli(["--rules", str(rfile), "--blocklist", str(bl), "--redacted", "--text", sample])
+            self.assertEqual((rc, err), (1, ""))
+            redacted = _redacted_body(out)
+            for leaked in ("STANDIN", "TERM-A", "8aB2cD4e", "tU0vW2x", "9fK3mP8x", "Z1cB5hJ0dS8u", "mP8xQ2vL", "PRE_", "COLLIDE_VAL_999", "VAL_12345678"):
+                self.assertNotIn(leaked, out)
+                self.assertNotIn(leaked, redacted)
+            self.assertEqual(redacted, "PartA: [REDACTED] (k1)\nPartB: [REDACTED] (k2)\nCollide: [REDACTED] (k3)\nNested: [REDACTED] (k4)\nDelim: [REDACTED] and path=[REDACTED] (k5)\n")
+            hits = psc.scan_text(sample, psc.load_rules(rfile), psc.load_blocklist(bl, required=True))
+            by_line = {ln: [h for h in hits if h["line"] == ln] for ln in range(1, 6)}
+            self.assertEqual((len(by_line[1]), len(by_line[2]), len(by_line[3]), len(by_line[4])), (3, 2, 2, 2), out)
+            self.assertEqual([str(h["hit"]) for h in by_line[2]], ["****", "****"])
+            self.assertEqual(sorted(str(h["hit"]) for h in by_line[3]), ["****", "COLL****"])
 
 
 if __name__ == "__main__":

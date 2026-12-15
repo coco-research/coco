@@ -10,12 +10,12 @@ Run a local, offline, read-only heuristic scan over public-bound text (PR descri
 
 ## Rules
 
-1. Load detection patterns locally from a JSON rules file (`--rules <file>` or bundled `default-rules.json`) plus an optional auto-discovered `./.publish-blocklist` relative to the current working directory (or an explicit `--blocklist <file>`) without making network calls. Missing, unreadable, or malformed explicit policy files (or a malformed present `./.publish-blocklist`) fail closed with a sanitized error and exit code `2`.
+1. Load detection patterns locally from a JSON rules file (`--rules <file>` or bundled `default-rules.json`) plus an optional auto-discovered `./.publish-blocklist` relative to the current working directory (or an explicit `--blocklist <file>`) without making network calls. Missing, empty, unreadable, or malformed explicit policy files (or an unreadable/malformed present `./.publish-blocklist`) fail closed with a fixed sanitized error and exit code `2`.
 2. Always run unconditional raw, normalized, and de-spaced passes across every line and every rule (JSON rules and project blocklist entries) to strip zero-width characters, fold case, collapse whitespace, and catch spaced-out or obfuscated strings.
-3. Mask protected values in output (secret rules, high-entropy tokens, project blocklist matches, and unknown/shorthand custom rules) by showing at most the first 4 visible non-whitespace characters followed by `****` (or `****` for values of 4 characters or fewer, conflicting sensitive overlaps, or any non-sensitive match overlapping a protected span on the same line). Resolve sensitivity across all overlapping spans before rendering any table cell so no other row or diagnostic can disclose a protected value.
-4. Present findings as a markdown table with `line`, `hit`, and `rule` columns followed by an exact hit count summary. Deduplicate strictly by source occurrence `(line, span, rule)` so multiple independent occurrences on the same line are all retained and counted, and drop a high-entropy finding only when an explicit sensitive rule span overlaps that specific token span.
+3. Mask protected values in output (secret rules, high-entropy tokens, project blocklist matches, and unknown/shorthand custom rules) by showing at most the first 4 visible non-whitespace characters followed by `****` (or `****` for values of 4 characters or fewer, conflicting sensitive overlaps, or any non-sensitive match overlapping a protected span on the same line). Resolve sensitivity across the complete set of protected spans from all passes before deduplicating or rendering any table cell so no other row or diagnostic can disclose a protected value.
+4. Present findings as a markdown table with `line`, `hit`, and `rule` columns followed by an exact hit count summary. Deduplicate strictly by exact occurrence identity `(line, span, policy source, rule)` so multiple independent or nested occurrences on the same line are retained and counted, and drop a high-entropy row only when the merged union of explicit sensitive spans fully covers that token span.
 5. When zero hits are found, state clearly that `0 hits. Nothing was changed.` (meaning no configured rule matched).
-6. Never edit or modify the input text silently; report hits first and print a `--redacted` copy to stdout only when explicitly asked. Redaction carries exact original source spans through every pass, merges overlapping spans, replaces flagged spans with `[REDACTED]` while preserving unrelated text, and fails closed by redacting the entire affected line if span coverage is uncertain.
+6. Never edit or modify the input text silently; report hits first and print a `--redacted` copy to stdout only when explicitly asked. Redaction carries exact original source spans through every pass (preserving exact match bounds and trimming a single leading delimiter only for patterns starting with the documented boundary prefix `(?:^|[\s"'(=])`), merges overlapping spans, replaces flagged spans with `[REDACTED]` while preserving unrelated text, and fails closed by redacting the entire affected line if span coverage is uncertain.
 
 ## Data-Driven Rules and Sensitivity Schema (`--rules <file>`)
 
@@ -28,7 +28,7 @@ Bundled files and blocklist discovery:
 
 - **Default rules (`skills/publish-safety-check/rules/default-rules.json`):** Regex patterns using literal syntax, character classes, and host suffix alternatives for PEM key headers (`sensitive: true`), prefixed tokens (`sensitive: true`), uppercase key IDs (`sensitive: true`), absolute home-directory paths (`sensitive: false`), Windows home-directory paths (`sensitive: false`), email addresses (`sensitive: false`), and internal host suffixes (`sensitive: false`), plus built-in high-entropy token detection (`sensitive: true`).
 - **Custom or synthetic rules (`--rules <file>`):** Pass any valid JSON rules file to tailor detection for a repository or run offline tests with stand-in tokens (`skills/publish-safety-check/rules/synthetic-rules.json`).
-- **Project blocklist (`.publish-blocklist`):** Line-oriented file with `#` comments, plain literals, or `regex:<pattern>` entries. All project blocklist matches are protected (`sensitive: true`) by default. When `--blocklist` is omitted and `--no-default-blocklist` is not set, the scanner auto-discovers `./.publish-blocklist` relative to the current working directory (optional if absent; fails closed with exit `2` if present but unreadable or malformed). Passing `--blocklist <file>` requires that file to exist and parse cleanly, failing closed with exit `2` otherwise.
+- **Project blocklist (`.publish-blocklist`):** Line-oriented file with `#` comments, plain literals, or `regex:<pattern>` entries. All project blocklist matches are protected (`sensitive: true`) by default. When `--blocklist` is omitted and `--no-default-blocklist` is not set, the scanner auto-discovers `./.publish-blocklist` relative to the current working directory (optional if absent; fails closed with exit `2` if present but unreadable or malformed). Passing `--blocklist <file>` requires that file to exist, parse cleanly, and contain at least one active entry, failing closed with exit `2` otherwise.
 
 ## Normalized and De-Spaced Passes
 
@@ -63,7 +63,7 @@ python3 skills/publish-safety-check/scripts/publish_safety_check.py \
   --no-default-blocklist - < commit-msg.txt
 ```
 
-Exit codes: `0` when zero hits are found, `1` when one or more hits are found, and `2` on configuration, policy, argument, or input errors (sanitized message to stderr, nothing written to stdout).
+Exit codes: `0` when zero hits are found, `1` when one or more hits are found, and `2` on configuration, policy, argument, or input errors (fixed sanitized message to stderr, nothing written to stdout).
 
 Only when the user explicitly asks for a redacted copy, pass `--redacted` to print a redacted version to stdout without altering the source file:
 

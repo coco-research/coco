@@ -25,7 +25,7 @@ Discover recent open-source repositories and developer activity for a technical 
 - **Enabled source:** only GitHub public repository search (`api.github.com`, 10 unauthenticated search requests/minute, at most 5 requests per run) is enabled.
 - **Read-only output:** writes only to stdout, or to an explicit `--out <file>` path when requested by the user.
 - **Window:** `--days` defaults to `30` (minimum `1`, maximum `30`); items are filtered against a bounded UTC timestamp window (`now - days` through `now` plus 5 minutes clock skew) before rendering `YYYY-MM-DD`.
-- **Sources & limit:** `--sources` accepts only `github` (default: `github`); `--limit` must be a positive integer (`1`–`100`, default: `15`).
+- **Sources & limit:** `--sources` accepts only `github` (default: `github`); `--limit` must be a positive integer (`1`–`100`, default: `15`). Single-page GitHub search supplies at most 25 candidates per run even when `--limit` is higher.
 - **Exit codes:** `0` when at least one source succeeds, `1` when all enabled sources fail (the single-line unavailable notice and `top themes: none` are still emitted), and `2` on CLI argument, validation, or file I/O errors.
 
 ## Usage
@@ -47,5 +47,5 @@ python3 skills/community-pulse/scripts/community_pulse.py "agent skills" --days 
 | example/agent-skills — Reusable agent skills and test sets | https://github.com/example/agent-skills | 2026-12-05 | 350 | n/a |
 | example/mcp-bench — Benchmark suite for tool-calling agents | https://github.com/example/mcp-bench | 2026-12-02 | 210 | n/a |
 
-top themes: agent (2), skills (2), benchmark (1), reusable (1), test (1)
+top themes: example (2), agent (1), agent-skills (1), agents (1), benchmark (1)
 ```

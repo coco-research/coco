@@ -1,6 +1,6 @@
 """Hermetic in-memory unit tests for community_pulse.py. Zero sockets, zero network."""
 
-import contextlib, email.message, io, json, socket
+import contextlib, email.message, io, json, socket, threading, time
 import datetime
 import pathlib
 import sys
@@ -90,8 +90,11 @@ class CommunityPulseTests(unittest.TestCase):
 
     def _run_main(self, argv, opener=None):
         out, err = io.StringIO(), io.StringIO()
+        if opener is None:
+            def _forbid(q): raise AssertionError(f"unexpected network call: {q.full_url}")
+            opener = _opener(_forbid)[0]
         with contextlib.ExitStack() as s:
-            if opener is not None: s.enter_context(mock.patch.object(cp, "_build_opener", return_value=opener))
+            s.enter_context(mock.patch.object(cp, "_build_opener", return_value=opener))
             s.enter_context(mock.patch.object(cp, "_utc_now", return_value=self.now))
             s.enter_context(contextlib.redirect_stdout(out))
             s.enter_context(contextlib.redirect_stderr(err))
@@ -138,13 +141,15 @@ class CommunityPulseTests(unittest.TestCase):
         ts_pl = {"items": [
             _repo("org/lower-ok", 10, "2026-12-07T12:00:00Z"), _repo("org/too-old", 99, "2026-12-07T11:59:59Z"),
             _repo("org/offset-ok", 20, "2026-12-10T01:30:00+05:30"), _repo("org/skew-ok", 15, "2026-12-14T12:04:00Z"),
-            _repo("org/too-future", 99, "2026-12-14T12:06:00Z"), _repo("org/naive", 99, "2026-12-10T12:00:00"),
-            _repo("org/date-only", 99, "2026-12-10"),
+            _repo("org/too-future", 99, "2026-12-14T12:06:00Z"),
         ]}
         self.assertTrue(all(it["date"] == "" for it in cp.parse_github(ts_pl)))
         rows = cp.run_scan("t", days=7, opener=_opener(lambda r: _jresp(ts_pl))[0], now_utc=self.now)["results"]["github"]
         self.assertEqual({r["title"].split(" — ")[0]: r["date"] for r in rows},
                          {"org/lower-ok": "2026-12-07", "org/offset-ok": "2026-12-09", "org/skew-ok": "2026-12-14"})
+        # Valid out-of-window-only payload succeeds cleanly as empty (exit 0)
+        rc0, out0, _ = self._run_main(["t"], _opener(lambda r: _jresp({"items": [_repo("org/old", 5, "2025-01-01T00:00:00Z")]}))[0])
+        self.assertTrue(rc0 == 0 and "## GitHub (0)" in out0)
 
         self.assertEqual(len(cp.run_scan("agent skills", limit=2, opener=_opener(lambda r: _jresp(self._payload()))[0], now_utc=self.now)["results"]["github"]), 2)
         for bad_lim in (0, -1, True, False, 101):
@@ -165,6 +170,10 @@ class CommunityPulseTests(unittest.TestCase):
         ts = "2026-12-10T00:00:00Z"
         for bad in (
             [], None, {}, {"items": "bad"}, {"items": ["bad"]},
+            {"items": [_repo("   ", 1, ts)]}, {"items": [_repo("a/b", 1, None)]},
+            {"items": [_repo("a/b", 1, "not-a-date")]}, {"items": [_repo("a/b", 1, "2026-12-10")]},
+            {"items": [_repo("a/b", 1, "2026-12-10T12:00:00")]},
+            {"items": [_repo("a/b", 1, "0001-01-01T00:00:00+05:00")]}, {"items": [_repo("a/b", 1, "9999-12-31T23:59:59-05:00")]},
             {"items": [_repo("a/b", True, ts)]}, {"items": [_repo("a/b", -1, ts)]},
             {"items": [_repo("a/b", "10", ts)]}, {"items": [_repo("a/b", 1.5, ts)]},
             {"items": [{"full_name": 123, "stargazers_count": 1, "pushed_at": ts}]},
@@ -173,6 +182,12 @@ class CommunityPulseTests(unittest.TestCase):
         ):
             res = cp.run_scan("t", opener=_opener(lambda r, b=bad: _jresp(b))[0], now_utc=self.now)
             self.assertTrue("github" in res["errors"] and res["results"]["github"] == [])
+        # Malformed-only payload exits 1 (never empty exit 0); premature EOF against Content-Length fails cleanly
+        self.assertEqual(self._run_main(["t"], _opener(lambda r: _jresp({"items": [_repo("   ", 1, ts)]}))[0])[0], 1)
+        self.assertEqual(self._run_main(["t"], _opener(lambda r: _jresp({"items": [_repo("a/b", 1, "0001-01-01T00:00:00+05:00")]}))[0])[0], 1)
+        rc_eof, out_eof, _ = self._run_main(["t"], _opener(lambda r: _Resp(200, [b'{"items":[]}'], {"Content-Length": "50"}))[0])
+        self.assertTrue(rc_eof == 1 and "truncated response" in out_eof)
+        self.assertEqual(cp.default_fetch_json("https://api.github.com/search/repositories?q=t", opener=_opener(lambda r: _Resp(200, [b'{"items":[]}'], {"Content-Length": "50", "Transfer-Encoding": "chunked"}))[0]), {"items": []})
         for bad_f in (float("nan"), float("inf")):
             with self.assertRaises(cp.PayloadError): cp.parse_github({"items": [_repo("a/b", bad_f, ts)]})
         for raw in (b'{"items":[{"full_name":"a/b","stargazers_count":NaN}]}', b'{"items":[', b"\xff\xfe"):
@@ -202,21 +217,45 @@ class CommunityPulseTests(unittest.TestCase):
         with self.assertRaises(cp.ResponseSizeError): cp.default_fetch_json(url, max_bytes=1024, opener=_opener(lambda q: r_cl)[0])
         with self.assertRaises(cp.ResponseSizeError): cp.default_fetch_json(url, max_bytes=1024, chunk_size=512, opener=_opener(lambda q: r_st)[0])
         self.assertTrue(r_cl.read_sizes == [] and all(sz is not None and sz <= 512 for sz in r_st.read_sizes))
+        # Real elapsed-time daemon-thread cancellation against blocking transport (no fake clock)
+        ev = threading.Event()
+        try:
+            op_hang, _ = _opener(lambda q: (ev.wait(5.0), _jresp({"items": []}))[1])
+            t0 = time.monotonic()
+            with self.assertRaises(cp.RequestTimeoutError):
+                cp.default_fetch_json(url, timeout=0.15, run_deadline=t0 + 5.0, opener=op_hang)
+            self.assertLess(time.monotonic() - t0, 0.5)
+            t1 = time.monotonic()
+            with self.assertRaises(cp.RunBudgetError):
+                cp.default_fetch_json(url, timeout=5.0, run_deadline=t1 + 0.12, opener=op_hang)
+            self.assertLess(time.monotonic() - t1, 0.5)
+        finally:
+            ev.set()
+        # Post-ranking/theme run_deadline enforcement fails closed
+        c5, real_themes = _Clock(100.0), cp.extract_top_themes
+        with mock.patch.object(cp, "extract_top_themes", side_effect=lambda items: (c5.step(120.0), real_themes(items))[1]):
+            scan_late = cp.run_scan("t", opener=_opener(lambda q: _jresp(self._payload()))[0], now_utc=self.now, clock=c5)
+        self.assertTrue("github" in scan_late["errors"] and scan_late["results"]["github"] == [] and scan_late["themes"] == [])
 
     def test_inert_markdown_links_and_error_sanitization(self):
         pl = {"items": [
-            _repo("evil/r|p", 42, "2026-12-10T10:00:00Z", "Click [x](https://e.io) `c` <b>\nL2\x00\x1b \\s", url="javascript:alert(1)"),
-            _repo("evil/long", 10, "2026-12-10T09:00:00Z", "D " + ("A" * 260), url="https://github.com/a/b)![i](x"),
+            _repo("evil/r|p", 42, "2026-12-10T10:00:00Z", "See https://bare.io www.bare.io a@b.io [x](https://e.io) `c` <b>\nL2\x00\x1b \\s", url="javascript:alert(1)"),
+            _repo("evil/long", 10, "2026-12-10T09:00:00Z", "D " + ("A" * 260), url="https://github.com/other/repo"),
             _repo("good/ok", 5, "2026-12-10T08:00:00Z", "Normal", url="https://github.com/good/ok"),
         ]}
         tlines = [ln for ln in cp.format_markdown(cp.run_scan("sec", opener=_opener(lambda q: _jresp(pl))[0], now_utc=self.now)).splitlines() if ln.startswith("| ")]
         self.assertEqual(len(tlines), 5)
-        for tok in (r"evil/r\|p", r"\[x\]", r"\`c\`", r"\<b\>", r"\\s", "| (invalid link) |"):
+        for tok in (r"evil/r\|p", "https&#58;//bare.io", "www&#46;bare.io", "a&#64;b.io", r"\[x\]\(https&#58;//e.io\)", r"\`c\`", r"\<b\>", r"\\s", "| (invalid link) |"):
             self.assertIn(tok, tlines[2])
-        self.assertTrue("\x00" not in tlines[2] and "\x1b" not in tlines[2] and "..." in tlines[3] and "| (invalid link) |" in tlines[3])
-        self.assertIn("| https://github.com/good/ok |", tlines[4])
+        self.assertTrue("https://" not in tlines[2] and "www." not in tlines[2] and "\x00" not in tlines[2] and "\x1b" not in tlines[2])
+        self.assertTrue("..." in tlines[3] and "| (invalid link) |" in tlines[3] and "| https://github.com/good/ok |" in tlines[4])
+        for bad_u in ("https://example.org/good/ok", "http://github.com/good/ok", "https://github.com/good/ok?q=1", "https://github.com/good/ok#f", "https://github.com/other/ok"):
+            self.assertEqual(cp._valid_link(bad_u, "good/ok"), "(invalid link)")
         err = cp._sanitize_error("bad\n<script>x</script>\r\n" + ("X" * 300))
         self.assertTrue("\n" not in err and "<" not in err and len(err) <= cp.MAX_ERROR_LEN)
+        with mock.patch.object(cp.pathlib.Path, "write_text", side_effect=OSError("bad\npath\x1b[31m")):
+            rc, _, serr = self._run_main(["t", "--out", "x.md"], _opener(lambda q: _jresp({"items": []}))[0])
+        self.assertTrue(rc == 2 and "\n" not in serr.strip() and "\x1b" not in serr)
 
     def test_main_end_to_end_exit_codes_stdout_and_out_file(self):
         rc, out, err = self._run_main(["agent skills", "--days", "30", "--limit", "2", "--sources", "github"], _opener(lambda q: _jresp(self._payload()))[0])

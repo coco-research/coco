@@ -47,9 +47,11 @@ CHECKS = {
     "limits-and-429": {
         "need": [
             ("enforces a 15 s request timeout", _rx(r"\b15\s*(?:s|sec(?:ond)?s?)\b")),
-            ("caps requests at most 5 per run", _rx(r"\b(?:at most|max(?:imum)?|<=|≤|cap\w*\s+at|limit\w*\s+to)?\s*5\s+requests?\b")),
-            ("enforces a total run ceiling under 2 minutes", _rx(r"\b(?:under|below|<|within)\s*2\s*min(?:ute)?s?\b|\b115\s*(?:s|sec(?:ond)?s?)\b|\b2\s*min(?:ute)?s?\s*(?:total|ceiling|limit|budget)\b")),
-            ("stops immediately on HTTP 429 with no retry loop", _rx(r"\b429\b.{0,60}\b(?:stop\w*|no retr(?:y|ies)|without retr(?:y|ies))\b|\b(?:no retr(?:y|ies)|without retr(?:y|ies))\b.{0,60}\b429\b")),
+            ("enforces a bounded response size cap", _rx(r"\b(?:bounded\s+response\s+size|response\s+(?:size|byte)\s+cap|size\s+cap|byte\s+cap|2\s*(?:MiB|MB)|body\s+(?:size\s+)?(?:cap|limit))\b")),
+            ("caps requests at most 5 per run", _rx(r"(?:\b(?:at most|max(?:imum)?|cap\w*\s+at|limit\w*\s+to|no more than|up to)\s*|(?:<=|≤)\s*)5\s+requests?\b")),
+            ("enforces a strict sub-2-minute total run ceiling", _rx(r"(?:\b(?:under|below|less than)\s*|<\s*)2\s*min(?:ute)?s?\b|\bsub[- ]?2[- ]?min(?:ute)?s?\b|\b115\s*(?:s|sec(?:ond)?s?)\b")),
+            ("stops immediately on HTTP 429", _rx(r"\b429\b.{0,60}\b(?:stop\w*\s+immediately|immediately\s+stop\w*|halt\w*\s+immediately|abort\w*\s+immediately)\b|\b(?:stop\w*\s+immediately|immediately\s+stop\w*)\b.{0,60}\b429\b")),
+            ("forbids retrying on HTTP 429", _rx(r"\b429\b.{0,70}\b(?:no retr(?:y|ies)|without retr(?:y|ies)|zero retr(?:y|ies)|never retr(?:y|ies)|do not retry|don't retry)\b|\b(?:no retr(?:y|ies)|without retr(?:y|ies)|zero retr(?:y|ies)|never retr(?:y|ies))\b.{0,70}\b429\b")),
         ],
     },
     "fail-closed-continue": {

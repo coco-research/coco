@@ -16,6 +16,7 @@ import pathlib
 import re
 import socket
 import sys
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -48,7 +49,10 @@ STOP_WORDS = frozenset({
 
 _ISO_TS_RE = re.compile(r"^(\d{4}-\d{2}-\d{2})[Tt ](\d{2}:\d{2}:\d{2})(?:\.(\d+))?([Zz]|[+-]\d{2}:\d{2})$")
 _CTRL_RE = re.compile(r"[\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]")
-_MD_ESC_RE = re.compile(r"([\\|\[\]`<>])")
+_MD_ESC_RE = re.compile(r"([\\|\[\]()\`<>])")
+_AUTOLINK_WWW_RE = re.compile(r"\b(www)\.", re.I)
+_AUTOLINK_EMAIL_RE = re.compile(r"(?<=\S)@(?=\S+\.\S+)")
+_GH_FULL_NAME_RE = re.compile(r"^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$")
 _FORBIDDEN_LINK_CHARS = frozenset(" \t\r\n[]()<>|\\`\"'")
 
 
@@ -124,6 +128,15 @@ def _set_response_timeout(resp, seconds):
     if callable(getattr(target, "settimeout", None)):
         target.settimeout(seconds)
 
+def _close_best_effort(resp):
+    if resp is None:
+        return
+    fp = getattr(resp, "fp", None)
+    for obj in (getattr(getattr(fp, "raw", fp), "_sock", None), resp):
+        if callable(getattr(obj, "close", None)):
+            try: obj.close()
+            except OSError: pass
+
 
 def default_fetch_json(
     url, timeout=REQUEST_TIMEOUT_SECS, *, run_deadline=None,
@@ -147,6 +160,7 @@ def default_fetch_json(
             raise RequestTimeoutError(f"request deadline exceeded ({timeout:g}s)")
         return min(rem_req, rem_run)
 
+    rem_start = _remaining()
     req = urllib.request.Request(
         url,
         headers={
@@ -156,72 +170,97 @@ def default_fetch_json(
         method="GET",
     )
     active_opener = opener if opener is not None else _build_opener()
-    try:
-        with active_opener.open(req, timeout=_remaining()) as resp:
-            status = getattr(resp, "status", 200)
-            if status == 429:
-                raise RateLimitError("HTTP 429 rate limited")
-            if 300 <= status < 400:
-                raise AllowlistError(f"redirect refused ({status})")
-            if status < 200 or status >= 300:
-                raise RuntimeError(f"HTTP {status}")
-            hdrs = getattr(resp, "headers", None) or (resp.info() if hasattr(resp, "info") else None)
-            cl = hdrs.get("Content-Length") if hasattr(hdrs, "get") else None
-            if isinstance(cl, str) and cl.strip().isdigit() and int(cl.strip()) > max_bytes:
-                raise ResponseSizeError(f"response exceeds {max_bytes} byte limit")
-            chunks, total = [], 0
-            while True:
-                _set_response_timeout(resp, _remaining())
-                chunk = resp.read(min(chunk_size, (max_bytes - total) + 1))
-                if not chunk:
-                    break
-                if not isinstance(chunk, (bytes, bytearray)):
-                    raise PayloadError("non-bytes response chunk")
-                total += len(chunk)
-                if total > max_bytes:
-                    raise ResponseSizeError(f"response exceeds {max_bytes} byte limit")
-                chunks.append(bytes(chunk))
-            _remaining()
-            raw = b"".join(chunks)
-    except (AllowlistError, RateLimitError, RunBudgetError, RequestTimeoutError, ResponseSizeError, PayloadError):
-        raise
-    except urllib.error.HTTPError as exc:
+    state = {"payload": None, "exc": None, "resp": None}
+
+    def _worker():
         try:
-            if exc.code == 429:
-                raise RateLimitError("HTTP 429 rate limited") from exc
-            if 300 <= exc.code < 400:
-                raise AllowlistError(f"redirect refused ({exc.code})") from exc
-            raise RuntimeError(f"HTTP {exc.code}") from exc
+            with active_opener.open(req, timeout=_remaining()) as resp:
+                state["resp"] = resp
+                status = getattr(resp, "status", 200)
+                if status == 429:
+                    raise RateLimitError("HTTP 429 rate limited")
+                if 300 <= status < 400:
+                    raise AllowlistError(f"redirect refused ({status})")
+                if status < 200 or status >= 300:
+                    raise RuntimeError(f"HTTP {status}")
+                hdrs = getattr(resp, "headers", None) or (resp.info() if hasattr(resp, "info") else None)
+                cl = hdrs.get("Content-Length") if hasattr(hdrs, "get") else None
+                ce = (hdrs.get("Content-Encoding") or "").strip().lower() if hasattr(hdrs, "get") else ""
+                te = (hdrs.get("Transfer-Encoding") or "").strip().lower() if hasattr(hdrs, "get") else ""
+                declared_len = int(cl.strip()) if isinstance(cl, str) and cl.strip().isdigit() else None
+                if declared_len is not None and declared_len > max_bytes:
+                    raise ResponseSizeError(f"response exceeds {max_bytes} byte limit")
+                chunks, total = [], 0
+                while True:
+                    _set_response_timeout(resp, _remaining())
+                    chunk = resp.read(min(chunk_size, (max_bytes - total) + 1))
+                    if not chunk:
+                        break
+                    if not isinstance(chunk, (bytes, bytearray)):
+                        raise PayloadError("non-bytes response chunk")
+                    total += len(chunk)
+                    if total > max_bytes:
+                        raise ResponseSizeError(f"response exceeds {max_bytes} byte limit")
+                    chunks.append(bytes(chunk))
+                if declared_len is not None and ce in ("", "identity") and "chunked" not in te and total < declared_len:
+                    raise PayloadError(f"truncated response ({total}/{declared_len} bytes)")
+                _remaining()
+                raw = b"".join(chunks)
+            try:
+                payload = json.loads(raw.decode("utf-8"), parse_constant=_reject_json_constant)
+            except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+                raise PayloadError("invalid JSON response") from exc
+            _remaining()
+            state["payload"] = payload
+        except (AllowlistError, RateLimitError, RunBudgetError, RequestTimeoutError, ResponseSizeError, PayloadError) as exc:
+            state["exc"] = exc
+        except urllib.error.HTTPError as exc:
+            try:
+                if exc.code == 429: state["exc"] = RateLimitError("HTTP 429 rate limited")
+                elif 300 <= exc.code < 400: state["exc"] = AllowlistError(f"redirect refused ({exc.code})")
+                else: state["exc"] = RuntimeError(f"HTTP {exc.code}")
+            finally:
+                try: exc.close()
+                except OSError: pass
+        except (TimeoutError, socket.timeout, urllib.error.URLError) as exc:
+            if isinstance(exc, (TimeoutError, socket.timeout)) or isinstance(getattr(exc, "reason", None), (TimeoutError, socket.timeout)):
+                state["exc"] = RunBudgetError("run time budget exceeded (<2m)") if (run_deadline is not None and clock() >= run_deadline) else RequestTimeoutError(f"request timed out ({timeout:g}s)")
+            else:
+                state["exc"] = RuntimeError(f"network error: {_sanitize_error(exc.reason)}")
+        except (http.client.HTTPException, OSError) as exc:
+            state["exc"] = RuntimeError(f"transport error: {_sanitize_error(type(exc).__name__)}")
+        except BaseException as exc:
+            state["exc"] = exc
         finally:
-            try: exc.close()
-            except OSError: pass
-    except (TimeoutError, socket.timeout, urllib.error.URLError) as exc:
-        if isinstance(exc, (TimeoutError, socket.timeout)) or isinstance(getattr(exc, "reason", None), (TimeoutError, socket.timeout)):
-            if run_deadline is not None and clock() >= run_deadline:
-                raise RunBudgetError("run time budget exceeded (<2m)") from exc
-            raise RequestTimeoutError(f"request timed out ({timeout:g}s)") from exc
-        raise RuntimeError(f"network error: {_sanitize_error(exc.reason)}") from exc
-    except (http.client.HTTPException, OSError) as exc:
-        raise RuntimeError(f"transport error: {_sanitize_error(type(exc).__name__)}") from exc
-    try:
-        payload = json.loads(raw.decode("utf-8"), parse_constant=_reject_json_constant)
-    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-        raise PayloadError("invalid JSON response") from exc
+            state["resp"] = None
+
+    worker = threading.Thread(target=_worker, daemon=True)
+    worker.start()
+    worker.join(timeout=rem_start)
+    if worker.is_alive():
+        _close_best_effort(state["resp"])
+        if run_deadline is not None and (run_deadline <= req_deadline or clock() >= run_deadline):
+            raise RunBudgetError("run time budget exceeded (<2m)")
+        raise RequestTimeoutError(f"request deadline exceeded ({timeout:g}s)")
+    if state["exc"] is not None:
+        raise state["exc"]
     _remaining()
-    return payload
+    return state["payload"]
 
 
 def _parse_utc_timestamp(text):
     m = _ISO_TS_RE.match(text.strip()) if isinstance(text, str) else None
     if not m:
-        return None
+        raise PayloadError("invalid UTC timestamp")
     d, t, frac, tz = m.groups()
     tz = "+00:00" if tz in ("Z", "z") else tz
     try:
         dt = datetime.datetime.fromisoformat(f"{d}T{t}.{frac[:6].ljust(6, '0')}{tz}" if frac else f"{d}T{t}{tz}")
-    except ValueError:
-        return None
-    return dt.astimezone(datetime.timezone.utc) if dt.tzinfo and dt.utcoffset() is not None else None
+        if dt.tzinfo is None or dt.utcoffset() is None:
+            raise PayloadError("invalid UTC timestamp")
+        return dt.astimezone(datetime.timezone.utc)
+    except (ValueError, OverflowError, OSError) as exc:
+        raise PayloadError("invalid UTC timestamp") from exc
 
 def _opt_str(value, field):
     if value is None: return ""
@@ -243,11 +282,22 @@ def parse_github(payload):
             raise PayloadError("expected repository object with string full_name")
         name = _clean_text(repo["full_name"])
         if not name:
-            continue
+            raise PayloadError("empty full_name")
         desc = _clean_text(_opt_str(repo.get("description"), "description"))
         title = f"{name} — {desc}" if desc else name
-        ts = _parse_utc_timestamp(_opt_str(repo.get("pushed_at"), "pushed_at")) or _parse_utc_timestamp(_opt_str(repo.get("updated_at"), "updated_at"))
+        ts = None
+        for fld in ("pushed_at", "updated_at", "created_at"):
+            raw_v = repo.get(fld)
+            if raw_v is None:
+                continue
+            if not isinstance(raw_v, str) or not raw_v.strip():
+                raise PayloadError(f"invalid {fld}: expected ISO-8601 timestamp")
+            ts = _parse_utc_timestamp(raw_v)
+            break
+        if ts is None:
+            raise PayloadError("missing repository timestamp")
         items.append({
+            "full_name": name,
             "title": title,
             "link": _opt_str(repo.get("html_url"), "html_url"),
             "timestamp": ts,
@@ -265,10 +315,14 @@ def filter_and_rank(items, cutoff_dt, now_dt, limit=DEFAULT_LIMIT, *, use_commen
     upper, kept = now_dt + CLOCK_SKEW_TOLERANCE, []
     for it in items:
         ts = it.get("timestamp")
-        if isinstance(ts, datetime.datetime) and ts.tzinfo is not None and ts.utcoffset() is not None:
+        if not isinstance(ts, datetime.datetime) or ts.tzinfo is None or ts.utcoffset() is None:
+            raise PayloadError("invalid UTC timestamp")
+        try:
             ts_utc = ts.astimezone(datetime.timezone.utc)
-            if cutoff_dt <= ts_utc <= upper:
-                kept.append({**it, "timestamp": ts_utc, "date": ts_utc.strftime("%Y-%m-%d")})
+        except (ValueError, OverflowError, OSError) as exc:
+            raise PayloadError("invalid UTC timestamp") from exc
+        if cutoff_dt <= ts_utc <= upper:
+            kept.append({**it, "timestamp": ts_utc, "date": ts_utc.strftime("%Y-%m-%d")})
 
     def _key(it):
         c = it.get("comments")
@@ -352,7 +406,7 @@ def run_scan(
     cutoff_dt = now - datetime.timedelta(days=days)
     cutoff_date = cutoff_dt.date()
     run_deadline = clock() + float(max_run_secs)
-    _fail = (AllowlistError, RunBudgetError, RequestTimeoutError, ResponseSizeError, PayloadError, RuntimeError, ValueError, TypeError, KeyError, AttributeError, TimeoutError, socket.timeout, OSError, http.client.HTTPException)
+    _fail = (AllowlistError, RunBudgetError, RequestTimeoutError, ResponseSizeError, PayloadError, RuntimeError, ValueError, OverflowError, TypeError, KeyError, AttributeError, TimeoutError, socket.timeout, OSError, http.client.HTTPException)
 
     results = {}
     errors = {}
@@ -389,10 +443,21 @@ def run_scan(
             errors[src] = src_error
             results[src] = []
         else:
-            results[src] = filter_and_rank(raw_items, cutoff_dt, now, limit=limit, use_comments_tiebreak=(src != "github"))
+            try:
+                results[src] = filter_and_rank(raw_items, cutoff_dt, now, limit=limit, use_comments_tiebreak=(src != "github"))
+                if clock() >= run_deadline:
+                    raise RunBudgetError("run time budget exceeded (<2m)")
+            except _fail as exc:
+                errors[src] = _sanitize_error(exc)
+                results[src] = []
 
     all_items = [it for src in chosen for it in results.get(src, ())]
     themes = extract_top_themes(all_items)
+    if clock() >= run_deadline:
+        for src in chosen:
+            errors.setdefault(src, "run time budget exceeded (<2m)")
+            results[src] = []
+        themes = []
     return {
         "topic": topic.strip(),
         "days": days,
@@ -404,18 +469,27 @@ def run_scan(
 
 
 def _esc(text, max_len=MAX_TITLE_LEN):
-    return _MD_ESC_RE.sub(r"\\\1", _cap(_clean_text(text), max_len))
+    s = _MD_ESC_RE.sub(r"\\\1", _cap(_clean_text(text), max_len))
+    return _AUTOLINK_EMAIL_RE.sub("&#64;", _AUTOLINK_WWW_RE.sub(r"\1&#46;", s.replace("://", "&#58;//")))
 
-def _valid_link(url):
+def _valid_link(url, full_name=""):
     s = url.strip() if isinstance(url, str) else ""
-    if not s or len(s) > MAX_URL_LEN or _CTRL_RE.search(s) or any(c in _FORBIDDEN_LINK_CHARS for c in s):
+    fn = full_name.strip() if isinstance(full_name, str) else ""
+    if not s or not fn or len(s) > MAX_URL_LEN or not _GH_FULL_NAME_RE.match(fn) or any(seg in (".", "..") for seg in fn.split("/")):
+        return "(invalid link)"
+    if _CTRL_RE.search(s) or any(c in _FORBIDDEN_LINK_CHARS for c in s):
         return "(invalid link)"
     try:
         p = urllib.parse.urlsplit(s)
-        _ = p.port
+        port = p.port
     except ValueError:
         return "(invalid link)"
-    return s if p.scheme.lower() in ("https", "http") and not (p.username or p.password) and "." in (p.hostname or "") else "(invalid link)"
+    ok = (
+        p.scheme.lower() == "https" and (p.hostname or "").lower() == "github.com"
+        and port in (None, 443) and not (p.username or p.password or p.query or p.fragment)
+        and p.path.lower() == f"/{fn.lower()}"
+    )
+    return s if ok else "(invalid link)"
 
 
 def format_markdown(scan):
@@ -433,7 +507,7 @@ def format_markdown(scan):
         for it in rows:
             comments = "n/a" if it.get("comments") is None else str(it["comments"])
             lines.append(
-                f"| {_esc(it['title'])} | {_valid_link(it.get('link'))} | {_esc(it['date'], max_len=32)} "
+                f"| {_esc(it['title'])} | {_valid_link(it.get('link'), it.get('full_name', ''))} | {_esc(it['date'], max_len=32)} "
                 f"| {it['score']} | {comments} |"
             )
         lines.append("")
@@ -471,7 +545,7 @@ def main(argv=None):
             print(rendered, end="")
         return 1 if len(scan["errors"]) == len(scan["sources"]) else 0
     except (ValueError, OSError) as exc:
-        print(f"error: {exc}", file=sys.stderr)
+        print(f"error: {_sanitize_error(exc)}", file=sys.stderr)
         return 2
 
 

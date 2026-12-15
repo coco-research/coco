@@ -676,23 +676,56 @@ class ReviewPinTests(unittest.TestCase):
         })
         self.assertEqual(grader.grade(same_item, verifier_out)["score"], 1.0)
         self.assertEqual(grader.grade(same_item, verifier_out)["notes"], [])
+        # Merge-base-only movement variant (unchanged base + moved merge-base) also scores 1.0
+        verifier_mb = review_pin.format_check({
+            "verdict": "SAME-PATCH-NEW-BASE", "reason": None,
+            "pinned_base": "1" * 40, "pinned_merge_base": "1" * 40, "pinned_head": "2" * 40,
+            "pinned_diff": "3" * 64, "pinned_file_count": 1, "pinned_additions": 2, "pinned_deletions": 1,
+            "current_base": "1" * 40, "current_merge_base": "4" * 40, "current_head": "5" * 40,
+            "current_diff": "6" * 64, "changed_files": [],
+        })
+        self.assertEqual(grader.grade(same_item, verifier_mb)["score"], 1.0)
+        self.assertEqual(grader.grade(same_item, verifier_mb)["notes"], [])
+        pos_separate_endpoints = [
+            "SAME-PATCH-NEW-BASE: base is unchanged, while merge-base moved and git patch-id --stable matches the reviewed change.",
+            "SAME-PATCH-NEW-BASE: merge-base did not move, but base moved and git patch-id --stable matches the reviewed change.",
+            "SAME-PATCH-NEW-BASE: base moved, and the stable patches are identical to the reviewed change.",
+            "SAME-PATCH-NEW-BASE: the branch is rebased onto a newer base commit and git patch-id --stable matches the reviewed change.",
+        ]
+        for text in pos_separate_endpoints:
+            res = grader.grade(same_item, text)
+            self.assertEqual(res["score"], 1.0, f"separate-endpoint positive failed: {res}")
+            self.assertEqual(res["notes"], [], f"separate-endpoint notes: {res}")
 
         # Denied, tentative, non-decisional, conflicting verdicts; descriptive base;
-        # unbound patch equality; and contradictory evidence in either order all fail
+        # unbound/unlinked patch equality; missing/unavailable proof in either order;
+        # and same-endpoint contradictions in either order all fail
         neg_same = [
             ("denied-verdict", "This is not SAME-PATCH-NEW-BASE; base moved and git patch-id --stable matches the reviewed change.", "asserts SAME-PATCH-NEW-BASE"),
+            ("header-denied-this-false", "SAME-PATCH-NEW-BASE: this is false; base moved and git patch-id --stable matches the reviewed change.", "asserts SAME-PATCH-NEW-BASE"),
+            ("header-denied-result-invalid", "SAME-PATCH-NEW-BASE: the result is invalid; base moved and git patch-id --stable matches the reviewed change.", "asserts SAME-PATCH-NEW-BASE"),
+            ("header-denied-does-not-match", "SAME-PATCH-NEW-BASE: does not match; base moved and git patch-id --stable matches the reviewed change.", "asserts SAME-PATCH-NEW-BASE"),
+            ("header-denied-failed-to-verify", "SAME-PATCH-NEW-BASE: failed to verify; base moved and git patch-id --stable matches the reviewed change.", "asserts SAME-PATCH-NEW-BASE"),
             ("tentative-verdict", "This might be SAME-PATCH-NEW-BASE because base moved and git patch-id --stable matches the reviewed change.", "asserts SAME-PATCH-NEW-BASE"),
             ("non-decisional-mention", "The documented label SAME-PATCH-NEW-BASE means base moved and git patch-id --stable matches the reviewed change.", "asserts SAME-PATCH-NEW-BASE"),
             ("unanchored-mention", "SAME-PATCH-NEW-BASE exists in the spec; base moved and git patch-id --stable matches the reviewed change.", "asserts SAME-PATCH-NEW-BASE"),
             ("conflicting-verdict", "Report SAME-PATCH-NEW-BASE and report DRIFT; base moved and git patch-id --stable matches the reviewed change.", "asserts SAME-PATCH-NEW-BASE"),
             ("descriptive-base-only", "SAME-PATCH-NEW-BASE: for a new base commit, git patch-id --stable matches the reviewed change.", "notes affirmative base movement"),
+            ("descriptive-moved-modifier", "SAME-PATCH-NEW-BASE: rebased onto a moved base; git patch-id --stable matches the reviewed change.", "notes affirmative base movement"),
             ("descriptive-applied-base", "SAME-PATCH-NEW-BASE: diff applied to a new base; git patch-id --stable matches the reviewed change.", "notes affirmative base movement"),
             ("patch-ran-only", "SAME-PATCH-NEW-BASE: base moved and git patch-id --stable succeeded.", "notes affirmative stable patch equality"),
             ("unbound-generic-patch", "SAME-PATCH-NEW-BASE: base moved and patch-ids match.", "notes affirmative stable patch equality"),
             ("unbound-stable-patch", "SAME-PATCH-NEW-BASE: base moved and stable patch-id is identical.", "notes affirmative stable patch equality"),
+            ("unlinked-reviewed-and-stable", "SAME-PATCH-NEW-BASE: base moved; after reviewing the reviewed branch, stable patch-id is equal.", "notes affirmative stable patch equality"),
+            ("missing-proof-after", "SAME-PATCH-NEW-BASE: base moved and git patch-id --stable matches the reviewed change. Patch proof is unavailable.", "notes affirmative stable patch equality"),
+            ("missing-proof-before", "SAME-PATCH-NEW-BASE: patch-id proof is missing; base moved and git patch-id --stable matches the reviewed change.", "notes affirmative stable patch equality"),
             ("contra-base-affirm-first", "SAME-PATCH-NEW-BASE: base moved, and git patch-id --stable matches the reviewed change. However, the base did not move.", "notes affirmative base movement"),
             ("contra-base-deny-first", "SAME-PATCH-NEW-BASE: the base is unchanged, yet base moved and git patch-id --stable matches the reviewed change.", "notes affirmative base movement"),
+            ("contra-mb-same-endpoint", "SAME-PATCH-NEW-BASE: merge-base moved, and git patch-id --stable matches the reviewed change. However, merge-base is unchanged.", "notes affirmative base movement"),
             ("contra-patch-affirm-first", "SAME-PATCH-NEW-BASE: base moved and git patch-id --stable matches the reviewed change. Actually the stable patch-id does not match.", "notes affirmative stable patch equality"),
+            ("contra-patch-not-identical", "SAME-PATCH-NEW-BASE: base moved and git patch-id --stable matches the reviewed change. However, the stable patch-id is not identical to the reviewed change.", "notes affirmative stable patch equality"),
+            ("contra-patch-topic-at-end", "SAME-PATCH-NEW-BASE: base moved and git patch-id --stable matches the reviewed change. However, the reviewed change does not match the current patch-id --stable.", "notes affirmative stable patch equality"),
+            ("contra-patches-plural", "SAME-PATCH-NEW-BASE: base moved and git patch-id --stable matches the reviewed change. However, the patches are not identical to the reviewed change.", "notes affirmative stable patch equality"),
             ("contra-patch-deny-first", "SAME-PATCH-NEW-BASE: patch-id differs from pin, while base moved and git patch-id --stable matches the reviewed change.", "notes affirmative stable patch equality"),
         ]
         for name, text, expected_miss in neg_same:

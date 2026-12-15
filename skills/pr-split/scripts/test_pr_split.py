@@ -2,11 +2,13 @@
 
 import contextlib
 import io
+import os
 import pathlib
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import pr_split  # noqa: E402
@@ -15,6 +17,7 @@ import pr_split  # noqa: E402
 def _git(repo, *args):
     return subprocess.check_output(
         ["git", "-C", str(repo), *args],
+        stderr=subprocess.DEVNULL,
         text=True,
     ).strip()
 
@@ -26,6 +29,40 @@ def _init_repo(repo):
     (repo / "README.md").write_text("# Demo\n", encoding="utf-8")
     _git(repo, "add", "README.md")
     _git(repo, "commit", "-m", "initial")
+
+
+def _snap(repo):
+    raw = lambda *a: subprocess.check_output(["git", "-C", str(repo), *a], stderr=subprocess.DEVNULL)
+    return (raw("status", "--porcelain", "--untracked-files=all"), raw("diff", "--cached"), raw("diff"), raw("branch", "--list"), raw("rev-parse", "HEAD"))
+
+
+def _cli(*argv):
+    out, err = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        try:
+            rc = pr_split.main(list(argv))
+        except SystemExit as exc:
+            rc = exc.code if isinstance(exc.code, int) else 1
+    return rc, out.getvalue(), err.getvalue()
+
+
+def _write(path, content):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(content) if isinstance(content, bytes) else path.write_text(content, encoding="utf-8")
+
+
+def _new_repo(td, branch=None):
+    repo = pathlib.Path(td) / "repo"
+    repo.mkdir()
+    _init_repo(repo)
+    if branch:
+        _git(repo, "switch", "-c", branch)
+    return repo
+
+
+def _commit_all(repo, msg):
+    _git(repo, "add", ".")
+    _git(repo, "commit", "-m", msg)
 
 
 class PrSplitTests(unittest.TestCase):
@@ -59,13 +96,14 @@ class PrSplitTests(unittest.TestCase):
 
             _git(repo, "add", ".")
             _git(repo, "commit", "-m", "big feature")
-            branches_before = _git(repo, "branch", "--list")
+            snap_before = _snap(repo)
 
             stats, base_ref, head_ref = pr_split.collect_diff_stats(repo, "main..feature")
-            slices, warnings = pr_split.plan_splits(stats, cap=130, repo=repo, head_ref=head_ref)
-            rendered = pr_split.format_plan(slices, warnings, base_ref, head_ref)
+            plan = pr_split.plan_splits(stats, cap=130, repo=repo, head_ref=head_ref)
+            slices = plan["slices"]
+            rendered = pr_split.format_plan(plan, base_ref, head_ref)
 
-            self.assertEqual(warnings, [])
+            self.assertEqual(plan["blocked"], [])
             self.assertGreaterEqual(len(slices), 3, rendered)
             for sl in slices:
                 self.assertLessEqual(sl["total"], 130, f"slice over cap: {sl}")
@@ -76,15 +114,16 @@ class PrSplitTests(unittest.TestCase):
             self.assertEqual(slice_for["src/parser.py"], slice_for["tests/test_parser.py"])
             # Generated Cargo.lock must be in the same slice as Cargo.toml
             self.assertEqual(slice_for["Cargo.toml"], slice_for["Cargo.lock"])
-            # Parser depends on tokenizer
+            # Parser depends on tokenizer and stacks on tokenizer's branch
             tok_idx = slice_for["src/tokenizer.py"]
+            tok_sl = next(sl for sl in slices if sl["index"] == tok_idx)
             parser_sl = next(sl for sl in slices if sl["index"] == slice_for["src/parser.py"])
             self.assertIn(tok_idx, parser_sl["depends_on"])
 
-            # Commands printed, not run
-            self.assertIn("git switch -c split/", rendered)
+            # Commands printed with stacked prerequisite base, not run
+            self.assertIn(f"git switch -c split/{parser_sl['index']}-{parser_sl['slug']} split/{tok_sl['index']}-{tok_sl['slug']}", rendered)
             self.assertIn("git checkout feature --", rendered)
-            self.assertEqual(_git(repo, "branch", "--list"), branches_before)
+            self.assertEqual(_snap(repo), snap_before)
 
     def test_single_oversized_file_is_flagged_not_split_silently(self):
         with tempfile.TemporaryDirectory() as td:
@@ -97,16 +136,200 @@ class PrSplitTests(unittest.TestCase):
             big_file.write_text(big_text, encoding="utf-8")
             _git(repo, "add", "monolith.py")
             _git(repo, "commit", "-m", "add monolith")
+            snap_before = _snap(repo)
 
-            buf = io.StringIO()
-            with contextlib.redirect_stdout(buf):
-                rc = pr_split.main(["--repo", str(repo), "main..huge"])
-            self.assertEqual(rc, 0)
-            out = buf.getvalue()
-            self.assertIn("Oversized single-file warnings", out)
+            rc, out, _ = _cli("--repo", str(repo), "main..huge")
+            self.assertEqual(rc, pr_split.EXIT_BLOCKED)
+            self.assertIn("[BLOCKED: OVER CAP]", out)
             self.assertIn("monolith.py", out)
             self.assertIn("exceeds --cap 400", out)
+            self.assertIn("Git commands suppressed", out)
+            self.assertNotIn("git switch -c", out)
+            self.assertNotIn("git checkout", out)
             self.assertEqual(big_file.read_text(encoding="utf-8"), big_text)
+            self.assertEqual(_snap(repo), snap_before)
+
+    def test_over_cap_indivisible_pairs_blocked_exit_2(self):
+        with tempfile.TemporaryDirectory() as td:
+            repo = _new_repo(td, "pair")
+            _write(repo / "src/worker.py", "\n".join(f"W_{i} = {i}" for i in range(80)) + "\n")
+            _write(repo / "tests/test_worker.py", "\n".join(f"T_{i} = {i}" for i in range(60)) + "\n")
+            _commit_all(repo, "impl+test over cap")
+            rc, out, _ = _cli("--repo", str(repo), "--cap", "100", "main..pair")
+            self.assertEqual(rc, pr_split.EXIT_BLOCKED)
+            self.assertIn("Indivisible group", out)
+            self.assertIn("even though each member file fits individually", out)
+            self.assertTrue("git switch -c" not in out and "git checkout" not in out)
+
+            _git(repo, "switch", "-c", "genpair", "main")
+            _write(repo / "Cargo.toml", "\n".join(f"# d{i}" for i in range(55)) + "\n")
+            _write(repo / "Cargo.lock", "\n".join(f"# l{i}" for i in range(75)) + "\n")
+            _commit_all(repo, "trigger+gen over cap")
+            rc2, out2, _ = _cli("--repo", str(repo), "--cap", "100", "main..genpair")
+            self.assertEqual(rc2, pr_split.EXIT_BLOCKED)
+            self.assertIn("[BLOCKED: OVER CAP]", out2)
+            self.assertNotIn("git switch -c", out2)
+
+    def test_package_scoped_pairing_deps_ambiguity_and_unpaired(self):
+        with tempfile.TemporaryDirectory() as td:
+            repo = _new_repo(td, "pkgs")
+            for p in ("a", "b"):
+                _write(repo / f"packages/{p}/Cargo.toml", f"[package]\nname = '{p}'\n")
+                _write(repo / f"packages/{p}/Cargo.lock", f"# lock {p}\n")
+                _write(repo / f"packages/{p}/src/util.py", f"VAL = '{p}'\n")
+                _write(repo / f"packages/{p}/tests/test_util.py", f"assert '{p}'\n")
+            _write(repo / "packages/b/src/app.py", "import util\n" + "\n".join(f"B_{i}={i}" for i in range(25)) + "\n")
+            _write(repo / "packages/c/sub1/dup.py", "X = 1\n")
+            _write(repo / "packages/c/sub2/dup.py", "X = 2\n")
+            _write(repo / "packages/c/tests/test_dup.py", "assert True\n")
+            _write(repo / "packages/c/runner.py", "import dup\n")
+            _write(repo / "packages/d/tests/test_util.py", "assert True\n")
+            _write(repo / "packages/d/Cargo.lock", "# orphan lock\n")
+            _write(repo / "docs/asset-counts.json", '{"skills": 23}\n')
+            _commit_all(repo, "multi-pkg")
+
+            stats, _, head = pr_split.collect_diff_stats(repo, "main..pkgs")
+            plan = pr_split.plan_splits(stats, cap=40, repo=repo, head_ref=head)
+            sfor = {f["path"]: sl["index"] for sl in plan["slices"] for f in sl["files"]}
+            self.assertEqual(sfor["packages/a/src/util.py"], sfor["packages/a/tests/test_util.py"])
+            self.assertEqual(sfor["packages/b/src/util.py"], sfor["packages/b/tests/test_util.py"])
+            self.assertNotEqual(sfor["packages/a/src/util.py"], sfor["packages/b/src/util.py"])
+            self.assertEqual(sfor["packages/a/Cargo.toml"], sfor["packages/a/Cargo.lock"])
+            self.assertEqual(sfor["packages/b/Cargo.toml"], sfor["packages/b/Cargo.lock"])
+            self.assertNotEqual(sfor["packages/a/src/util.py"], sfor["packages/d/tests/test_util.py"])
+            self.assertNotEqual(sfor["packages/a/Cargo.toml"], sfor["packages/d/Cargo.lock"])
+            app_sl = next(sl for sl in plan["slices"] if sl["index"] == sfor["packages/b/src/app.py"])
+            self.assertNotIn(sfor["packages/a/src/util.py"], app_sl["depends_on"])
+            notes = "\n".join(plan["notes"])
+            self.assertIn("Ambiguous test target for packages/c/tests/test_dup.py", notes)
+            self.assertIn("Ambiguous dependency in packages/c/runner.py referencing duplicate stem 'dup'", notes)
+            self.assertIn("Unpaired test file packages/d/tests/test_util.py", notes)
+            self.assertIn("Unpaired generated file packages/d/Cargo.lock", notes)
+            self.assertIn("Ambiguous generated file docs/asset-counts.json", notes)
+            self.assertEqual(next(sl for sl in plan["slices"] if sl["index"] == sfor["docs/asset-counts.json"])["kind"], "generated")
+
+    def test_dependency_cycles_feasible_and_over_cap(self):
+        with tempfile.TemporaryDirectory() as td:
+            repo = _new_repo(td, "cycle")
+            _write(repo / "src/alpha.py", "import beta\n" + "\n".join(f"A_{i}={i}" for i in range(55)) + "\n")
+            _write(repo / "src/beta.py", "import alpha\n" + "\n".join(f"B_{i}={i}" for i in range(55)) + "\n")
+            _write(repo / "src/consumer.py", "import alpha\n" + "\n".join(f"C_{i}={i}" for i in range(20)) + "\n")
+            _commit_all(repo, "cycle")
+
+            rc_ok, out_ok, _ = _cli("--repo", str(repo), "--cap", "140", "main..cycle")
+            self.assertEqual(rc_ok, pr_split.EXIT_OK)
+            self.assertIn("[cycle: alpha, beta]", out_ok)
+            self.assertIn("git switch -c split/", out_ok)
+            stats, _, head = pr_split.collect_diff_stats(repo, "main..cycle")
+            plan_ok = pr_split.plan_splits(stats, cap=140, repo=repo, head_ref=head)
+            sfor = {f["path"]: sl["index"] for sl in plan_ok["slices"] for f in sl["files"]}
+            self.assertEqual(sfor["src/alpha.py"], sfor["src/beta.py"])
+            self.assertIn(sfor["src/alpha.py"], next(sl for sl in plan_ok["slices"] if sl["index"] == sfor["src/consumer.py"])["depends_on"])
+
+            rc_blk, out_blk, _ = _cli("--repo", str(repo), "--cap", "80", "main..cycle")
+            self.assertEqual(rc_blk, pr_split.EXIT_BLOCKED)
+            self.assertIn("[cycle: alpha, beta] [BLOCKED: OVER CAP]", out_blk)
+            self.assertIn("Break the cycle manually", out_blk)
+            self.assertNotIn("git switch -c", out_blk)
+
+    def test_renames_deletions_binary_and_diamond_prerequisites(self):
+        with tempfile.TemporaryDirectory() as td:
+            repo = _new_repo(td)
+            _write(repo / "src/legacy.py", "\n".join(f"L_{i}={i}" for i in range(15)) + "\n")
+            _write(repo / "src/obsolete.py", "\n".join(f"O_{i}={i}" for i in range(30)) + "\n")
+            _commit_all(repo, "base")
+
+            _git(repo, "switch", "-c", "refactor")
+            _git(repo, "mv", "src/legacy.py", "src/modern.py")
+            _write(repo / "src/modern.py", "\n".join(f"L_{i}={i}" for i in range(15)) + "\n" + "\n".join(f"M_{i}={i}" for i in range(10)) + "\n")
+            _git(repo, "rm", "src/obsolete.py")
+            _write(repo / "assets/icon.png", b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x01")
+            _write(repo / "src/base_a.py", "\n".join(f"A_{i}={i}" for i in range(25)) + "\n")
+            _write(repo / "src/base_b.py", "\n".join(f"B_{i}={i}" for i in range(25)) + "\n")
+            _write(repo / "src/facade.py", "import base_a\nimport base_b\n" + "\n".join(f"F_{i}={i}" for i in range(20)) + "\n")
+            _commit_all(repo, "refactor")
+            snap_before = _snap(repo)
+
+            rc, out, _ = _cli("--repo", str(repo), "--cap", "35", "main..refactor")
+            self.assertEqual(rc, pr_split.EXIT_OK)
+            self.assertIn("src/legacy.py -> src/modern.py [R]", out)
+            self.assertIn("git rm -- src/legacy.py && git checkout refactor -- src/modern.py", out)
+            self.assertIn("src/obsolete.py [D]", out)
+            self.assertIn("git rm -- src/obsolete.py", out)
+            for line in out.splitlines():
+                if "git checkout" in line:
+                    self.assertNotIn("src/obsolete.py", line)
+            self.assertIn("assets/icon.png (binary (size unknown))", out)
+            self.assertIn("1 binary (size unknown)", out)
+            self.assertIn("multiple independent prerequisites", out)
+            self.assertEqual(_snap(repo), snap_before)
+
+    def test_working_tree_withholds_commands_discloses_untracked_and_preserves_state(self):
+        with tempfile.TemporaryDirectory() as td:
+            repo = _new_repo(td)
+            _write(repo / "src/alpha.py", "A = 1\n")
+            _write(repo / "src/beta.py", "B = 1\n")
+            _commit_all(repo, "base")
+            _write(repo / "src/alpha.py", "A = 2\nA2 = 3\n")
+            _git(repo, "add", "src/alpha.py")
+            _write(repo / "src/beta.py", "B = 2\nB2 = 3\n")
+            _write(repo / "untracked_notes.py", "U = 1\n")
+            snap_before = _snap(repo)
+
+            rc, out, _ = _cli("--repo", str(repo), "--working-tree", "--cap", "100")
+            self.assertEqual(rc, pr_split.EXIT_OK)
+            self.assertIn("Git commands withheld (--working-tree mode)", out)
+            self.assertTrue("git switch -c" not in out and "git add" not in out)
+            self.assertIn("Excluded untracked files", out)
+            self.assertIn("untracked_notes.py", out)
+            self.assertEqual(_snap(repo), snap_before)
+
+    def test_safe_dependency_reads_refuse_symlinks_invalid_utf8_and_oversized(self):
+        with tempfile.TemporaryDirectory() as td:
+            outside = pathlib.Path(td) / "outside.py"
+            _write(outside, "import target\n")
+            repo = _new_repo(td)
+            _write(repo / "src/target.py", "T = 1\n")
+            _write(repo / "src/link_in_tree.py", "P = 1\n")
+            _write(repo / "src/corrupt.py", "C = 1\n")
+            _commit_all(repo, "base")
+
+            (repo / "src/link_in_tree.py").unlink()
+            os.symlink(str(outside), str(repo / "src/link_in_tree.py"))
+            _write(repo / "src/corrupt.py", b"import target\nBAD = '\xff\xfe\xfd'\n")
+            _write(repo / "src/target.py", "T = 2\n")
+            snap_wt = _snap(repo)
+
+            rc_wt, out_wt, _ = _cli("--repo", str(repo), "--working-tree", "--cap", "200")
+            self.assertEqual(rc_wt, pr_split.EXIT_OK)
+            self.assertIn("Unknown dependencies for src/link_in_tree.py: symlink skipped", out_wt)
+            self.assertIn("Unknown dependencies for src/corrupt.py: invalid UTF-8", out_wt)
+            self.assertEqual(_snap(repo), snap_wt)
+
+            stats_wt, _, head_wt = pr_split.collect_diff_stats(repo, working_tree=True)
+            for sl in pr_split.plan_splits(stats_wt, cap=1, repo=repo, head_ref=head_wt)["slices"]:
+                self.assertEqual(sl["depends_on"], [])
+
+            _git(repo, "switch", "-c", "unsafe")
+            _commit_all(repo, "unsafe")
+            rc_cm, out_cm, _ = _cli("--repo", str(repo), "--cap", "200", "main..unsafe")
+            self.assertEqual(rc_cm, pr_split.EXIT_OK)
+            self.assertIn("Unknown dependencies for src/link_in_tree.py: symlink skipped", out_cm)
+            self.assertIn("Unknown dependencies for src/corrupt.py: invalid UTF-8", out_cm)
+
+            with mock.patch.object(pr_split, "MAX_DEP_READ_BYTES", 4):
+                self.assertIn("exceeds 4-byte read limit", pr_split._read_text_for_deps(repo, "unsafe", "src/target.py")[1])
+                self.assertIn("exceeds 4-byte read limit", pr_split._read_text_for_deps(repo, "WORKTREE", "src/target.py")[1])
+
+    def test_invalid_cap_and_cli_errors_return_exit_1(self):
+        with tempfile.TemporaryDirectory() as td:
+            repo = _new_repo(td)
+            rc1, _, err1 = _cli("--repo", str(repo), "--cap", "0", "--working-tree")
+            self.assertEqual(rc1, pr_split.EXIT_ERROR)
+            self.assertIn("positive integer", err1)
+            rc2, _, err2 = _cli("--unknown-flag")
+            self.assertEqual(rc2, pr_split.EXIT_ERROR)
+            self.assertIn("unrecognized arguments", err2)
 
 
 if __name__ == "__main__":

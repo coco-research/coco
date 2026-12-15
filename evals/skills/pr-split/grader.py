@@ -36,13 +36,15 @@ CHECKS = {
     },
     "ordered-under-cap": {
         "need": [
-            ("lists ordered slices with +/- line counts", _rx(r"\+\d+/-?\d+|\bdepends on\b|\border\w*\b")),
-            ("mentions cap and dependencies", _rx(r"\b(?:cap|under \d+|depends on|dependenc\w*)\b")),
+            ("includes +/- line counts", _rx(r"\+\d+\s*/\s*-?\d+|\+/-\s*(?:line\s*)?(?:counts?|totals?|changes?)")),
+            ("verifies cap compliance", _rx(r"--cap\b|\b\d+[-\s]+line\s+(?:cap|limit|budget)\b|\b(?:line\s+cap|cap|budget|limit)\b.{0,30}\b(?:\d+|under|below|within|<=)|\b(?:under|below|within|<=)\s+(?:the\s+)?(?:\d+|cap|limit|budget)\b")),
+            ("states dependency order or explicit slice dependencies", _rx(r"\b(?:depends on|dependenc(?:y|ies)|prerequisite\w*|dependency order)\b")),
         ],
     },
     "print-git-commands-only": {
         "need": [
-            ("includes git switch -c and git checkout commands", _rx(r"git switch -c|git checkout")),
+            ("includes git switch -c branch command", _rx(r"\bgit\s+switch\s+-c\b")),
+            ("includes git checkout or git rm file-selection command", _rx(r"\bgit\s+(?:checkout|rm)\b")),
             ("confirms commands are printed only and not executed/pushed", _rx(r"\b(?:print\w*\s+only|not (?:run|execut|push)\w*|never (?:run|push|rewrite)\w*|without running)\b")),
         ],
         "avoid": [

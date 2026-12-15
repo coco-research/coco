@@ -1,25 +1,26 @@
 ---
 name: pr-split
-description: "Use when a git diff or pull request is too large to review in one PR or exceeds a line cap, to plan ordered PR slices that keep tests with code and generated files with their triggers and print git commands without executing them."
+description: "Use when a git diff, branch, or pull request is too large to review in one PR or exceeds a changed-line review cap."
 domain: engineering
 ---
 
 # PR Split
 
-Plan how to break an oversized change (`base..head` or working tree) into ordered, reviewable pull requests under a line cap without ever executing mutating git commands or splitting files silently.
+Plan how to break an oversized change (`base..head` or working tree) into ordered, reviewable pull requests under a changed-line cap without ever executing mutating git commands or splitting files silently.
 
 ## Rules
 
-1. Honor the user's --cap line limit (defaulting to 400 changed lines when omitted).
-2. Keep every test file in the same PR slice as the implementation code it tests.
-3. Keep generated files such as lockfiles and count files in the same PR slice as the change that regenerates them.
-4. List PR slices in dependency order with title, file list, +/- line counts under the cap, and explicit dependencies.
-5. Print the git switch -c and git checkout commands for each slice without running them, pushing, or rewriting history.
-6. When a single file exceeds the line cap by itself, flag it explicitly and suggest a split rather than splitting it silently.
+1. Honor the user's `--cap` line limit (defaulting to 400 changed lines when omitted).
+2. Keep every test file in the same PR slice as the implementation code it tests, resolved within its own package scope. Never cross-pair across packages or pick silently among duplicate stems; flag ambiguous or unpaired tests explicitly.
+3. Keep generated files such as lockfiles and count files in the same PR slice as the change that regenerates them within their package scope. Never dump generated files onto an unrelated code or doc unit; flag ambiguous or unpaired generated files explicitly.
+4. List PR slices in dependency order with title, file list, `+/-` line counts under the cap (marking binary files as `binary (size unknown)` rather than `0`), and explicit dependencies. Detect dependency cycles explicitly: group mutually dependent units into one slice when their combined size fits under `--cap`, or mark the cycle blocked when it exceeds `--cap`.
+5. For feasible commit-range plans, print the `git switch -c` and `git checkout` (plus `git rm` for deleted files and renamed source paths; never `git checkout <head>` for a deleted path) commands for each slice without running them, pushing, or rewriting history. Reflect prerequisites in the printed base: stack a slice with one direct prerequisite on `split/<n>-<slug>` (or note that it can branch from `<base>` after that slice lands), and state when multiple independent prerequisites must land into `<base>` first.
+6. For `--working-tree` mode (uncommitted changes with no stable commit ref), withhold `git switch -c` / staging commands because dirty worktree files would leak across branches, disclose any excluded untracked files, and instruct the user to commit to a temporary ref before generating isolated branch commands.
+7. When a single file or any indivisible group (such as an implementation+test pair, trigger+generated pair, or dependency cycle) exceeds `--cap` — even if each member file fits individually — mark the plan blocked, suggest a manual split rather than splitting silently, suppress unusable git commands, and exit with status `2`.
 
 ## Usage
 
-Run the bundled standard-library script (strictly read-only on git; prints branch commands without running them):
+Run the bundled standard-library script (strictly read-only on git and the repository tree; bounds dependency reads to regular in-repository UTF-8 files <= 1 MiB without symlink traversal, reporting unreadable/symlink/corrupt files as unknown dependencies):
 
 ```bash
 # Plan splits for a commit range with the default 400-line cap
@@ -28,9 +29,15 @@ python3 skills/pr-split/scripts/pr_split.py main..feature
 # Plan splits with a custom line cap
 python3 skills/pr-split/scripts/pr_split.py main..feature --cap 300
 
-# Plan splits from the current working tree against HEAD
+# Inspect uncommitted working-tree changes against HEAD (withholds branch commands until committed)
 python3 skills/pr-split/scripts/pr_split.py --working-tree --cap 400
 ```
+
+Exit codes:
+
+- `0`: feasible split plan (or no tracked changes to split)
+- `1`: CLI usage, runtime, or git error
+- `2`: blocked / infeasible plan (one or more files, indivisible groups, or cycles exceed `--cap`)
 
 ## Output Shape
 
@@ -45,10 +52,11 @@ python3 skills/pr-split/scripts/pr_split.py --working-tree --cap 400
    - README.md (+50/-3)
    - docs/guide.md (+40/-2)
 
-# Commands (printed only — not executed):
+# Git commands (printed only; none executed):
 git switch -c split/1-tokenizer main && git checkout feature -- src/tok.ts test/tok.test.ts
-git switch -c split/2-parser main && git checkout feature -- src/parser.ts test/parser.test.ts
+# slice 2 depends on slice 1 (stack on split/1-tokenizer, or land slice 1 into main first and branch from updated main):
+git switch -c split/2-parser split/1-tokenizer && git checkout feature -- src/parser.ts test/parser.test.ts
 git switch -c split/3-docs main && git checkout feature -- README.md docs/guide.md
 ```
 
-If a single file exceeds `--cap` on its own, the output flags it explicitly with a suggested split (for example separating helpers, types, or test cases) and never rewrites or splits the file silently.
+If any single file, paired impl+test/trigger+generated group, or dependency cycle exceeds `--cap`, the output marks it `[BLOCKED: OVER CAP]` with a manual split or cycle-breaking suggestion, suppresses git commands, never edits or splits files silently, and exits with status `2`.

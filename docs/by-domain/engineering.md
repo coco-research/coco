@@ -26,7 +26,7 @@ Use when: building ag |
 
 Use when: developing ChatGPT extensions, implementing MCP servers, or |
 | [openai-whisper](../../skills/openai-whisper/SKILL.md) | Speech-to-text transcription via OpenAI Whisper. Supports two modes — Local CLI (no API key, runs on-device) and Cloud API (fast, scalable, requires OPENAI_API_KEY). Use when the user needs to transcr |
-| [pr-split](../../skills/pr-split/SKILL.md) | Use when a git diff or pull request is too large to review in one PR or exceeds a line cap, to plan ordered PR slices that keep tests with code and generated files with their triggers and print git co |
+| [pr-split](../../skills/pr-split/SKILL.md) | Use when a git diff, branch, or pull request is too large to review in one PR or exceeds a changed-line review cap. |
 | [receiving-code-review](../../skills/receiving-code-review/SKILL.md) | Use when receiving code review feedback, before implementing suggestions, especially if feedback seems unclear or technically questionable - requires technical rigor and verification, not performative |
 | [requesting-code-review](../../skills/requesting-code-review/SKILL.md) | Use when completing tasks, implementing major features, or before merging to verify work meets requirements |
 | [test-driven-development](../../skills/test-driven-development/SKILL.md) | Use when implementing any feature or bugfix, before writing implementation code |

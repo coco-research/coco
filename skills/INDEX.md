@@ -46,7 +46,7 @@ Related indexes: [Commands](../commands/INDEX.md) · [Personas](../docs/personas
 | [openai-api](openai-api/SKILL.md) | Use when implementing GPT chat, streaming, function calling, embeddings for RAG, images, audio or batch jobs, or troubleshooting 429 rate limits and API or Type |
 | [OpenAI Apps MCP](openai-apps-mcp/SKILL.md) | Build ChatGPT apps with MCP servers on Cloudflare Workers. Extend ChatGPT with custom tools and interactive widgets (HTML/JS UI).  Use when: developing ChatGPT  |
 | [openai-whisper](openai-whisper/SKILL.md) | Speech-to-text transcription via OpenAI Whisper. Supports two modes — Local CLI (no API key, runs on-device) and Cloud API (fast, scalable, requires OPENAI_API_ |
-| [pr-split](pr-split/SKILL.md) | Use when a git diff or pull request is too large to review in one PR or exceeds a line cap, to plan ordered PR slices that keep tests with code and generated fi |
+| [pr-split](pr-split/SKILL.md) | Use when a git diff, branch, or pull request is too large to review in one PR or exceeds a changed-line review cap. |
 | [receiving-code-review](receiving-code-review/SKILL.md) | Use when receiving code review feedback, before implementing suggestions, especially if feedback seems unclear or technically questionable - requires technical  |
 | [requesting-code-review](requesting-code-review/SKILL.md) | Use when completing tasks, implementing major features, or before merging to verify work meets requirements |
 | [test-driven-development](test-driven-development/SKILL.md) | Use when implementing any feature or bugfix, before writing implementation code |

@@ -15,7 +15,7 @@ Discover recent open-source repositories and developer activity for a technical 
 1. Allow HTTPS requests only to api.github.com (public repository search, 10 unauthenticated search requests/minute), refusing any other host and refusing all HTTP redirects.
 2. Never read credential environment variables or token files, never send cookies or auth headers, and use only a generic User-Agent.
 3. Rank GitHub results locally by stars, then recency (UTC timestamp), with no model call or remote scoring; omit comment counts for keyless GitHub search (display n/a and never map open_issues_count to comments).
-4. Enforce a 15 s end-to-end request timeout, a bounded response size cap, at most 5 requests per run, under 2 minutes total, and stop immediately on HTTP 429 with no retry loop.
+4. Enforce a 15 s end-to-end request timeout, a bounded response size cap, at most 5 requests per run, under 2 minutes total, and stop immediately on HTTP 429 with no retry loop (these deadlines bound the caller's wait; background socket open/read cleanup is cooperative via daemon threads and best-effort close, as Python stdlib provides no forced OS kill for an uninterruptible blocked open or read).
 5. Fail closed on any failing or malformed source with a single-line unavailable notice, without falling back to any other host, and exit with status 1 when all enabled sources fail.
 6. Output a Markdown table with inert text and validated links (title, link, date, score, comments, showing n/a for GitHub comments), followed by a top themes line from simple keyword counts.
 

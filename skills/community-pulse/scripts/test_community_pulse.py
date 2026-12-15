@@ -218,38 +218,41 @@ class CommunityPulseTests(unittest.TestCase):
         with self.assertRaises(cp.ResponseSizeError): cp.default_fetch_json(url, max_bytes=1024, chunk_size=512, opener=_opener(lambda q: r_st)[0])
         self.assertTrue(r_cl.read_sizes == [] and all(sz is not None and sz <= 512 for sz in r_st.read_sizes))
         # Real elapsed-time daemon-thread cancellation: blocked open, blocked mid-body read, and stalled close
-        ev, read_ev, close_ev, close_hit = threading.Event(), threading.Event(), threading.Event(), threading.Event()
+        ev, read_ev, entered_read, close_ev, close_hit = (
+            threading.Event(), threading.Event(), threading.Event(), threading.Event(), threading.Event()
+        )
         spawned, decoded, real_thread = [], [], cp.threading.Thread
         def _track_thread(*a, **kw):
             t = real_thread(*a, **kw)
             spawned.append(t)
             return t
-        try:
-            with mock.patch.object(cp.threading, "Thread", side_effect=_track_thread):
-                op_hang, _ = _opener(lambda q: (ev.wait(5.0), _jresp({"items": []}))[1])
-                t0 = time.monotonic()
-                with self.assertRaises(cp.RequestTimeoutError):
-                    cp.default_fetch_json(url, timeout=0.15, run_deadline=t0 + 5.0, opener=op_hang)
-                self.assertLess(time.monotonic() - t0, 0.4)
-                t1 = time.monotonic()
-                with self.assertRaises(cp.RunBudgetError):
-                    cp.default_fetch_json(url, timeout=5.0, run_deadline=t1 + 0.12, opener=op_hang)
-                self.assertLess(time.monotonic() - t1, 0.4)
-                # Blocked mid-body read + independently stalled resp.close()
-                op_mid, _ = _opener(lambda q: _Resp(
-                    200, [b'{"items":', b" []}"],
-                    on_read=lambda i, a: read_ev.wait(5.0) if i == 1 else None,
-                    on_close=lambda: (close_hit.set(), close_ev.wait(5.0)),
-                ))
-                with mock.patch.object(cp.json, "loads", side_effect=lambda *a, **kw: decoded.append(1)):
+        with mock.patch.object(cp.json, "loads", side_effect=lambda *a, **kw: decoded.append(1)):
+            try:
+                with mock.patch.object(cp.threading, "Thread", side_effect=_track_thread):
+                    op_hang, _ = _opener(lambda q: (ev.wait(5.0), _jresp({"items": []}))[1])
+                    t0 = time.monotonic()
+                    with self.assertRaises(cp.RequestTimeoutError):
+                        cp.default_fetch_json(url, timeout=0.15, run_deadline=t0 + 5.0, opener=op_hang)
+                    self.assertLess(time.monotonic() - t0, 0.4)
+                    t1 = time.monotonic()
+                    with self.assertRaises(cp.RunBudgetError):
+                        cp.default_fetch_json(url, timeout=5.0, run_deadline=t1 + 0.12, opener=op_hang)
+                    self.assertLess(time.monotonic() - t1, 0.4)
+                    # Blocked mid-body read + independently stalled resp.close()
+                    op_mid, _ = _opener(lambda q: _Resp(
+                        200, [b'{"items":', b" []}"],
+                        on_read=lambda i, a: (entered_read.set(), read_ev.wait(5.0)) if i == 1 else None,
+                        on_close=lambda: (close_hit.set(), close_ev.wait(5.0)),
+                    ))
                     t2 = time.monotonic()
                     with self.assertRaises(cp.RequestTimeoutError):
                         cp.default_fetch_json(url, timeout=0.15, run_deadline=t2 + 5.0, opener=op_mid)
+                    self.assertTrue(entered_read.is_set())
                     self.assertLess(time.monotonic() - t2, 0.4)
-                self.assertTrue(close_hit.wait(0.5))
-        finally:
-            ev.set(); read_ev.set(); close_ev.set()
-            for t in spawned: t.join(timeout=1.0)
+                    self.assertTrue(close_hit.wait(0.5))
+            finally:
+                ev.set(); read_ev.set(); close_ev.set()
+                for t in spawned: t.join(timeout=1.0)
         self.assertTrue(all(not t.is_alive() for t in spawned) and decoded == [])
         # Post-ranking/theme run_deadline enforcement fails closed
         c5, real_themes = _Clock(100.0), cp.extract_top_themes

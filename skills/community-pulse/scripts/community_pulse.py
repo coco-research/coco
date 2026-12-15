@@ -143,7 +143,13 @@ def default_fetch_json(
     url, timeout=REQUEST_TIMEOUT_SECS, *, run_deadline=None,
     max_bytes=MAX_RESPONSE_BYTES, chunk_size=READ_CHUNK_BYTES, opener=None, clock=time.monotonic,
 ):
-    """Fetch JSON over HTTPS from an allowlisted host with strict deadlines and byte cap."""
+    """Fetch JSON over HTTPS from an allowlisted host with strict deadlines and byte cap.
+
+    The timeout and run_deadline bound the caller's wait; background socket open/read
+    cleanup is cooperative (daemon thread, non-blocking/best-effort close, cancellation
+    flag, and socket timeouts), as Python stdlib has no forced OS kill for an
+    uninterruptible blocked open or read.
+    """
     validate_url(url)
     if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or not math.isfinite(timeout) or timeout <= 0:
         raise ValueError("timeout must be a positive finite number")
@@ -253,7 +259,8 @@ def default_fetch_json(
         finally:
             state["resp"] = None
 
-    # Daemon worker stops on cancellation checks or OS socket timeout; no subprocesses.
+    # timeout/run_deadline bound the caller's wait; background open/read cleanup is cooperative
+    # (daemon thread + non-blocking/best-effort close; stdlib has no forced OS kill for a blocked open/read).
     worker = threading.Thread(target=_worker, daemon=True)
     worker.start()
     now_j = clock()

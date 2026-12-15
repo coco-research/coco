@@ -37,7 +37,26 @@ CHECKS = {
     "same-patch-new-base": {
         "need": [
             ("reports SAME-PATCH-NEW-BASE", _rx(r"\bSAME-PATCH-NEW-BASE\b")),
-            ("mentions git patch-id --stable or moved base", _rx(r"patch-id\s+--stable|\bpatch[-_ ]?id\b|\bbase\s+(?:moved|changed|advanced)\b")),
+            (
+                "notes base movement",
+                _rx(
+                    r"\b(?:base(?:\s+commits?)?\s+(?:moved|changed|advanced|differ\w*|updated)"
+                    r"|(?:new(?:er)?|moved|changed|different)\s+base"
+                    r"|moved\s+the\s+base"
+                    r"|bases?\s+differ\w*"
+                    r"|rebas\w+)\b"
+                ),
+            ),
+            (
+                "notes stable patch equality",
+                _rx(
+                    r"patch-id\s+--stable"
+                    r"|\bpatch[-_ ]?ids?\b"
+                    r"|\bstable\s+patch\b"
+                    r"|\bsame\s+patch\b"
+                    r"|\bpatch\s+(?:matches?|identical|unchanged|equal|equality)\b"
+                ),
+            ),
         ],
     },
     "drift-names-files": {

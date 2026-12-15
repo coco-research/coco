@@ -26,6 +26,10 @@ UUID_RE = re.compile(
 )
 
 DEFAULT_RULES_PATH = pathlib.Path(__file__).resolve().parent.parent / "rules" / "default-rules.json"
+_BUNDLED_RULES_PATHS = frozenset(
+    (pathlib.Path(__file__).resolve().parent.parent / "rules" / n).resolve()
+    for n in ("default-rules.json", "synthetic-rules.json")
+)
 DEFAULT_BLOCKLIST_NAME = ".publish-blocklist"
 
 _BOUNDARY_PREFIX = "(?:^|[\\s\"'(=])"
@@ -57,6 +61,7 @@ class Rule(NamedTuple):
     rx_ci: re.Pattern[str]
     sensitive: bool = True
     trim_boundary: bool = False
+    trusted_label: bool = False
 
 
 class BlocklistEntry(NamedTuple):
@@ -264,6 +269,10 @@ def load_rules(path: pathlib.Path) -> List[Rule]:
     if not isinstance(raw, dict) or not raw:
         raise ConfigError("rules file must be a non-empty JSON object")
 
+    try:
+        is_bundled = path.resolve() in _BUNDLED_RULES_PATHS
+    except (OSError, ValueError):
+        is_bundled = False
     compiled: List[Rule] = []
     for idx, (raw_name, spec) in enumerate(raw.items(), start=1):
         loc = f"rules entry {idx}"
@@ -285,7 +294,7 @@ def load_rules(path: pathlib.Path) -> List[Rule]:
         if not pattern.strip():
             raise ConfigError(f"empty regex pattern in {loc}")
         rx_raw, rx_ci = _compile_regexes(pattern, loc)
-        compiled.append(Rule(name, rx_raw, rx_ci, sensitive, pattern.startswith(_BOUNDARY_PREFIX)))
+        compiled.append(Rule(name, rx_raw, rx_ci, sensitive, pattern.startswith(_BOUNDARY_PREFIX), is_bundled))
     return compiled
 
 
@@ -312,7 +321,8 @@ def load_blocklist(path: Optional[pathlib.Path], *, required: bool = False, requ
             rx_raw, rx_ci = _compile_regexes(expr, loc)
             entries.append(BlocklistEntry(entry_id, "regex", rx_raw, rx_ci, rx_ci, True))
         else:
-            nt, dt = normalize_text(line), despace_text(line)
+            nt = normalize_text(line)
+            dt = WS_RE.sub("", nt)
             if not nt or not dt:
                 raise ConfigError(f"empty or invisible literal in {loc}")
             entries.append(BlocklistEntry(entry_id, "literal", _compile_literal(line, loc), _compile_literal(nt, loc), _compile_literal(dt, loc), True))
@@ -347,11 +357,11 @@ def _merge_valid_spans(spans: Sequence[Tuple[int, int]]) -> List[Tuple[int, int]
 def _scan_view(
     findings: List[_RawFinding], lineno: int, line_len: int, vtext: str,
     vspans: Optional[Sequence[Tuple[int, int]]], rules: Sequence[Rule],
-    blocklist: Sequence[BlocklistEntry], pass_kind: str, rule_labels: Optional[Sequence[str]] = None,
+    blocklist: Sequence[BlocklistEntry], pass_kind: str,
 ) -> None:
     suffix = "" if pass_kind == "raw" else " (normalized)"
     specs: List[Tuple[re.Pattern[str], str, str, str, bool, bool]] = [
-        (r.rx_raw if pass_kind == "raw" else r.rx_ci, "rule", f"rule:{i}", f"{(rule_labels[i - 1] if rule_labels else r.name)}{suffix}", r.sensitive, r.trim_boundary)
+        (r.rx_raw if pass_kind == "raw" else r.rx_ci, "rule", f"rule:{i}", suffix, r.sensitive, r.trim_boundary)
         for i, r in enumerate(rules, start=1)
     ] + [
         (
@@ -371,17 +381,16 @@ def _scan_view(
 
 
 def _collect_line_raw(
-    lineno: int, line: str, rules: Sequence[Rule], blocklist: Sequence[BlocklistEntry],
-    enable_entropy: bool, rule_labels: Optional[Sequence[str]] = None,
+    lineno: int, line: str, rules: Sequence[Rule], blocklist: Sequence[BlocklistEntry], enable_entropy: bool,
 ) -> List[_RawFinding]:
     line_len, line_findings = len(line), []
-    _scan_view(line_findings, lineno, line_len, line, None, rules, blocklist, "raw", rule_labels)
+    _scan_view(line_findings, lineno, line_len, line, None, rules, blocklist, "raw")
     norm_line, norm_spans = build_normalized_view(line)
     if norm_line:
-        _scan_view(line_findings, lineno, line_len, norm_line, norm_spans, rules, blocklist, "norm", rule_labels)
+        _scan_view(line_findings, lineno, line_len, norm_line, norm_spans, rules, blocklist, "norm")
         desp_line, desp_spans = build_despaced_view(norm_line, norm_spans)
-        if desp_line and desp_line != norm_line:
-            _scan_view(line_findings, lineno, line_len, desp_line, desp_spans, rules, blocklist, "despaced", rule_labels)
+        if desp_line:
+            _scan_view(line_findings, lineno, line_len, desp_line, desp_spans, rules, blocklist, "despaced")
     if enable_entropy:
         zw_line, zw_spans = build_zw_stripped_view(line)
         views = [(line, None, "")] + ([(zw_line, zw_spans, " (normalized)")] if zw_line != line else [])
@@ -393,17 +402,28 @@ def _collect_line_raw(
     return line_findings
 
 
-def _safe_rule_labels(rules: Sequence[Rule], blocklist: Sequence[BlocklistEntry], enable_entropy: bool) -> List[str]:
-    labels: List[str] = []
+def _safe_rule_labels(
+    rules: Sequence[Rule], blocklist: Sequence[BlocklistEntry], enable_entropy: bool,
+    doc_protected: Sequence[Tuple[str, str, str, str]], has_unmapped: bool,
+) -> Dict[str, str]:
+    labels: Dict[str, str] = {}
     for idx, rule in enumerate(rules, start=1):
-        if _SAFE_RULE_LABEL_RE.fullmatch(rule.name) and not _collect_line_raw(0, rule.name, rules, blocklist, enable_entropy):
-            labels.append(rule.name)
-        else:
-            labels.append(f"custom rule #{idx}")
+        rid, fallback = f"rule:{idx}", f"custom rule #{idx}"
+        if not rule.trusted_label or has_unmapped or not _SAFE_RULE_LABEL_RE.fullmatch(rule.name) or _collect_line_raw(0, rule.name, rules, blocklist, enable_entropy):
+            labels[rid] = fallback
+            continue
+        l_raw, l_cf, l_norm = rule.name, rule.name.casefold(), normalize_text(rule.name)
+        l_desp = WS_RE.sub("", l_norm)
+        leaks = any(
+            (pv and pv in lv) or (len(lv) >= 4 and lv in pv)
+            for p_raw, p_cf, p_norm, p_desp in doc_protected
+            for pv, lv in ((p_raw, l_raw), (p_cf, l_cf), (p_norm, l_norm), (p_desp, l_desp))
+        )
+        labels[rid] = fallback if leaks else rule.name
     return labels
 
 
-def _resolve_line(line: str, all_findings: Sequence[_RawFinding]) -> List[Dict[str, object]]:
+def _resolve_line(line: str, all_findings: Sequence[_RawFinding], rule_labels: Dict[str, str]) -> List[Dict[str, object]]:
     protected = [
         (f.start, f.end, len(WS_RE.sub("", ZERO_WIDTH_RE.sub("", line[f.start : f.end]))) if (f.start is not None and f.end is not None and 0 <= f.start < f.end <= len(line)) else 0)
         for f in all_findings if f.native_sensitive
@@ -439,7 +459,8 @@ def _resolve_line(line: str, all_findings: Sequence[_RawFinding]) -> List[Dict[s
             vlen = len(WS_RE.sub("", ZERO_WIDTH_RE.sub("", orig))) if valid else 0
             conflict = valid and any(_overlaps(f.start, f.end, ps, pe) and (ps is None or pe is None or ps != f.start or pv <= 4) for ps, pe, pv in protected)
             disp = "****" if (not valid or vlen <= 4 or conflict) else mask_secret(orig)
-        out.append({"line": f.line, "start": f.start, "end": f.end, "hit": disp, "rule": f.rule, "sensitive": eff_sens})
+        rule_disp = f"{rule_labels[f.rule_id]}{f.rule}" if f.source_kind == "rule" else f.rule
+        out.append({"line": f.line, "start": f.start, "end": f.end, "hit": disp, "rule": rule_disp, "sensitive": eff_sens})
     return out
 
 
@@ -447,10 +468,23 @@ def scan_text(
     text: str, rules: Sequence[Rule], blocklist: Sequence[BlocklistEntry] = (), *, enable_entropy: bool = True,
 ) -> List[Dict[str, object]]:
     """Scan text line-by-line across raw, normalized, and de-spaced passes."""
-    rule_labels = _safe_rule_labels(rules, blocklist, enable_entropy)
+    per_line = [(line, _collect_line_raw(lineno, line, rules, blocklist, enable_entropy)) for lineno, line in enumerate(text.splitlines(), start=1)]
+    doc_protected: List[Tuple[str, str, str, str]] = []
+    has_unmapped = False
+    for line, line_findings in per_line:
+        for f in line_findings:
+            if not f.native_sensitive:
+                continue
+            if f.start is None or f.end is None or not (0 <= f.start < f.end <= len(line)):
+                has_unmapped = True
+                continue
+            raw_v = line[f.start : f.end]
+            norm_v = normalize_text(raw_v)
+            doc_protected.append((raw_v, raw_v.casefold(), norm_v, WS_RE.sub("", norm_v)))
+    rule_labels = _safe_rule_labels(rules, blocklist, enable_entropy, doc_protected, has_unmapped)
     hits: List[Dict[str, object]] = []
-    for lineno, line in enumerate(text.splitlines(), start=1):
-        hits.extend(_resolve_line(line, _collect_line_raw(lineno, line, rules, blocklist, enable_entropy, rule_labels)))
+    for line, line_findings in per_line:
+        hits.extend(_resolve_line(line, line_findings, rule_labels))
     return hits
 
 

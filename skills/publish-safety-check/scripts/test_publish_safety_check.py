@@ -155,15 +155,15 @@ class PublishSafetyCheckTests(unittest.TestCase):
             ]) + "\n"
             rc, out, err = _run_cli(["--rules", str(rfile), "--blocklist", str(bl), "--redacted", "--text", sample])
             self.assertEqual((rc, err), (1, ""))
-            for secret in (tok_a, tok_b, ent, "STANDIN-TERM-A", "ZETA", "CUST_87654321", "Xy98Zw76", "SHIFT_ALPHA_9999", "ALPHA_9999_BETA", "SHIF****", "ALPH****"):
+            for secret in (tok_a, tok_b, ent, "STANDIN-TERM-A", "ZETA", "CUST_87654321", "Xy98Zw76", "SHIFT_ALPHA_9999", "ALPHA_9999_BETA", "SHIF****", "ALPH****", "unknown custom id", "shifted a"):
                 self.assertNotIn(secret, out)
             self.assertIn("/standin-root/fixture-user/ok.txt", out)
-            for row in ("| 1 | **** | machine path |", "| 2 | **** | email address |", "| 3 | **** | machine path |", "| 4 | **** | email address |", "| 4 | **** | project blocklist |", "| 5 | **** | email address |", "| 5 | 9fK3**** | secret: high-entropy token |", "| 6 | **** | email address (normalized) |", "| 7 | **** | wide display ref |", "| 7 | CUST**** | unknown custom id |", "| 8 | **** | shifted a |", "| 8 | **** | shifted b |"):
+            for row in ("| 1 | **** | custom rule #2 |", "| 2 | **** | custom rule #3 |", "| 3 | **** | custom rule #2 |", "| 4 | **** | custom rule #3 |", "| 4 | **** | project blocklist |", "| 5 | **** | custom rule #3 |", "| 5 | 9fK3**** | secret: high-entropy token |", "| 6 | **** | custom rule #3 (normalized) |", "| 7 | **** | custom rule #5 |", "| 7 | CUST**** | custom rule #4 |", "| 8 | **** | custom rule #6 |", "| 8 | **** | custom rule #7 |"):
                 self.assertIn(row, out)
             rules, entries = psc.load_rules(rfile), psc.load_blocklist(bl, required=True)
             hits = psc.scan_text(sample, rules, entries)
             self.assertEqual({ln: sum(1 for h in hits if h["line"] == ln) for ln in (10, 11, 12)}, {10: 2, 11: 2, 12: 2}, out)
-            self.assertEqual({str(h["rule"]) for h in hits if h["line"] == 11}, {"secret: standin token (normalized)", "secret: high-entropy token"})
+            self.assertEqual({str(h["rule"]) for h in hits if h["line"] == 11}, {"custom rule #1 (normalized)", "secret: high-entropy token"})
             self.assertEqual(psc.scan_text(_redacted_body(out), rules, entries), [])
 
     def test_default_rules_on_clean_text_give_zero_hits(self) -> None:
@@ -255,18 +255,18 @@ class PublishSafetyCheckTests(unittest.TestCase):
                 self.assertNotIn("STANDIN-CWD-TERM", out1)
                 self.assertEqual(_run_cli(["--rules", str(SYNTHETIC_RULES), "--no-default-blocklist", "--text", "STANDIN-CWD-TERM"])[0], 0)
                 bl.write_text("regex:BROKEN_([\n", encoding="utf-8")
-                self.assertEqual(_run_cli(["--rules", str(SYNTHETIC_RULES), "--text", "clean"])[:2], (2, ""))
+                self.assertEqual(_run_cli(["--rules", str(SYNTHETIC_RULES), "--text", "clean"]), (2, "", "publish_safety_check: invalid regex in blocklist line 1\n"))
                 bl.unlink()
                 bl.symlink_to(pathlib.Path(td) / "missing-target")
-                self.assertEqual(_run_cli(["--rules", str(SYNTHETIC_RULES), "--text", "clean"])[:2], (2, ""))
+                self.assertEqual(_run_cli(["--rules", str(SYNTHETIC_RULES), "--text", "clean"]), (2, "", "publish_safety_check: blocklist file not found\n"))
                 bl.unlink()
                 bl.symlink_to(bl)
-                self.assertEqual(_run_cli(["--rules", str(SYNTHETIC_RULES), "--text", "clean"])[:2], (2, ""))
+                self.assertEqual(_run_cli(["--rules", str(SYNTHETIC_RULES), "--text", "clean"]), (2, "", "publish_safety_check: blocklist path cannot be accessed\n"))
                 bl.unlink()
                 if os.geteuid() != 0:
                     os.chmod(td, 0)
                     try:
-                        self.assertEqual(_run_cli(["--rules", str(SYNTHETIC_RULES), "--text", "clean"])[:2], (2, ""))
+                        self.assertEqual(_run_cli(["--rules", str(SYNTHETIC_RULES), "--text", "clean"]), (2, "", "publish_safety_check: blocklist path cannot be accessed\n"))
                     finally:
                         os.chmod(td, 0o700)
             finally:
@@ -330,22 +330,28 @@ class PublishSafetyCheckTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             rfile, bl = pathlib.Path(td) / "label-rules.json", pathlib.Path(td) / ".publish-blocklist"
             rfile.write_text(
-                '{"rule STANDIN-TERM-A":"\\\\bALPHA_111111\\\\b",'
+                '{"OMEGA_CODE":"ctx:[A-Z0-9_]+",'
                 '"rule 9fK3mP8xQ2vL7nR4tW6yZ1cB5hJ0dS8u":"\\\\bBETA_222222\\\\b",'
                 '"unsafe | label\\\\tchar":"\\\\bGAMMA_333333\\\\b",'
                 '"standin token":"\\\\bSTANDIN_TOK_[A-Za-z0-9]{16,}\\\\b"}\n',
                 encoding="utf-8",
             )
-            bl.write_text("STANDIN-TERM-A\nSTANDIN-CODE-4821\nregex:STANDIN-CODE-\\d{4}\n", encoding="utf-8")
-            sample = "A: ALPHA_111111\nB: BETA_222222\nG: GAMMA_333333\nS: STANDIN\u200b_TOK_Xy98Zw76Vu54Ts32Rq10\nT: STANDIN-CODE-4821\n"
-            rc, out, err = _run_cli(["--rules", str(rfile), "--blocklist", str(bl), "--text", sample])
+            bl.write_text("alpha beta\nSTANDIN-CODE-4821\nregex:STANDIN-CODE-\\d{4}\n", encoding="utf-8")
+            sample = "A: ctx:OMEGA_CODE\nB: BETA_222222\nG: GAMMA_333333\nS: STANDIN\u200b_TOK_Xy98Zw76Vu54Ts32Rq10\nT: STANDIN-CODE-4821\nM: alphabeta (keep)\n"
+            rc, out, err = _run_cli(["--rules", str(rfile), "--blocklist", str(bl), "--redacted", "--text", sample])
             self.assertEqual((rc, err), (1, ""))
-            for leaked in ("STANDIN-TERM-A", "9fK3mP8x", "unsafe", "Xy98Zw76", "STANDIN-CODE-4821"):
+            redacted = _redacted_body(out)
+            for leaked in ("OMEGA_CODE", "9fK3mP8x", "unsafe", "standin token", "Xy98Zw76", "STANDIN-CODE-4821", "alphabeta"):
                 self.assertNotIn(leaked, out)
-            for row in ("| 1 | ALPH**** | custom rule #1 |", "| 2 | BETA**** | custom rule #2 |", "| 3 | GAMM**** | custom rule #3 |", "| 4 | **** | standin token (normalized) |"):
+                self.assertNotIn(leaked, redacted)
+            for row in ("| 1 | ctx:**** | custom rule #1 |", "| 2 | BETA**** | custom rule #2 |", "| 3 | GAMM**** | custom rule #3 |", "| 4 | **** | custom rule #4 (normalized) |", "| 6 | alph**** | project blocklist (normalized) |"):
                 self.assertIn(row, out)
-            hits = psc.scan_text(sample, psc.load_rules(rfile), psc.load_blocklist(bl, required=True))
-            self.assertEqual(len([h for h in hits if h["line"] == 5]), 2, out)
+            self.assertEqual(out.count("| 5 | STAN**** | project blocklist |"), 2, out)
+            self.assertIn("7 hits. Nothing was changed.", out)
+            self.assertEqual(redacted, "A: [REDACTED]\nB: [REDACTED]\nG: [REDACTED]\nS: [REDACTED]\nT: [REDACTED]\nM: [REDACTED] (keep)\n")
+            # Defense-in-depth: even a trusted rule label is hidden if a document protected value matches it.
+            trusted = [psc.Rule("OMEGA_CODE", psc.re.compile("ctx:[A-Z0-9_]+"), psc.re.compile("ctx:[A-Z0-9_]+", psc.re.I), True, False, True)]
+            self.assertEqual(psc.scan_text("A: ctx:OMEGA_CODE\n", trusted)[0]["rule"], "custom rule #1")
 
 
 if __name__ == "__main__":

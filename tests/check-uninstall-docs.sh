@@ -15,7 +15,15 @@ section=$(awk '/^## Uninstall$/ {f=1; next} /^## / {f=0} f' "$DOC")
 status=0
 for home in '~/.codeium/windsurf' '~/.cline' '~/.roo-code'; do
   # A removal step is a line that both names the home and runs find or rm on it.
-  if ! grep -F "$home" <<<"$section" | grep -qE '(^|[[:space:]])(find|rm)[[:space:]]'; then
+  # The home must end at a path boundary, so '~/.cline' does not match '~/.clinefoo'.
+  # Single-pass bash matching avoids a grep -q pipeline (SIGPIPE under pipefail).
+  home_re="${home//./\\.}"
+  found=0
+  while IFS= read -r line; do
+    [[ $line =~ (^|[[:space:]])(find|rm)[[:space:]] ]] || continue
+    if [[ $line =~ $home_re([^[:alnum:]_.-]|$) ]]; then found=1; break; fi
+  done <<<"$section"
+  if [ "$found" -eq 0 ]; then
     echo "FAIL: Uninstall section has no removal step for $home"
     status=1
   fi

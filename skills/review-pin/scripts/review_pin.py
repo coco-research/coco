@@ -8,6 +8,7 @@ Never fetches, pushes, commits, rebases, amends, or rewrites history.
 import argparse
 import hashlib
 import json
+import os
 import pathlib
 import re
 import subprocess
@@ -33,16 +34,44 @@ class _PinArgumentParser(argparse.ArgumentParser):
         raise _CliError(f"{self.prog}: error: {message}")
 
 
+def _git_cmd(repo, args):
+    return [
+        "git", "--no-optional-locks", "--literal-pathspecs", "-C", str(repo),
+        "-c", "core.quotepath=false", "-c", "diff.external=", "-c", "diff.textconv=",
+        "-c", "fetch.negotiationAlgorithm=noop", "-c", "extensions.partialClone=",
+        *args,
+    ]
+
+
+_SAFE_ENV_KEYS = ("PATH", "HOME", "TMPDIR", "LANG", "LC_ALL")
+
+
+def _git_env():
+    env = {k: os.getenv(k) for k in _SAFE_ENV_KEYS if os.getenv(k) is not None}
+    env["GIT_TERMINAL_PROMPT"] = "0"
+    env["GIT_NO_LAZY_FETCH"] = "1"
+    env["GIT_CONFIG_NOSYSTEM"] = "1"
+    return env
+
+
 def _git(repo, args, input_bytes=None):
     proc = subprocess.run(
-        ["git", "--literal-pathspecs", "-C", str(repo), "-c", "core.quotePath=false", *args],
+        _git_cmd(repo, args),
         input=input_bytes,
+        env=_git_env(),
         capture_output=True,
     )
     if proc.returncode != 0:
         err = proc.stderr.decode("utf-8", "replace").strip()
         raise RuntimeError(f"git {' '.join(args)} failed: {err}")
     return proc.stdout
+
+
+def _decode_git_paths(raw_bytes, context):
+    try:
+        return raw_bytes.decode("utf-8", "strict")
+    except UnicodeDecodeError as exc:
+        raise ValueError(f"unsupported non-UTF-8 path in {context}") from exc
 
 
 def _rev_parse(repo, ref):
@@ -55,17 +84,8 @@ def _try_rev_parse(repo, ref):
     if not isinstance(ref, str) or not ref.strip() or ref.startswith("-"):
         return None
     proc = subprocess.run(
-        [
-            "git",
-            "--literal-pathspecs",
-            "-C",
-            str(repo),
-            "-c",
-            "core.quotePath=false",
-            "rev-parse",
-            "--verify",
-            f"{ref}^{{commit}}",
-        ],
+        _git_cmd(repo, ["rev-parse", "--verify", f"{ref}^{{commit}}"]),
+        env=_git_env(),
         capture_output=True,
     )
     if proc.returncode != 0:
@@ -76,7 +96,7 @@ def _try_rev_parse(repo, ref):
 def _diff_full_index(repo, base_sha, head_sha):
     return _git(
         repo,
-        ["diff", "--no-ext-diff", "--no-color", "--full-index", f"{base_sha}...{head_sha}"],
+        ["diff", "--no-ext-diff", "--no-textconv", "--no-color", "--full-index", f"{base_sha}...{head_sha}"],
     )
 
 
@@ -90,10 +110,11 @@ def _patch_id(repo, diff_bytes):
 
 
 def _numstat(repo, base_sha, head_sha):
-    out = _git(
+    raw = _git(
         repo,
-        ["diff", "--no-ext-diff", "--no-color", "--numstat", "-z", f"{base_sha}...{head_sha}"],
-    ).decode("utf-8", "replace")
+        ["diff", "--no-ext-diff", "--no-textconv", "--no-color", "--numstat", "-z", f"{base_sha}...{head_sha}"],
+    )
+    out = _decode_git_paths(raw, "git diff --numstat -z")
     records = []
     files = []
     seen = set()
@@ -135,10 +156,11 @@ def _numstat(repo, base_sha, head_sha):
 
 
 def _changed_paths_between(repo, old_sha, new_sha):
-    out = _git(
+    raw = _git(
         repo,
-        ["diff", "--no-ext-diff", "--no-color", "--name-status", "-z", old_sha, new_sha],
-    ).decode("utf-8", "replace")
+        ["diff", "--no-ext-diff", "--no-textconv", "--no-color", "--name-status", "-z", old_sha, new_sha],
+    )
+    out = _decode_git_paths(raw, "git diff --name-status -z")
     paths = []
     if not out:
         return paths
@@ -171,6 +193,7 @@ def _per_file_hashes(repo, base_sha, head_sha, records):
             [
                 "diff",
                 "--no-ext-diff",
+                "--no-textconv",
                 "--no-color",
                 "--full-index",
                 f"{base_sha}...{head_sha}",
@@ -205,6 +228,19 @@ def _require_hex(pin_data, key, pattern, label):
     return val.lower()
 
 
+def _reject_duplicate_keys(pairs):
+    obj = {}
+    for key, val in pairs:
+        if key in obj:
+            raise ValueError(f"duplicate JSON key in pin: {key!r}")
+        obj[key] = val
+    return obj
+
+
+def load_pin_json(raw_text):
+    return json.loads(raw_text, object_pairs_hook=_reject_duplicate_keys)
+
+
 def validate_pin(pin_data):
     if not isinstance(pin_data, dict):
         raise ValueError("pin JSON must be an object")
@@ -212,20 +248,19 @@ def validate_pin(pin_data):
     base_sha = _require_hex(pin_data, "base_sha", _COMMIT_HEX_RE, "40- or 64-character hex commit SHA")
     head_sha = _require_hex(pin_data, "head_sha", _COMMIT_HEX_RE, "40- or 64-character hex commit SHA")
     diff_sha256 = _require_hex(pin_data, "diff_sha256", _SHA256_HEX_RE, "64-character hex SHA-256")
-
     if "merge_base_sha" in pin_data:
         merge_base_sha = _require_hex(
             pin_data, "merge_base_sha", _COMMIT_HEX_RE, "40- or 64-character hex commit SHA"
         )
     else:
-        merge_base_sha = base_sha
+        raise ValueError("missing required pin field: merge_base_sha")
 
     if "base_ref" in pin_data:
         base_ref = pin_data["base_ref"]
         if not isinstance(base_ref, str) or not base_ref.strip() or base_ref.startswith("-"):
             raise ValueError("pin field 'base_ref' must be a non-empty git ref string")
     else:
-        base_ref = None
+        raise ValueError("missing required pin field: base_ref")
 
     if "patch_id" in pin_data:
         patch_id = pin_data["patch_id"]
@@ -272,7 +307,7 @@ def validate_pin(pin_data):
         if set(file_sha256.keys()) != set(files):
             raise ValueError("inconsistent pin: 'file_sha256' keys must match 'files'")
     else:
-        file_sha256 = {}
+        raise ValueError("missing required pin field: file_sha256")
 
     if diff_sha256 == EMPTY_DIFF_SHA256:
         if patch_id != "":
@@ -313,6 +348,7 @@ def compute_pin(repo, base_ref, head_ref):
         "head_sha": head_sha,
         "diff_sha256": diff_sha256,
         "patch_id": pid,
+        # Distinct tracked paths affected by the diff, including both endpoints of renames.
         "file_count": len(files),
         "additions": additions,
         "deletions": deletions,
@@ -332,30 +368,32 @@ def check_pin(repo, pin_data, head_ref="HEAD", base_ref=None):
     pinned_file_hashes = pin["file_sha256"]
 
     cur_head = _rev_parse(repo, head_ref)
-    if base_ref is not None:
-        cur_base = _rev_parse(repo, base_ref)
-    elif pin["base_ref"] is not None:
-        try:
-            cur_base = _rev_parse(repo, pin["base_ref"])
-        except RuntimeError as exc:
-            raise RuntimeError(
-                f"recorded base_ref {pin['base_ref']!r} could not be resolved: {exc}"
-            ) from exc
-    else:
-        cur_base = _rev_parse(repo, pinned_base)
+    try:
+        recorded_base = _rev_parse(repo, pin["base_ref"])
+    except RuntimeError as exc:
+        raise RuntimeError(
+            f"recorded base_ref {pin['base_ref']!r} could not be resolved: {exc}"
+        ) from exc
+    cur_base = _rev_parse(repo, base_ref) if base_ref is not None else recorded_base
 
     cur_merge_base = _git(repo, ["merge-base", cur_base, cur_head]).decode("utf-8").strip().lower()
     cur_diff_bytes = _diff_full_index(repo, cur_base, cur_head)
     cur_diff_sha = hashlib.sha256(cur_diff_bytes).hexdigest()
     cur_patch_id = _patch_id(repo, cur_diff_bytes)
-    cur_records, cur_files, _, _ = _numstat(repo, cur_base, cur_head)
+    cur_records, cur_files, cur_additions, cur_deletions = _numstat(repo, cur_base, cur_head)
     cur_file_hashes = _per_file_hashes(repo, cur_base, cur_head, cur_records)
 
-    if cur_diff_sha == pinned_diff and pinned_patch and cur_patch_id != pinned_patch:
-        raise ValueError(
-            "inconsistent pin proof: diff_sha256 matches current diff, "
-            "but pinned patch_id does not match current git patch-id --stable"
-        )
+    if cur_diff_sha == pinned_diff:
+        mismatches = [
+            msg for bad, msg in (
+                (bool(pinned_patch) and cur_patch_id != pinned_patch, "pinned patch_id does not match current git patch-id --stable"),
+                (set(pinned_files) != set(cur_files) or pin["file_count"] != len(cur_files), "pinned files/file_count disagree with current diff"),
+                (pinned_file_hashes != cur_file_hashes, "pinned file_sha256 disagrees with current diff"),
+                (pin["additions"] != cur_additions or pin["deletions"] != cur_deletions, "pinned additions/deletions disagree with current diff"),
+            ) if bad
+        ]
+        if mismatches:
+            raise ValueError(f"inconsistent pin proof: diff_sha256 matches current diff, but {mismatches[0]}")
 
     base_moved = cur_merge_base != pinned_merge_base or cur_base != pinned_base
     if pinned_base != cur_base:
@@ -413,6 +451,15 @@ def check_pin(repo, pin_data, head_ref="HEAD", base_ref=None):
     }
 
 
+def _format_path(path):
+    needs_quote = (
+        path != path.strip()
+        or path == "(none detected)"
+        or any(ch in ',\\"' or ord(ch) < 0x20 or ord(ch) == 0x7f for ch in path)
+    )
+    return json.dumps(path, ensure_ascii=False) if needs_quote else path
+
+
 def format_check(result):
     lines = [
         (
@@ -443,12 +490,12 @@ def format_check(result):
         reason = result.get("reason")
         if reason:
             if result["changed_files"]:
-                files_str = ", ".join(result["changed_files"])
+                files_str = ", ".join(_format_path(p) for p in result["changed_files"])
                 lines.append(f"DRIFT: {reason}. Changed files: {files_str}")
             else:
                 lines.append(f"DRIFT: {reason}.")
         else:
-            files_str = ", ".join(result["changed_files"]) if result["changed_files"] else "(none detected)"
+            files_str = ", ".join(_format_path(p) for p in result["changed_files"]) or "(none detected)"
             lines.append(f"DRIFT: change differs from pin. Changed files: {files_str}")
     return "\n".join(lines)
 
@@ -497,7 +544,7 @@ def main(argv=None):
         if not pin_path.is_file():
             print(f"error: pin file not found: {args.pin}", file=sys.stderr)
             return EXIT_ERROR
-        pin_data = json.loads(pin_path.read_text(encoding="utf-8"))
+        pin_data = load_pin_json(pin_path.read_text(encoding="utf-8"))
         result = check_pin(args.repo, pin_data, head_ref=args.head, base_ref=args.base)
         print(format_check(result))
         if result["verdict"] == "MATCH":

@@ -260,30 +260,33 @@ class ReviewPinTests(unittest.TestCase):
             pin_data = review_pin.compute_pin(str(repo), "base-temp", "HEAD")
             pin_file.write_text(json.dumps(pin_data), encoding="utf-8")
 
-            # Delete the recorded base_ref so it no longer resolves
-            _run_git(repo, "branch", "-D", "base-temp")
-
-            # Must stop with EXIT_ERROR (3) instead of silently falling back to pinned_base
-            rc, out, err = _run_cli(["check", "--repo", str(repo), "--pin", str(pin_file), "--head", "HEAD"])
-            self.assertEqual(rc, 3, out + err)
-            self.assertEqual(out, "")
-            self.assertIn("base-temp", err)
-
-            # Explicit valid --base override still works
-            rc_ok, out_ok, err_ok = _run_cli([
+            # Valid recorded base_ref + explicit --base override works
+            rc_ov, out_ov, err_ov = _run_cli([
                 "check", "--repo", str(repo), "--pin", str(pin_file),
                 "--base", pin_data["base_sha"], "--head", "HEAD",
             ])
-            self.assertEqual(rc_ok, 0, out_ok + err_ok)
-            self.assertIn("MATCH:", out_ok)
+            self.assertEqual(rc_ov, 0, out_ov + err_ov)
+            self.assertIn("MATCH:", out_ov)
 
-            # Explicit invalid --base fails with EXIT_ERROR (3)
+            # Valid recorded base_ref + invalid --base fails with EXIT_ERROR (3)
             rc_bad, _, err_bad = _run_cli([
                 "check", "--repo", str(repo), "--pin", str(pin_file),
                 "--base", "does-not-exist", "--head", "HEAD",
             ])
             self.assertEqual(rc_bad, 3)
             self.assertIn("error:", err_bad)
+
+            # Delete the recorded base_ref so it no longer resolves
+            _run_git(repo, "branch", "-D", "base-temp")
+
+            # Must stop with EXIT_ERROR (3) both without and WITH explicit --base override
+            for extra in ([], ["--base", pin_data["base_sha"]]):
+                rc, out, err = _run_cli(
+                    ["check", "--repo", str(repo), "--pin", str(pin_file), *extra, "--head", "HEAD"]
+                )
+                self.assertEqual(rc, 3, out + err)
+                self.assertEqual(out, "")
+                self.assertIn("base-temp", err)
 
     def test_schema_validation_missing_file_and_cli_usage_exit_3(self):
         with tempfile.TemporaryDirectory() as td:
@@ -319,8 +322,11 @@ class ReviewPinTests(unittest.TestCase):
                 rc, _, err = _run_cli(["check", "--repo", str(repo), "--pin", str(p), "--head", "HEAD"])
                 self.assertEqual(rc, 3, f"payload={payload}: {err}")
 
-            # Missing required fields -> exit 3
-            for field in ("base_sha", "head_sha", "diff_sha256", "files", "file_count", "additions", "deletions"):
+            # Missing required fields (including merge_base_sha, base_ref, file_sha256) -> exit 3
+            for field in (
+                "base_ref", "base_sha", "merge_base_sha", "head_sha", "diff_sha256",
+                "files", "file_count", "additions", "deletions", "file_sha256",
+            ):
                 bad = copy.deepcopy(valid_pin)
                 del bad[field]
                 p = root / f"missing-{field}.json"
@@ -328,6 +334,34 @@ class ReviewPinTests(unittest.TestCase):
                 rc, _, err = _run_cli(["check", "--repo", str(repo), "--pin", str(p), "--head", "HEAD"])
                 self.assertEqual(rc, 3, f"missing {field}: {err}")
                 self.assertIn(field, err)
+
+            # Duplicate JSON keys (top-level and nested) -> exit 3
+            raw_valid = json.dumps(valid_pin)
+            dup_top = raw_valid[:-1] + f', "base_ref": "{valid_pin["base_ref"]}"}}'
+            dup_nested = raw_valid.replace(
+                f'"app.py": "{valid_pin["file_sha256"]["app.py"]}"',
+                f'"app.py": "{valid_pin["file_sha256"]["app.py"]}", "app.py": "{valid_pin["file_sha256"]["app.py"]}"',
+            )
+            for label, text in (("dup-top", dup_top), ("dup-nested", dup_nested)):
+                p = root / f"{label}.json"
+                p.write_text(text, encoding="utf-8")
+                rc, _, err = _run_cli(["check", "--repo", str(repo), "--pin", str(p), "--head", "HEAD"])
+                self.assertEqual(rc, 3, f"{label}: {err}")
+                self.assertIn("duplicate JSON key", err)
+
+            # Contradictory pin evidence while diff_sha256 still matches HEAD -> exit 3 (not MATCH)
+            contradictions = [
+                ("bad-additions", {**valid_pin, "additions": 999}),
+                ("bad-deletions", {**valid_pin, "deletions": 999}),
+                ("bad-per-file-digest", {**valid_pin, "file_sha256": {"app.py": "0" * 64}}),
+                ("bad-inventory", {**valid_pin, "files": ["README.md"], "file_sha256": {"README.md": "0" * 64}}),
+            ]
+            for label, bad in contradictions:
+                p = root / f"contra-{label}.json"
+                p.write_text(json.dumps(bad), encoding="utf-8")
+                rc, out, err = _run_cli(["check", "--repo", str(repo), "--pin", str(p), "--head", "HEAD"])
+                self.assertEqual(rc, 3, f"{label}: rc={rc} out={out!r} err={err!r}")
+                self.assertIn("inconsistent pin proof", err)
 
             # Wrong field types / invalid values / inconsistent fields -> exit 3
             bad_cases = [
@@ -511,6 +545,54 @@ class ReviewPinTests(unittest.TestCase):
             self.assertEqual(out, "")
             self.assertIn("error:", err)
             self.assertEqual(sorted(p.name for p in root.iterdir()), before)
+
+    def test_delimited_path_escaping_non_utf8_git_path_and_local_git_guards(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            repo = root / "repo"
+            repo.mkdir()
+            _init_repo(repo)
+            _run_git(repo, "switch", "-c", "feat-special")
+            (repo / "app.py").write_text((repo / "app.py").read_text(encoding="utf-8") + "# s\n", encoding="utf-8")
+            _run_git(repo, "add", "app.py")
+            _run_git(repo, "commit", "-m", "base feat")
+            pin_path = root / "pin.json"
+            pin_path.write_text(json.dumps(review_pin.compute_pin(str(repo), "main", "HEAD")), encoding="utf-8")
+
+            # 1. Comma and newline paths escape unambiguously in DRIFT display
+            comma_name, nl_name = "a, b.py", "line1\nline2.py"
+            (repo / comma_name).write_text("x = 1\n", encoding="utf-8")
+            (repo / nl_name).write_text("y = 2\n", encoding="utf-8")
+            _run_git(repo, "add", comma_name, nl_name)
+            _run_git(repo, "commit", "-m", "add special paths")
+            rc_d, out_d, err_d = _run_cli(["check", "--repo", str(repo), "--pin", str(pin_path), "--head", "HEAD"])
+            self.assertEqual(rc_d, 1, out_d + err_d)
+            drift_lines = [ln for ln in out_d.splitlines() if ln.startswith("DRIFT:")]
+            self.assertEqual(len(drift_lines), 1, out_d)
+            self.assertIn(json.dumps(comma_name), drift_lines[0])
+            self.assertIn(json.dumps(nl_name), drift_lines[0])
+
+            # 2. Non-UTF-8 Git path fails closed with exit 3 before hashing
+            blob = subprocess.check_output(["git", "-C", str(repo), "hash-object", "-w", "--stdin"], input=b"raw\n").decode().strip()
+            tree = subprocess.check_output(["git", "-C", str(repo), "mktree", "-z"], input=b"100644 blob " + blob.encode() + b"\tbad\xffname.txt\x00").decode().strip()
+            c_env = {**review_pin._git_env(), "GIT_AUTHOR_NAME": "T", "GIT_AUTHOR_EMAIL": "t@e", "GIT_COMMITTER_NAME": "T", "GIT_COMMITTER_EMAIL": "t@e"}
+            bad_commit = subprocess.check_output(["git", "-C", str(repo), "commit-tree", tree, "-p", _git_out(repo, "rev-parse", "main"), "-m", "raw"], env=c_env).decode().strip()
+            rc_u, _, err_u = _run_cli(["pin", "--repo", str(repo), "--base", "main", "--head", bad_commit])
+            self.assertEqual(rc_u, 3)
+            self.assertIn("non-UTF-8", err_u)
+
+            # 3. Strictly local/no-textconv/no-lazy-fetch Git guards + partial clone fail-closed
+            cmd = review_pin._git_cmd(repo, ["diff", "--no-ext-diff", "--no-textconv"])
+            for flag in ("--no-optional-locks", "core.quotepath=false", "diff.external=", "diff.textconv=", "extensions.partialClone=", "--no-textconv"):
+                self.assertIn(flag, cmd)
+            env = review_pin._git_env()
+            self.assertEqual((env["GIT_NO_LAZY_FETCH"], env["GIT_TERMINAL_PROMPT"], env["GIT_CONFIG_NOSYSTEM"]), ("1", "0", "1"))
+            self.assertTrue(set(env).issubset(set(review_pin._SAFE_ENV_KEYS) | {"GIT_NO_LAZY_FETCH", "GIT_TERMINAL_PROMPT", "GIT_CONFIG_NOSYSTEM"}))
+            _run_git(repo, "config", "uploadpack.allowFilter", "true")
+            partial = root / "partial"
+            subprocess.run(["git", "clone", "--filter=blob:none", "--no-checkout", f"file://{repo}", str(partial)], check=True, capture_output=True)
+            rc_p, _, err_p = _run_cli(["pin", "--repo", str(partial), "--base", "HEAD~1", "--head", "HEAD"])
+            self.assertEqual(rc_p, 3, err_p)
 
 
 if __name__ == "__main__":

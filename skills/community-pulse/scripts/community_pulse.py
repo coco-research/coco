@@ -49,7 +49,8 @@ STOP_WORDS = frozenset({
 
 _ISO_TS_RE = re.compile(r"^(\d{4}-\d{2}-\d{2})[Tt ](\d{2}:\d{2}:\d{2})(?:\.(\d+))?([Zz]|[+-]\d{2}:\d{2})$")
 _CTRL_RE = re.compile(r"[\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]")
-_MD_ESC_RE = re.compile(r"([\\|\[\]()\`<>])")
+_MD_ESC_RE = re.compile(r"([\\|\[\]()\`<>*_~])")
+_ERR_STRIP_RE = re.compile(r"[\\|\[\]`<>]")
 _AUTOLINK_WWW_RE = re.compile(r"\b(www)\.", re.I)
 _AUTOLINK_EMAIL_RE = re.compile(r"(?<=\S)@(?=\S+\.\S+)")
 _GH_FULL_NAME_RE = re.compile(r"^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$")
@@ -77,7 +78,7 @@ def _cap(text, max_len):
     return text if len(text) <= max_len else text[: max_len - 3].rstrip() + "..."
 
 def _sanitize_error(msg, max_len=MAX_ERROR_LEN):
-    return _cap(_MD_ESC_RE.sub("", _clean_text(msg)), max_len) or "request failed"
+    return _cap(_ERR_STRIP_RE.sub("", _clean_text(msg)), max_len) or "request failed"
 
 
 class _RefuseRedirects(urllib.request.HTTPRedirectHandler):
@@ -135,7 +136,7 @@ def _close_best_effort(resp):
     for obj in (getattr(getattr(fp, "raw", fp), "_sock", None), resp):
         if callable(getattr(obj, "close", None)):
             try: obj.close()
-            except OSError: pass
+            except (OSError, ValueError): pass
 
 
 def default_fetch_json(
@@ -160,7 +161,7 @@ def default_fetch_json(
             raise RequestTimeoutError(f"request deadline exceeded ({timeout:g}s)")
         return min(rem_req, rem_run)
 
-    rem_start = _remaining()
+    _remaining()
     req = urllib.request.Request(
         url,
         headers={
@@ -170,12 +171,17 @@ def default_fetch_json(
         method="GET",
     )
     active_opener = opener if opener is not None else _build_opener()
+    cancelled = threading.Event()
     state = {"payload": None, "exc": None, "resp": None}
 
     def _worker():
         try:
+            if cancelled.is_set():
+                return
             with active_opener.open(req, timeout=_remaining()) as resp:
                 state["resp"] = resp
+                if cancelled.is_set():
+                    return
                 status = getattr(resp, "status", 200)
                 if status == 429:
                     raise RateLimitError("HTTP 429 rate limited")
@@ -192,8 +198,12 @@ def default_fetch_json(
                     raise ResponseSizeError(f"response exceeds {max_bytes} byte limit")
                 chunks, total = [], 0
                 while True:
+                    if cancelled.is_set():
+                        return
                     _set_response_timeout(resp, _remaining())
                     chunk = resp.read(min(chunk_size, (max_bytes - total) + 1))
+                    if cancelled.is_set():
+                        return
                     if not chunk:
                         break
                     if not isinstance(chunk, (bytes, bytearray)):
@@ -204,12 +214,21 @@ def default_fetch_json(
                     chunks.append(bytes(chunk))
                 if declared_len is not None and ce in ("", "identity") and "chunked" not in te and total < declared_len:
                     raise PayloadError(f"truncated response ({total}/{declared_len} bytes)")
+                if cancelled.is_set():
+                    return
                 _remaining()
                 raw = b"".join(chunks)
+            if cancelled.is_set():
+                return
             try:
-                payload = json.loads(raw.decode("utf-8"), parse_constant=_reject_json_constant)
+                text = raw.decode("utf-8")
+                if cancelled.is_set():
+                    return
+                payload = json.loads(text, parse_constant=_reject_json_constant)
             except (UnicodeDecodeError, json.JSONDecodeError) as exc:
                 raise PayloadError("invalid JSON response") from exc
+            if cancelled.is_set():
+                return
             _remaining()
             state["payload"] = payload
         except (AllowlistError, RateLimitError, RunBudgetError, RequestTimeoutError, ResponseSizeError, PayloadError) as exc:
@@ -234,11 +253,17 @@ def default_fetch_json(
         finally:
             state["resp"] = None
 
+    # Daemon worker stops on cancellation checks or OS socket timeout; no subprocesses.
     worker = threading.Thread(target=_worker, daemon=True)
     worker.start()
-    worker.join(timeout=rem_start)
+    now_j = clock()
+    join_rem = max(0.0, min(req_deadline - now_j, (run_deadline - now_j) if run_deadline is not None else float("inf")))
+    worker.join(timeout=join_rem)
     if worker.is_alive():
-        _close_best_effort(state["resp"])
+        cancelled.set()
+        resp_handle = state["resp"]
+        if resp_handle is not None:
+            threading.Thread(target=_close_best_effort, args=(resp_handle,), daemon=True).start()
         if run_deadline is not None and (run_deadline <= req_deadline or clock() >= run_deadline):
             raise RunBudgetError("run time budget exceeded (<2m)")
         raise RequestTimeoutError(f"request deadline exceeded ({timeout:g}s)")
@@ -477,19 +502,15 @@ def _valid_link(url, full_name=""):
     fn = full_name.strip() if isinstance(full_name, str) else ""
     if not s or not fn or len(s) > MAX_URL_LEN or not _GH_FULL_NAME_RE.match(fn) or any(seg in (".", "..") for seg in fn.split("/")):
         return "(invalid link)"
-    if _CTRL_RE.search(s) or any(c in _FORBIDDEN_LINK_CHARS for c in s):
+    if _CTRL_RE.search(s) or any(c in _FORBIDDEN_LINK_CHARS for c in s) or "?" in s or "#" in s or not s.startswith("https://"):
         return "(invalid link)"
     try:
         p = urllib.parse.urlsplit(s)
-        port = p.port
     except ValueError:
         return "(invalid link)"
-    ok = (
-        p.scheme.lower() == "https" and (p.hostname or "").lower() == "github.com"
-        and port in (None, 443) and not (p.username or p.password or p.query or p.fragment)
-        and p.path.lower() == f"/{fn.lower()}"
-    )
-    return s if ok else "(invalid link)"
+    if p.scheme == "https" and p.netloc == "github.com" and p.query == "" and p.fragment == "" and p.path.lower() == f"/{fn.lower()}":
+        return f"https://github.com/{fn}"
+    return "(invalid link)"
 
 
 def format_markdown(scan):
@@ -520,8 +541,13 @@ def format_markdown(scan):
     return "\n".join(lines)
 
 
+class _SanitizedArgumentParser(argparse.ArgumentParser):
+    def error(self, message):
+        self.exit(2, f"error: {_sanitize_error(message)}\n")
+
+
 def main(argv=None):
-    ap = argparse.ArgumentParser(
+    ap = _SanitizedArgumentParser(
         description="Keyless community pulse scanner for GitHub public repositories."
     )
     ap.add_argument("topic", help="Topic query string.")
@@ -533,7 +559,10 @@ def main(argv=None):
     )
     ap.add_argument("--limit", type=int, default=DEFAULT_LIMIT, help=f"Max rows per source table (1-{MAX_LIMIT}).")
     ap.add_argument("--out", default=None, help="Optional output file path (otherwise stdout only).")
-    args = ap.parse_args(argv)
+    try:
+        args = ap.parse_args(argv)
+    except SystemExit as exc:
+        return exc.code if isinstance(exc.code, int) else 2
 
     try:
         src_list = [s for s in args.sources.split(",") if s.strip()]

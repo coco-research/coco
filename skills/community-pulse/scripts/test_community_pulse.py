@@ -24,10 +24,10 @@ class _NoHTTP(urllib.request.HTTPHandler):
 
 
 class _Resp:
-    def __init__(self, status, chunks, headers=None, url="https://api.github.com/", on_read=None):
+    def __init__(self, status, chunks, headers=None, url="https://api.github.com/", on_read=None, on_close=None):
         self.status = self.code = status
         self.reason = self.msg = "OK" if 200 <= status < 300 else f"HTTP {status}"
-        self._url, self._chunks, self._i, self._on_read = url, list(chunks), 0, on_read
+        self._url, self._chunks, self._i, self._on_read, self._on_close = url, list(chunks), 0, on_read, on_close
         self.timeouts, self.read_sizes, self.headers = [], [], email.message.Message()
         for k, v in (headers or {}).items(): self.headers[k] = str(v)
 
@@ -35,7 +35,8 @@ class _Resp:
     def geturl(self): return self._url
     def getcode(self): return self.status
     def settimeout(self, s): self.timeouts.append(s)
-    def close(self): pass
+    def close(self):
+        if self._on_close: self._on_close()
     def readline(self): return self.read()
     def __enter__(self): return self
     def __exit__(self, *a): return False
@@ -78,6 +79,8 @@ def _repo(name, stars, pushed_at, desc="Repo", issues=0, url=None):
 class CommunityPulseTests(unittest.TestCase):
     def setUp(self):
         self.now = datetime.datetime(2026, 12, 14, 12, 0, 0, tzinfo=datetime.timezone.utc)
+        def _forbid(q): raise AssertionError(f"unexpected network call: {q.full_url}")
+        self._forbid_op = _opener(_forbid)[0]
 
     def _payload(self):
         return {"items": [
@@ -90,11 +93,8 @@ class CommunityPulseTests(unittest.TestCase):
 
     def _run_main(self, argv, opener=None):
         out, err = io.StringIO(), io.StringIO()
-        if opener is None:
-            def _forbid(q): raise AssertionError(f"unexpected network call: {q.full_url}")
-            opener = _opener(_forbid)[0]
         with contextlib.ExitStack() as s:
-            s.enter_context(mock.patch.object(cp, "_build_opener", return_value=opener))
+            s.enter_context(mock.patch.object(cp, "_build_opener", return_value=self._forbid_op if opener is None else opener))
             s.enter_context(mock.patch.object(cp, "_utc_now", return_value=self.now))
             s.enter_context(contextlib.redirect_stdout(out))
             s.enter_context(contextlib.redirect_stderr(err))
@@ -111,7 +111,7 @@ class CommunityPulseTests(unittest.TestCase):
         ):
             with self.assertRaises(cp.AllowlistError): cp.validate_url(bad)
         for src in ("reddit", "hn", "lobsters"):
-            with self.assertRaises(ValueError): cp.run_scan("agent skills", sources=(src,))
+            with self.assertRaises(ValueError): cp.run_scan("agent skills", sources=(src,), opener=self._forbid_op)
         for code in (301, 302, 303, 307, 308):
             op, h = _opener(lambda req, c=code: _Resp(c, [b""], {"Location": "https://evil.example/"}))
             with self.assertRaises(cp.AllowlistError) as ctx:
@@ -153,9 +153,9 @@ class CommunityPulseTests(unittest.TestCase):
 
         self.assertEqual(len(cp.run_scan("agent skills", limit=2, opener=_opener(lambda r: _jresp(self._payload()))[0], now_utc=self.now)["results"]["github"]), 2)
         for bad_lim in (0, -1, True, False, 101):
-            with self.assertRaises(ValueError): cp.run_scan("t", limit=bad_lim)
+            with self.assertRaises(ValueError): cp.run_scan("t", limit=bad_lim, opener=self._forbid_op)
         for bad_days in (0, -1, 31, True):
-            with self.assertRaises(ValueError): cp.run_scan("t", days=bad_days)
+            with self.assertRaises(ValueError): cp.run_scan("t", days=bad_days, opener=self._forbid_op)
         op_cap, h_cap = _opener(lambda r: _jresp({"items": []}))
         with mock.patch.object(cp, "build_source_urls", return_value=[f"https://api.github.com/search/repositories?q={i}" for i in range(7)]):
             cp.run_scan("t", opener=op_cap, now_utc=self.now)
@@ -217,20 +217,40 @@ class CommunityPulseTests(unittest.TestCase):
         with self.assertRaises(cp.ResponseSizeError): cp.default_fetch_json(url, max_bytes=1024, opener=_opener(lambda q: r_cl)[0])
         with self.assertRaises(cp.ResponseSizeError): cp.default_fetch_json(url, max_bytes=1024, chunk_size=512, opener=_opener(lambda q: r_st)[0])
         self.assertTrue(r_cl.read_sizes == [] and all(sz is not None and sz <= 512 for sz in r_st.read_sizes))
-        # Real elapsed-time daemon-thread cancellation against blocking transport (no fake clock)
-        ev = threading.Event()
+        # Real elapsed-time daemon-thread cancellation: blocked open, blocked mid-body read, and stalled close
+        ev, read_ev, close_ev, close_hit = threading.Event(), threading.Event(), threading.Event(), threading.Event()
+        spawned, decoded, real_thread = [], [], cp.threading.Thread
+        def _track_thread(*a, **kw):
+            t = real_thread(*a, **kw)
+            spawned.append(t)
+            return t
         try:
-            op_hang, _ = _opener(lambda q: (ev.wait(5.0), _jresp({"items": []}))[1])
-            t0 = time.monotonic()
-            with self.assertRaises(cp.RequestTimeoutError):
-                cp.default_fetch_json(url, timeout=0.15, run_deadline=t0 + 5.0, opener=op_hang)
-            self.assertLess(time.monotonic() - t0, 0.5)
-            t1 = time.monotonic()
-            with self.assertRaises(cp.RunBudgetError):
-                cp.default_fetch_json(url, timeout=5.0, run_deadline=t1 + 0.12, opener=op_hang)
-            self.assertLess(time.monotonic() - t1, 0.5)
+            with mock.patch.object(cp.threading, "Thread", side_effect=_track_thread):
+                op_hang, _ = _opener(lambda q: (ev.wait(5.0), _jresp({"items": []}))[1])
+                t0 = time.monotonic()
+                with self.assertRaises(cp.RequestTimeoutError):
+                    cp.default_fetch_json(url, timeout=0.15, run_deadline=t0 + 5.0, opener=op_hang)
+                self.assertLess(time.monotonic() - t0, 0.4)
+                t1 = time.monotonic()
+                with self.assertRaises(cp.RunBudgetError):
+                    cp.default_fetch_json(url, timeout=5.0, run_deadline=t1 + 0.12, opener=op_hang)
+                self.assertLess(time.monotonic() - t1, 0.4)
+                # Blocked mid-body read + independently stalled resp.close()
+                op_mid, _ = _opener(lambda q: _Resp(
+                    200, [b'{"items":', b" []}"],
+                    on_read=lambda i, a: read_ev.wait(5.0) if i == 1 else None,
+                    on_close=lambda: (close_hit.set(), close_ev.wait(5.0)),
+                ))
+                with mock.patch.object(cp.json, "loads", side_effect=lambda *a, **kw: decoded.append(1)):
+                    t2 = time.monotonic()
+                    with self.assertRaises(cp.RequestTimeoutError):
+                        cp.default_fetch_json(url, timeout=0.15, run_deadline=t2 + 5.0, opener=op_mid)
+                    self.assertLess(time.monotonic() - t2, 0.4)
+                self.assertTrue(close_hit.wait(0.5))
         finally:
-            ev.set()
+            ev.set(); read_ev.set(); close_ev.set()
+            for t in spawned: t.join(timeout=1.0)
+        self.assertTrue(all(not t.is_alive() for t in spawned) and decoded == [])
         # Post-ranking/theme run_deadline enforcement fails closed
         c5, real_themes = _Clock(100.0), cp.extract_top_themes
         with mock.patch.object(cp, "extract_top_themes", side_effect=lambda items: (c5.step(120.0), real_themes(items))[1]):
@@ -239,23 +259,27 @@ class CommunityPulseTests(unittest.TestCase):
 
     def test_inert_markdown_links_and_error_sanitization(self):
         pl = {"items": [
-            _repo("evil/r|p", 42, "2026-12-10T10:00:00Z", "See https://bare.io www.bare.io a@b.io [x](https://e.io) `c` <b>\nL2\x00\x1b \\s", url="javascript:alert(1)"),
+            _repo("evil/r|p", 42, "2026-12-10T10:00:00Z", "See https://bare.io www.bare.io a@b.io [x](https://e.io) *em* _it_ ~~del~~ `c` <b>\nL2\x00\x1b \\s", url="javascript:alert(1)"),
             _repo("evil/long", 10, "2026-12-10T09:00:00Z", "D " + ("A" * 260), url="https://github.com/other/repo"),
-            _repo("good/ok", 5, "2026-12-10T08:00:00Z", "Normal", url="https://github.com/good/ok"),
+            _repo("good/ok", 5, "2026-12-10T08:00:00Z", "Normal", url="https://github.com/GOOD/OK"),
         ]}
         tlines = [ln for ln in cp.format_markdown(cp.run_scan("sec", opener=_opener(lambda q: _jresp(pl))[0], now_utc=self.now)).splitlines() if ln.startswith("| ")]
         self.assertEqual(len(tlines), 5)
-        for tok in (r"evil/r\|p", "https&#58;//bare.io", "www&#46;bare.io", "a&#64;b.io", r"\[x\]\(https&#58;//e.io\)", r"\`c\`", r"\<b\>", r"\\s", "| (invalid link) |"):
+        for tok in (r"evil/r\|p", "https&#58;//bare.io", "www&#46;bare.io", "a&#64;b.io", r"\[x\]\(https&#58;//e.io\)", r"\*em\*", r"\_it\_", r"\~\~del\~\~", r"\`c\`", r"\<b\>", r"\\s", "| (invalid link) |"):
             self.assertIn(tok, tlines[2])
         self.assertTrue("https://" not in tlines[2] and "www." not in tlines[2] and "\x00" not in tlines[2] and "\x1b" not in tlines[2])
         self.assertTrue("..." in tlines[3] and "| (invalid link) |" in tlines[3] and "| https://github.com/good/ok |" in tlines[4])
-        for bad_u in ("https://example.org/good/ok", "http://github.com/good/ok", "https://github.com/good/ok?q=1", "https://github.com/good/ok#f", "https://github.com/other/ok"):
+        for bad_u in ("https://[x", "https://github.com:443/good/ok", "https://GITHUB.COM/good/ok", "HTTPS://github.com/good/ok", "https://github.com/good/ok?", "https://example.org/good/ok", "http://github.com/good/ok", "https://github.com/good/ok?q=1", "https://github.com/good/ok#f", "https://github.com/other/ok"):
             self.assertEqual(cp._valid_link(bad_u, "good/ok"), "(invalid link)")
         err = cp._sanitize_error("bad\n<script>x</script>\r\n" + ("X" * 300))
         self.assertTrue("\n" not in err and "<" not in err and len(err) <= cp.MAX_ERROR_LEN)
         with mock.patch.object(cp.pathlib.Path, "write_text", side_effect=OSError("bad\npath\x1b[31m")):
             rc, _, serr = self._run_main(["t", "--out", "x.md"], _opener(lambda q: _jresp({"items": []}))[0])
         self.assertTrue(rc == 2 and "\n" not in serr.strip() and "\x1b" not in serr)
+        # Argparse errors emit single-line sanitized stderr, empty stdout, exit 2
+        for bad_cli in (["t", "--bad\nflag\x1b[31m"], ["t", "--days", "nope"]):
+            rc, out, serr = self._run_main(bad_cli)
+            self.assertTrue(rc == 2 and out == "" and serr.startswith("error: ") and "\n" not in serr.strip() and "\x1b" not in serr)
 
     def test_main_end_to_end_exit_codes_stdout_and_out_file(self):
         rc, out, err = self._run_main(["agent skills", "--days", "30", "--limit", "2", "--sources", "github"], _opener(lambda q: _jresp(self._payload()))[0])

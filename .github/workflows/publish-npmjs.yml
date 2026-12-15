@@ -8,6 +8,12 @@ name: Publish to npmjs.com
 #   2. Generate token: https://www.npmjs.com/settings/<username>/tokens (type: Automation)
 #   3. Add as repo secret named NPM_TOKEN: Settings → Secrets and variables → Actions → New
 #   4. Trigger this workflow on a release or manually
+#
+# Trusted Publishing (OIDC): npm binds the trusted publisher to the CALLING (top-level)
+# workflow, i.e. release-please.yml, not this file. id-token: write must be granted in both
+# the caller job and this reusable workflow. Needs Node >= 22.14 and npm >= 11.5.1.
+# A manual workflow_dispatch run of this file does not match the trusted publisher and
+# falls back to the NPM_TOKEN secret.
 
 on:
   workflow_call:
@@ -20,14 +26,26 @@ permissions:
 jobs:
   publish:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # npm Trusted Publishing (GitHub OIDC)
     steps:
       - uses: actions/checkout@v7
 
       - name: Set up Node
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
-          node-version: '20'
+          node-version: '24'
           registry-url: 'https://registry.npmjs.org'
+
+      - name: Ensure npm >= 11.5.1 (Trusted Publishing)
+        run: |
+          npm install -g npm@11
+          npm --version
+          node -e "
+          const [a,b,c]=process.argv[1].split('.').map(Number);
+          if (a<11 || (a===11 && (b<5 || (b===5 && c<1)))) { console.error('npm >= 11.5.1 required, got '+process.argv[1]); process.exit(1); }
+          " "$(npm --version)"
 
       - name: Verify package.json
         run: |
@@ -44,6 +62,9 @@ jobs:
         run: node --check bin/coco.js
 
       - name: Publish
-        run: npm publish --access public
+        run: npm publish --provenance --access public
         env:
+          # ponytail: NPM_TOKEN is a fallback until the first OIDC publish is verified (registry
+          # shows the provenance attestation and the run log shows no token auth). Then delete this
+          # env block and the NPM_TOKEN repo secret, and revoke the token on npmjs.com.
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

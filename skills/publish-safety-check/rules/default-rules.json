@@ -1,0 +1,9 @@
+{
+  "secret: pem block header": {"pattern": "-{5}BEGIN [A-Z0-9 ]{4,32} KEY-{5}", "sensitive": true},
+  "secret: prefixed token": {"pattern": "\\b[a-z]{2,6}_[A-Za-z0-9]{20,}\\b", "sensitive": true},
+  "secret: uppercase key id": {"pattern": "\\b[A-Z]{4}(?=[A-Z0-9]*[0-9])[A-Z0-9]{16}\\b", "sensitive": true},
+  "machine path": {"pattern": "(?:^|[\\s\"'(=])/[A-Z][a-z]{4}/[A-Za-z0-9._-]+/[A-Za-z0-9._/-]+", "sensitive": false},
+  "windows machine path": {"pattern": "[A-Za-z]:\\\\[A-Z][a-z]{4}\\\\[A-Za-z0-9._-]+\\\\[^\\s\"']+", "sensitive": false},
+  "email address": {"pattern": "\\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}\\b", "sensitive": false},
+  "internal host": {"pattern": "\\b[A-Za-z0-9-]+(?:\\.[A-Za-z0-9-]+)*\\.(?:local|internal|corp)\\b", "sensitive": false}
+}

@@ -2,7 +2,7 @@
 
 Auto-generated view. Filtered to `domain: ops` skills.
 
-**6 skills.**
+**7 skills.**
 
 | Skill | Description |
 |-------|-------------|
@@ -11,4 +11,5 @@ Auto-generated view. Filtered to `domain: ops` skills.
 | [pmstudio-irp](../../skills/irp/SKILL.md) | Use when the user asks for an incident response plan, IRP, escalation matrix or incident playbook. Writes an offline HTML plan with severities, escalation contacts and comms; DR restores service, IRP  |
 | [local-llm](../../skills/local-llm/SKILL.md) | Use when working with this machine's local LLM setup (LM Studio + mlx-dspark) -- checking status, changing context window, diagnosing a reasoning hang or dead request, understanding RAM/speed tradeoff |
 | [pmstudio-nfr](../../skills/nfr-tracker/SKILL.md) | Detailed completeness audit of all project documents. Use when someone asks "are we ready for production", "audit our docs", "readiness check", "nfr tracker", or "what's missing". Do NOT use for a qui |
+| [publish-safety-check](../../skills/publish-safety-check/SKILL.md) | Use when checking a PR description, commit message, release note, README, or issue comment before publishing it. |
 | [pmstudio-recovery](../../skills/recovery-plan/SKILL.md) | Generate detailed service restoration runbooks with step-by-step procedures. Use when someone asks to "create recovery procedures", "restoration runbook", "recovery steps", "how to restore service", o |

@@ -1,0 +1,7 @@
+{
+  "secret: standin token": {"pattern": "\\bSTANDIN_TOK_[A-Za-z0-9]{16,}\\b", "sensitive": true},
+  "secret: standin key block": {"pattern": "-{5}BEGIN STANDIN KEY BLOCK-{5}", "sensitive": true},
+  "machine path": {"pattern": "(?:^|[\\s\"'(=])/standin-root/[A-Za-z0-9._-]+/[A-Za-z0-9._/-]+", "sensitive": false},
+  "email address": {"pattern": "\\b[A-Za-z0-9._%+-]+@example\\.invalid\\b", "sensitive": false},
+  "internal host": {"pattern": "\\b[A-Za-z0-9-]+(?:\\.[A-Za-z0-9-]+)*\\.standin-internal\\b", "sensitive": false}
+}

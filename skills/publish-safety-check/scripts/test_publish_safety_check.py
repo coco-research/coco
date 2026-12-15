@@ -219,10 +219,11 @@ class PublishSafetyCheckTests(unittest.TestCase):
                 ["--rules", str(SYNTHETIC_RULES), "--no-default-blocklist", str(root / "canary_missing.md")],
                 ["--rules", str(SYNTHETIC_RULES), "--no-default-blocklist", str(root)],
                 ["--rules", str(SYNTHETIC_RULES), "--no-default-blocklist", "bad\x00input"],
+                ["--unknown-flag=CANARY_ARG_VAL"], ["--rules"],
             ]
             if os.geteuid() != 0:
                 cases.append(["--rules", str(SYNTHETIC_RULES), "--blocklist", str(unreadable), "--text", "ok"])
-            bad_jsons = ["{}", "[]", "{broken", '{"CANARY_DUP":"A","CANARY_DUP":"B"}', '{"CANARY_FOLD":"A"," canary_fold ":"B"}', '{"CANARY_EMPTY":" "}', '{"CANARY_BADRX":"CANARY_RX_BODY_(["}', '{"CANARY_ZERO":"A|"}', '{"CANARY_KEY":{"pattern":"A","CANARY_UNKNOWN":1}}', '{"CANARY_BOOL":{"pattern":"A","sensitive":"no"}}', '{"CANARY_NOPAT":{"sensitive":true}}', '{"CANARY_TYPE":123}']
+            bad_jsons = ["{}", "[]", "{broken", '{"CANARY_DUP":"A","CANARY_DUP":"B"}', '{"CANARY_FOLD":"A"," canary_fold ":"B"}', '{"CANARY_EMPTY":" "}', '{"CANARY_BADRX":"CANARY_RX_BODY_(["}', '{"CANARY_ZERO":"A|"}', '{"CANARY_OVF":"a{99999999999999999999}"}', '{"CANARY_REC":"' + "(" * 1500 + "a" + ")" * 1500 + '"}', '{"a":' * 2000 + "1" + "}" * 2000, '{"CANARY_KEY":{"pattern":"A","CANARY_UNKNOWN":1}}', '{"CANARY_BOOL":{"pattern":"A","sensitive":"no"}}', '{"CANARY_NOPAT":{"sensitive":true}}', '{"CANARY_TYPE":123}']
             for i, payload in enumerate(bad_jsons):
                 p = root / f"r{i}.json"
                 p.write_text(payload, encoding="utf-8")
@@ -255,6 +256,19 @@ class PublishSafetyCheckTests(unittest.TestCase):
                 self.assertEqual(_run_cli(["--rules", str(SYNTHETIC_RULES), "--no-default-blocklist", "--text", "STANDIN-CWD-TERM"])[0], 0)
                 bl.write_text("regex:BROKEN_([\n", encoding="utf-8")
                 self.assertEqual(_run_cli(["--rules", str(SYNTHETIC_RULES), "--text", "clean"])[:2], (2, ""))
+                bl.unlink()
+                bl.symlink_to(pathlib.Path(td) / "missing-target")
+                self.assertEqual(_run_cli(["--rules", str(SYNTHETIC_RULES), "--text", "clean"])[:2], (2, ""))
+                bl.unlink()
+                bl.symlink_to(bl)
+                self.assertEqual(_run_cli(["--rules", str(SYNTHETIC_RULES), "--text", "clean"])[:2], (2, ""))
+                bl.unlink()
+                if os.geteuid() != 0:
+                    os.chmod(td, 0)
+                    try:
+                        self.assertEqual(_run_cli(["--rules", str(SYNTHETIC_RULES), "--text", "clean"])[:2], (2, ""))
+                    finally:
+                        os.chmod(td, 0o700)
             finally:
                 os.chdir(orig_cwd)
 
@@ -311,6 +325,27 @@ class PublishSafetyCheckTests(unittest.TestCase):
             self.assertEqual((len(by_line[1]), len(by_line[2]), len(by_line[3]), len(by_line[4])), (3, 2, 2, 2), out)
             self.assertEqual([str(h["hit"]) for h in by_line[2]], ["****", "****"])
             self.assertEqual(sorted(str(h["hit"]) for h in by_line[3]), ["****", "COLL****"])
+
+    def test_safe_rule_labels_suppressed_shift_and_same_span_blocklist_ids(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            rfile, bl = pathlib.Path(td) / "label-rules.json", pathlib.Path(td) / ".publish-blocklist"
+            rfile.write_text(
+                '{"rule STANDIN-TERM-A":"\\\\bALPHA_111111\\\\b",'
+                '"rule 9fK3mP8xQ2vL7nR4tW6yZ1cB5hJ0dS8u":"\\\\bBETA_222222\\\\b",'
+                '"unsafe | label\\\\tchar":"\\\\bGAMMA_333333\\\\b",'
+                '"standin token":"\\\\bSTANDIN_TOK_[A-Za-z0-9]{16,}\\\\b"}\n',
+                encoding="utf-8",
+            )
+            bl.write_text("STANDIN-TERM-A\nSTANDIN-CODE-4821\nregex:STANDIN-CODE-\\d{4}\n", encoding="utf-8")
+            sample = "A: ALPHA_111111\nB: BETA_222222\nG: GAMMA_333333\nS: STANDIN\u200b_TOK_Xy98Zw76Vu54Ts32Rq10\nT: STANDIN-CODE-4821\n"
+            rc, out, err = _run_cli(["--rules", str(rfile), "--blocklist", str(bl), "--text", sample])
+            self.assertEqual((rc, err), (1, ""))
+            for leaked in ("STANDIN-TERM-A", "9fK3mP8x", "unsafe", "Xy98Zw76", "STANDIN-CODE-4821"):
+                self.assertNotIn(leaked, out)
+            for row in ("| 1 | ALPH**** | custom rule #1 |", "| 2 | BETA**** | custom rule #2 |", "| 3 | GAMM**** | custom rule #3 |", "| 4 | **** | standin token (normalized) |"):
+                self.assertIn(row, out)
+            hits = psc.scan_text(sample, psc.load_rules(rfile), psc.load_blocklist(bl, required=True))
+            self.assertEqual(len([h for h in hits if h["line"] == 5]), 2, out)
 
 
 if __name__ == "__main__":

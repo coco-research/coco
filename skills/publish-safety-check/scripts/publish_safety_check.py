@@ -7,12 +7,15 @@ Standard library only. Makes zero network calls and never modifies input files.
 from __future__ import annotations
 
 import argparse
+import errno
 import json
 import math
+import os
 import pathlib
 import re
+import stat
 import sys
-from typing import Dict, List, NamedTuple, Optional, Sequence, Tuple, Type
+from typing import Dict, List, NamedTuple, NoReturn, Optional, Sequence, Tuple, Type
 
 ZERO_WIDTH_RE = re.compile(r"[\u200b\u200c\u200d\u2060\ufeff\u00ad]")
 WS_RE = re.compile(r"\s+")
@@ -28,6 +31,12 @@ DEFAULT_BLOCKLIST_NAME = ".publish-blocklist"
 _BOUNDARY_PREFIX = "(?:^|[\\s\"'(=])"
 _BOUNDARY_CHARS = frozenset(" \t\r\n\"'(=")
 _INLINE_SEPS, _PATH_SEPS, _LABEL_ENDS = frozenset("_-@."), frozenset("/\\"), frozenset(":,;([{\"'")
+_SAFE_RULE_LABEL_RE = re.compile(r"^[A-Za-z0-9 _.:/-]{1,64}$")
+
+
+class _SanitizedArgumentParser(argparse.ArgumentParser):
+    def error(self, message: str) -> NoReturn:
+        raise InputError("invalid command-line arguments")
 
 
 class PolicyError(ValueError):
@@ -51,6 +60,7 @@ class Rule(NamedTuple):
 
 
 class BlocklistEntry(NamedTuple):
+    entry_id: str
     kind: str
     raw_pattern: re.Pattern[str]
     norm_pattern: re.Pattern[str]
@@ -184,19 +194,28 @@ def build_despaced_view(norm_line: str, norm_spans: Sequence[Tuple[int, int]]) -
     return "".join(chars), spans
 
 
-def _probe_path(path: pathlib.Path, label: str, err_cls: Type[PolicyError]) -> Tuple[bool, bool, bool]:
+def _stat_path(path: pathlib.Path, label: str, err_cls: Type[PolicyError], *, allow_absent: bool = False) -> Optional[os.stat_result]:
     try:
-        return path.exists(), path.is_file(), path.is_symlink()
-    except (OSError, ValueError):
+        os.lstat(path)
+    except OSError as err:
+        if allow_absent and err.errno == errno.ENOENT:
+            return None
+        raise err_cls(f"{label} file not found" if err.errno == errno.ENOENT else f"{label} path cannot be accessed") from None
+    except ValueError:
         raise err_cls(f"{label} path cannot be accessed") from None
+    try:
+        st = os.stat(path)
+    except OSError as err:
+        raise err_cls(f"{label} file not found" if err.errno == errno.ENOENT else f"{label} path cannot be accessed") from None
+    except ValueError:
+        raise err_cls(f"{label} path cannot be accessed") from None
+    if not stat.S_ISREG(st.st_mode):
+        raise err_cls(f"{label} path is not a regular file")
+    return st
 
 
 def _read_utf8_file(path: pathlib.Path, label: str, err_cls: Type[PolicyError]) -> str:
-    exists, is_file, _ = _probe_path(path, label, err_cls)
-    if not exists:
-        raise err_cls(f"{label} file not found")
-    if not is_file:
-        raise err_cls(f"{label} path is not a regular file")
+    _stat_path(path, label, err_cls, allow_absent=False)
     try:
         return path.read_text(encoding="utf-8")
     except UnicodeDecodeError:
@@ -208,7 +227,7 @@ def _read_utf8_file(path: pathlib.Path, label: str, err_cls: Type[PolicyError]) 
 def _compile_regexes(pattern: str, location: str) -> Tuple[re.Pattern[str], re.Pattern[str]]:
     try:
         rx_raw, rx_ci = re.compile(pattern), re.compile(pattern, re.IGNORECASE)
-    except re.error:
+    except (re.error, OverflowError, RecursionError, ValueError):
         raise ConfigError(f"invalid regex in {location}") from None
     if rx_raw.search("") is not None or rx_ci.search("") is not None:
         raise ConfigError(f"empty-matching regex in {location}")
@@ -218,7 +237,7 @@ def _compile_regexes(pattern: str, location: str) -> Tuple[re.Pattern[str], re.P
 def _compile_literal(text: str, location: str) -> re.Pattern[str]:
     try:
         return re.compile(re.escape(text))
-    except re.error:
+    except (re.error, OverflowError, RecursionError, ValueError):
         raise ConfigError(f"invalid literal pattern in {location}") from None
 
 
@@ -236,8 +255,12 @@ def load_rules(path: pathlib.Path) -> List[Rule]:
 
     try:
         raw = json.loads(_read_utf8_file(path, "rules", ConfigError), object_pairs_hook=_no_dups)
+    except PolicyError:
+        raise
     except json.JSONDecodeError as err:
         raise ConfigError(f"invalid JSON in rules file at line {err.lineno}, column {err.colno}") from None
+    except (RecursionError, ValueError):
+        raise ConfigError("invalid JSON in rules file") from None
     if not isinstance(raw, dict) or not raw:
         raise ConfigError("rules file must be a non-empty JSON object")
 
@@ -273,7 +296,7 @@ def load_blocklist(path: Optional[pathlib.Path], *, required: bool = False, requ
         if required:
             raise ConfigError("blocklist path is required")
         return []
-    if not _probe_path(path, "blocklist", ConfigError)[0] and not required:
+    if _stat_path(path, "blocklist", ConfigError, allow_absent=not required) is None:
         return []
     entries: List[BlocklistEntry] = []
     for lineno, raw_line in enumerate(_read_utf8_file(path, "blocklist", ConfigError).splitlines(), start=1):
@@ -281,17 +304,18 @@ def load_blocklist(path: Optional[pathlib.Path], *, required: bool = False, requ
         if not line or line.startswith("#"):
             continue
         loc = f"blocklist line {lineno}"
+        entry_id = f"blocklist:{len(entries) + 1}"
         if line.startswith("regex:"):
             expr = line[len("regex:") :].strip()
             if not expr:
                 raise ConfigError(f"empty regex entry in {loc}")
             rx_raw, rx_ci = _compile_regexes(expr, loc)
-            entries.append(BlocklistEntry("regex", rx_raw, rx_ci, rx_ci, True))
+            entries.append(BlocklistEntry(entry_id, "regex", rx_raw, rx_ci, rx_ci, True))
         else:
             nt, dt = normalize_text(line), despace_text(line)
             if not nt or not dt:
                 raise ConfigError(f"empty or invisible literal in {loc}")
-            entries.append(BlocklistEntry("literal", _compile_literal(line, loc), _compile_literal(nt, loc), _compile_literal(dt, loc), True))
+            entries.append(BlocklistEntry(entry_id, "literal", _compile_literal(line, loc), _compile_literal(nt, loc), _compile_literal(dt, loc), True))
     if must_have and not entries:
         raise ConfigError("blocklist file contains no active entries")
     return entries
@@ -323,16 +347,16 @@ def _merge_valid_spans(spans: Sequence[Tuple[int, int]]) -> List[Tuple[int, int]
 def _scan_view(
     findings: List[_RawFinding], lineno: int, line_len: int, vtext: str,
     vspans: Optional[Sequence[Tuple[int, int]]], rules: Sequence[Rule],
-    blocklist: Sequence[BlocklistEntry], pass_kind: str,
+    blocklist: Sequence[BlocklistEntry], pass_kind: str, rule_labels: Optional[Sequence[str]] = None,
 ) -> None:
     suffix = "" if pass_kind == "raw" else " (normalized)"
     specs: List[Tuple[re.Pattern[str], str, str, str, bool, bool]] = [
-        (r.rx_raw if pass_kind == "raw" else r.rx_ci, "rule", r.name, f"{r.name}{suffix}", r.sensitive, r.trim_boundary)
-        for r in rules
+        (r.rx_raw if pass_kind == "raw" else r.rx_ci, "rule", f"rule:{i}", f"{(rule_labels[i - 1] if rule_labels else r.name)}{suffix}", r.sensitive, r.trim_boundary)
+        for i, r in enumerate(rules, start=1)
     ] + [
         (
             b.raw_pattern if pass_kind == "raw" else (b.norm_pattern if pass_kind == "norm" else b.despaced_pattern),
-            "blocklist", "project blocklist", f"project blocklist{suffix}", b.sensitive, False,
+            "blocklist", b.entry_id, f"project blocklist{suffix}", b.sensitive, False,
         )
         for b in blocklist
     ]
@@ -344,6 +368,39 @@ def _scan_view(
             if s < e:
                 os_, oe = _map_span(vspans, s, e, line_len)
                 findings.append(_RawFinding(lineno, os_, oe, source_kind, rule_id, display_rule, sensitive))
+
+
+def _collect_line_raw(
+    lineno: int, line: str, rules: Sequence[Rule], blocklist: Sequence[BlocklistEntry],
+    enable_entropy: bool, rule_labels: Optional[Sequence[str]] = None,
+) -> List[_RawFinding]:
+    line_len, line_findings = len(line), []
+    _scan_view(line_findings, lineno, line_len, line, None, rules, blocklist, "raw", rule_labels)
+    norm_line, norm_spans = build_normalized_view(line)
+    if norm_line:
+        _scan_view(line_findings, lineno, line_len, norm_line, norm_spans, rules, blocklist, "norm", rule_labels)
+        desp_line, desp_spans = build_despaced_view(norm_line, norm_spans)
+        if desp_line and desp_line != norm_line:
+            _scan_view(line_findings, lineno, line_len, desp_line, desp_spans, rules, blocklist, "despaced", rule_labels)
+    if enable_entropy:
+        zw_line, zw_spans = build_zw_stripped_view(line)
+        views = [(line, None, "")] + ([(zw_line, zw_spans, " (normalized)")] if zw_line != line else [])
+        for vtext, vspans, suffix in views:
+            for m in HIGH_ENTROPY_TOKEN_RE.finditer(vtext):
+                if is_high_entropy_secret(m.group(0)):
+                    os_, oe = _map_span(vspans, m.start(), m.end(), line_len)
+                    line_findings.append(_RawFinding(lineno, os_, oe, "entropy", "secret: high-entropy token", f"secret: high-entropy token{suffix}", True))
+    return line_findings
+
+
+def _safe_rule_labels(rules: Sequence[Rule], blocklist: Sequence[BlocklistEntry], enable_entropy: bool) -> List[str]:
+    labels: List[str] = []
+    for idx, rule in enumerate(rules, start=1):
+        if _SAFE_RULE_LABEL_RE.fullmatch(rule.name) and not _collect_line_raw(0, rule.name, rules, blocklist, enable_entropy):
+            labels.append(rule.name)
+        else:
+            labels.append(f"custom rule #{idx}")
+    return labels
 
 
 def _resolve_line(line: str, all_findings: Sequence[_RawFinding]) -> List[Dict[str, object]]:
@@ -367,8 +424,7 @@ def _resolve_line(line: str, all_findings: Sequence[_RawFinding]) -> List[Dict[s
         f for f in deduped.values()
         if not (f.source_kind == "entropy" and f.start is not None and f.end is not None and any(ms <= f.start and f.end <= me for ms, me in merged_explicit_sens))
     ]
-    ordered = sorted(retained, key=lambda f: (f.start if f.start is not None else -1, f.end if f.end is not None else -1, f.source_kind, f.rule))
-    retained_sens = [(f.start, f.end) for f in ordered if f.native_sensitive]
+    ordered = sorted(retained, key=lambda f: (f.start if f.start is not None else -1, f.end if f.end is not None else -1, f.source_kind, f.rule_id, f.rule))
     out: List[Dict[str, object]] = []
     for f in ordered:
         valid = f.start is not None and f.end is not None and 0 <= f.start < f.end <= len(line)
@@ -381,9 +437,8 @@ def _resolve_line(line: str, all_findings: Sequence[_RawFinding]) -> List[Dict[s
         else:
             eff_sens = True
             vlen = len(WS_RE.sub("", ZERO_WIDTH_RE.sub("", orig))) if valid else 0
-            short_or_unmapped = valid and any(_overlaps(f.start, f.end, ps, pe) and (ps is None or pe is None or pv <= 4) for ps, pe, pv in protected)
-            shifted = valid and any(_overlaps(f.start, f.end, rs, re_) and rs != f.start for rs, re_ in retained_sens)
-            disp = "****" if (not valid or vlen <= 4 or short_or_unmapped or shifted) else mask_secret(orig)
+            conflict = valid and any(_overlaps(f.start, f.end, ps, pe) and (ps is None or pe is None or ps != f.start or pv <= 4) for ps, pe, pv in protected)
+            disp = "****" if (not valid or vlen <= 4 or conflict) else mask_secret(orig)
         out.append({"line": f.line, "start": f.start, "end": f.end, "hit": disp, "rule": f.rule, "sensitive": eff_sens})
     return out
 
@@ -392,25 +447,10 @@ def scan_text(
     text: str, rules: Sequence[Rule], blocklist: Sequence[BlocklistEntry] = (), *, enable_entropy: bool = True,
 ) -> List[Dict[str, object]]:
     """Scan text line-by-line across raw, normalized, and de-spaced passes."""
+    rule_labels = _safe_rule_labels(rules, blocklist, enable_entropy)
     hits: List[Dict[str, object]] = []
     for lineno, line in enumerate(text.splitlines(), start=1):
-        line_len, line_findings = len(line), []
-        _scan_view(line_findings, lineno, line_len, line, None, rules, blocklist, "raw")
-        norm_line, norm_spans = build_normalized_view(line)
-        if norm_line:
-            _scan_view(line_findings, lineno, line_len, norm_line, norm_spans, rules, blocklist, "norm")
-            desp_line, desp_spans = build_despaced_view(norm_line, norm_spans)
-            if desp_line and desp_line != norm_line:
-                _scan_view(line_findings, lineno, line_len, desp_line, desp_spans, rules, blocklist, "despaced")
-        if enable_entropy:
-            zw_line, zw_spans = build_zw_stripped_view(line)
-            views = [(line, None, "")] + ([(zw_line, zw_spans, " (normalized)")] if zw_line != line else [])
-            for vtext, vspans, suffix in views:
-                for m in HIGH_ENTROPY_TOKEN_RE.finditer(vtext):
-                    if is_high_entropy_secret(m.group(0)):
-                        os_, oe = _map_span(vspans, m.start(), m.end(), line_len)
-                        line_findings.append(_RawFinding(lineno, os_, oe, "entropy", "secret: high-entropy token", f"secret: high-entropy token{suffix}", True))
-        hits.extend(_resolve_line(line, line_findings))
+        hits.extend(_resolve_line(line, _collect_line_raw(lineno, line, rules, blocklist, enable_entropy, rule_labels)))
     return hits
 
 
@@ -473,7 +513,7 @@ def _read_input_text(target: str, inline_text: Optional[str]) -> str:
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
-    parser = argparse.ArgumentParser(
+    parser = _SanitizedArgumentParser(
         prog="publish_safety_check",
         description="Offline, read-only scanner for public-bound text using JSON rules.",
     )
@@ -487,9 +527,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser.add_argument("--blocklist", default=None, help="Path to .publish-blocklist file")
     parser.add_argument("--no-default-blocklist", action="store_true", help="Ignore ./.publish-blocklist")
     parser.add_argument("--redacted", action="store_true", help="Print a redacted copy to stdout (source untouched)")
-    args = parser.parse_args(argv)
 
     try:
+        args = parser.parse_args(argv)
         if args.rules is not None and not args.rules:
             raise ConfigError("rules path must not be empty")
         rules = load_rules(pathlib.Path(args.rules) if args.rules is not None else DEFAULT_RULES_PATH)
@@ -498,9 +538,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 raise ConfigError("blocklist path must not be empty")
             blocklist = load_blocklist(pathlib.Path(args.blocklist), required=True, require_nonempty=True)
         elif not args.no_default_blocklist:
-            cand = pathlib.Path(DEFAULT_BLOCKLIST_NAME)
-            exists, _, is_sym = _probe_path(cand, "blocklist", ConfigError)
-            blocklist = load_blocklist(cand, required=True, require_nonempty=False) if (exists or is_sym) else []
+            blocklist = load_blocklist(pathlib.Path(DEFAULT_BLOCKLIST_NAME), required=False, require_nonempty=False)
         else:
             blocklist = []
         content = _read_input_text(args.target, args.text)

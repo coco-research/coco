@@ -102,7 +102,7 @@ Related indexes: [Commands](../commands/INDEX.md) · [Personas](../docs/personas
 |-------|-------------|
 | [ai-product](ai-product/SKILL.md) | Use when building AI features into a product: LLM integration, RAG pipelines, guardrails, streaming, AI UX, prompt engineering, or AI cost control. Treats promp |
 | [pmstudio-changelog](change-log/SKILL.md) | Create or update a structured change log for a product or platform. Use when someone asks to "create a change log", "log this change", "what changed", "update t |
-| [community-pulse](community-pulse/SKILL.md) | Use when researching what people are discussing or shipping around a technical topic over the last 30 days across Reddit, Hacker News, and GitHub using a keyles |
+| [community-pulse](community-pulse/SKILL.md) | Use when researching recent open-source repositories, launches, or developer activity around a technical topic over the last 1-30 days. |
 | [pmstudio-sync](doc-sync/SKILL.md) | Use when linked docs drift, when a source file changes and downstream PRDs, decks, or notes must follow, or when a .sync-report.md exists. Diffs the proposed ed |
 | [pmstudio-meeting-notes](meeting-notes/SKILL.md) | Generate structured meeting notes from transcripts or pasted text. Use when someone says "meeting notes", "process this transcript", "summarize this call", "not |
 | [pmstudio](pmstudio/SKILL.md) | PM Studio command center. Use for a quick overview of available commands and document inventory. Use when someone says "pmstudio", "show commands", "what can I  |

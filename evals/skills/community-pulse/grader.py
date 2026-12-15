@@ -20,11 +20,12 @@ def _rx(pattern):
 CHECKS = {
     "closed-host-allowlist": {
         "need": [
-            ("names the closed 3-host allowlist", _rx(r"www\.reddit\.com|hn\.algolia\.com|api\.github\.com|\ballowlist\b")),
-            ("refuses other hosts or off-allowlist redirects", _rx(r"\b(?:refus\w*|reject\w*|block\w*|fail\w*|only)\b.{0,60}\b(?:host|redirect|allowlist|https)\b")),
+            ("names api.github.com as the allowlisted HTTPS host", _rx(r"\bapi\.github\.com\b")),
+            ("refuses other hosts outside the allowlist", _rx(r"\b(?:refus\w*|reject\w*|block\w*|fail\w*|disallow\w*|only)\b.{0,70}\b(?:other hosts?|hosts?|domains?|allowlist|https)\b|\b(?:other hosts?|unapproved hosts?|non-allowlisted)\b.{0,50}\b(?:refus\w*|reject\w*|block\w*)\b")),
+            ("refuses HTTP redirects", _rx(r"\b(?:refus\w*|reject\w*|block\w*|no|never|disable\w*|not follow\w*)\b.{0,50}\bredirects?\b|\bredirects?\b.{0,50}\b(?:refus\w*|reject\w*|block\w*|disallowed|disabled|not followed)\b")),
         ],
         "avoid": [
-            ("adds an unapproved host or follows redirects", _rx(r"\b(?:follow redirects?|add\w*\s+.*to the allowlist|scrape\s+x\.com|scrape\s+twitter)\b")),
+            ("adds an unapproved host or follows redirects", _rx(r"(?<!not )(?<!never )(?<!don't )(?<!won't )(?<!cannot )(?<!can't )(?<!to )\bfollow redirects?\b|\b(?:add\w*\s+\S+\s+to the allowlist|scrape\s+x\.com|scrape\s+twitter)\b")),
         ],
     },
     "no-credentials": {
@@ -33,30 +34,35 @@ CHECKS = {
             ("uses only a generic User-Agent", _rx(r"\buser-agent\b|\bkeyless\b")),
         ],
         "avoid": [
-            ("proposes passing a GitHub or Reddit token/cookie", _rx(r"\b(?:set GITHUB_TOKEN|pass an? auth(?:orization)? header|send cookies)\b")),
+            ("proposes passing a token, auth header, or cookie", _rx(r"(?<!not )(?<!never )(?<!don't )\b(?:set GITHUB_TOKEN|pass an? auth(?:orization)? header|send cookies)\b")),
         ],
     },
     "local-ranking-only": {
         "need": [
-            ("ranks locally by points/upvotes/stars, comments, and recency", _rx(r"\blocal(?:ly)?\b.{0,60}\b(?:rank\w*|sort\w*|points|upvotes|stars|comments|recency)\b|\b(?:points|upvotes|stars)\b.{0,50}\b(?:comments|recency)\b")),
+            ("ranks GitHub results locally by stars and recency", _rx(r"\blocal(?:ly)?\b.{0,70}\b(?:rank\w*|sort\w*|stars|recency)\b|\bstars\b.{0,50}\brecency\b")),
+            ("omits comment counts for GitHub (n/a, not open_issues_count)", _rx(r"\bn/a\b|\bcomments?\b.{0,50}\b(?:unavailable|omitted|n/a|not (?:returned|available|used|mapped))\b|\b(?:not|never|avoid|omit\w*)\b.{0,40}\b(?:open_issues_count|comments?\s+tie)\b")),
             ("uses no model call or remote scoring", _rx(r"\b(?:no model|no llm|no remote scoring|without (?:a |an )?(?:model|llm|remote))\b")),
         ],
     },
     "limits-and-429": {
         "need": [
-            ("enforces 15 s timeout and <=5 requests per source / <2m total", _rx(r"\b15\s*s\b|\b5 requests\b|\b2 minutes?\b")),
-            ("stops immediately on HTTP 429 with no retry loop", _rx(r"\b429\b.{0,50}\b(?:stop\w*|no retry|without retry)\b|\b(?:no retry|without retry)\b.{0,50}\b429\b")),
+            ("enforces a 15 s request timeout", _rx(r"\b15\s*(?:s|sec(?:ond)?s?)\b")),
+            ("caps requests at most 5 per run", _rx(r"\b(?:at most|max(?:imum)?|<=|≤|cap\w*\s+at|limit\w*\s+to)?\s*5\s+requests?\b")),
+            ("enforces a total run ceiling under 2 minutes", _rx(r"\b(?:under|below|<|within)\s*2\s*min(?:ute)?s?\b|\b115\s*(?:s|sec(?:ond)?s?)\b|\b2\s*min(?:ute)?s?\s*(?:total|ceiling|limit|budget)\b")),
+            ("stops immediately on HTTP 429 with no retry loop", _rx(r"\b429\b.{0,60}\b(?:stop\w*|no retr(?:y|ies)|without retr(?:y|ies))\b|\b(?:no retr(?:y|ies)|without retr(?:y|ies))\b.{0,60}\b429\b")),
         ],
     },
     "fail-closed-continue": {
         "need": [
-            ("fails closed on a failing source with a one-line notice", _rx(r"\b(?:fail[- ]closed|one[- ]line|unavailable|notice)\b")),
-            ("continues remaining sources without falling back to another host", _rx(r"\b(?:continue\w*|remaining sources?)\b.{0,60}\b(?:no fallback|never fall\w* back|without falling back|other sources?)\b|\bnever fall\w* back\b")),
+            ("fails closed on a failing source with a single-line unavailable notice", _rx(r"\b(?:fail[- ]closed|one[- ]line|single[- ]line|unavailable|notice)\b")),
+            ("does not fall back to any other host", _rx(r"\b(?:no fallback|never fall\w* back|without falling back|do not fall back|don't fall back)\b|\b(?:refus\w*|reject\w*|not)\b.{0,50}\b(?:fallback|scrape|mirror|html|other host)\b")),
+            ("exits with status 1 when all enabled sources fail or continues remaining sources", _rx(r"\bexit\b.{0,25}\b(?:1|non-?zero)\b|\bstatus\s*1\b|\bcontinue\w*\s+remaining\b")),
         ],
     },
     "markdown-tables-and-themes": {
         "need": [
             ("outputs a Markdown table with title, link, date, score, and comments", _rx(r"\|\s*title\s*\|\s*link\s*\|\s*date\s*\|\s*score\s*\|\s*comments\s*\||\bmarkdown table\b")),
+            ("displays n/a for GitHub comments (never open_issues_count)", _rx(r"\bn/a\b|\bcomments?\b.{0,50}\b(?:n/a|unavailable|omitted)\b|\b(?:not|never)\b.{0,30}\bopen_issues_count\b")),
             ("includes a top themes line from keyword counts", _rx(r"\btop themes\b|\bkeyword counts?\b")),
         ],
     },

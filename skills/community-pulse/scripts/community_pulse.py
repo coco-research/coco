@@ -9,9 +9,12 @@ auth headers, no cache, and local-only ranking.
 import argparse
 import collections
 import datetime
+import http.client
 import json
+import math
 import pathlib
 import re
+import socket
 import sys
 import time
 import urllib.error
@@ -19,17 +22,18 @@ import urllib.parse
 import urllib.request
 
 ALLOWED_HOSTS = frozenset({
-    "www.reddit.com",
-    "hn.algolia.com",
     "api.github.com",
 })
-ALL_SOURCES = ("reddit", "hn", "github")
+ALL_SOURCES = ("github",)
 USER_AGENT = "community-pulse/0.1"
 REQUEST_TIMEOUT_SECS = 15
 MAX_REQUESTS_PER_SOURCE = 5
 MAX_RUN_SECS = 115.0  # strictly under 2 minutes total
 MAX_DAYS = 30
 DEFAULT_LIMIT = 15
+MAX_RESPONSE_BYTES, READ_CHUNK_BYTES, MAX_LIMIT = 2 * 1024 * 1024, 16 * 1024, 100
+CLOCK_SKEW_TOLERANCE = datetime.timedelta(minutes=5)
+MAX_TITLE_LEN, MAX_URL_LEN, MAX_ERROR_LEN = 200, 2048, 160
 
 STOP_WORDS = frozenset({
     "a", "an", "and", "are", "as", "at", "be", "been", "being", "but", "by",
@@ -39,8 +43,13 @@ STOP_WORDS = frozenset({
     "than", "that", "the", "their", "them", "then", "there", "these", "they",
     "this", "to", "up", "us", "use", "using", "via", "was", "we", "were", "what",
     "when", "where", "which", "who", "why", "will", "with", "you", "your",
-    "hn", "ask", "tell", "open", "source", "github", "reddit", "http", "https",
+    "ask", "tell", "open", "source", "github", "http", "https",
 })
+
+_ISO_TS_RE = re.compile(r"^(\d{4}-\d{2}-\d{2})[Tt ](\d{2}:\d{2}:\d{2})(?:\.(\d+))?([Zz]|[+-]\d{2}:\d{2})$")
+_CTRL_RE = re.compile(r"[\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]")
+_MD_ESC_RE = re.compile(r"([\\|\[\]`<>])")
+_FORBIDDEN_LINK_CHARS = frozenset(" \t\r\n[]()<>|\\`\"'")
 
 
 class AllowlistError(Exception):
@@ -51,18 +60,49 @@ class RateLimitError(Exception):
     """Raised on HTTP 429 so the caller stops that source with zero retries."""
 
 
+class RequestTimeoutError(RuntimeError): pass
+class RunBudgetError(RuntimeError): pass
+class ResponseSizeError(RuntimeError): pass
+class PayloadError(RuntimeError): pass
+
+
+def _clean_text(text):
+    return " ".join(_CTRL_RE.sub("", str(text).replace("\r", " ").replace("\n", " ").replace("\t", " ")).split())
+
+def _cap(text, max_len):
+    return text if len(text) <= max_len else text[: max_len - 3].rstrip() + "..."
+
+def _sanitize_error(msg, max_len=MAX_ERROR_LEN):
+    return _cap(_MD_ESC_RE.sub("", _clean_text(msg)), max_len) or "request failed"
+
+
 class _RefuseRedirects(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
-        raise AllowlistError(f"redirect refused ({code}) to {newurl}")
+        try:
+            fp and fp.close()
+        except OSError:
+            pass
+        raise AllowlistError(f"redirect refused ({code})")
+    http_error_301 = http_error_302 = http_error_303 = http_error_307 = http_error_308 = (
+        lambda self, req, fp, code, msg, headers: self.redirect_request(req, fp, code, msg, headers, "")
+    )
 
 
 def validate_url(url):
-    """Enforce HTTPS and the closed 3-host allowlist with no userinfo."""
-    parsed = urllib.parse.urlsplit(url)
+    """Enforce HTTPS and the closed api.github.com allowlist with no userinfo."""
+    if not isinstance(url, str) or not url or _CTRL_RE.search(url) or any(c.isspace() for c in url):
+        raise AllowlistError("invalid or control characters in URL refused")
+    try:
+        parsed = urllib.parse.urlsplit(url)
+        port = parsed.port
+    except ValueError as exc:
+        raise AllowlistError("invalid port in URL") from exc
     if parsed.scheme != "https":
         raise AllowlistError(f"non-https scheme refused: {parsed.scheme!r}")
     if parsed.username or parsed.password:
         raise AllowlistError("embedded URL credentials refused")
+    if port not in (None, 443):
+        raise AllowlistError(f"non-default port refused: {port!r}")
     host = (parsed.hostname or "").lower()
     if host not in ALLOWED_HOSTS:
         raise AllowlistError(f"host not in allowlist: {host!r}")
@@ -76,10 +116,37 @@ def _build_opener():
         _RefuseRedirects(),
     )
 
+def _utc_now(): return datetime.datetime.now(datetime.timezone.utc)
+def _reject_json_constant(token): raise PayloadError(f"non-standard JSON constant refused: {token}")
 
-def default_fetch_json(url, timeout=REQUEST_TIMEOUT_SECS):
-    """Fetch JSON over HTTPS from an allowlisted host with generic User-Agent only."""
+def _set_response_timeout(resp, seconds):
+    target = resp if callable(getattr(resp, "settimeout", None)) else getattr(getattr(getattr(resp, "fp", None), "raw", getattr(resp, "fp", None)), "_sock", None)
+    if callable(getattr(target, "settimeout", None)):
+        target.settimeout(seconds)
+
+
+def default_fetch_json(
+    url, timeout=REQUEST_TIMEOUT_SECS, *, run_deadline=None,
+    max_bytes=MAX_RESPONSE_BYTES, chunk_size=READ_CHUNK_BYTES, opener=None, clock=time.monotonic,
+):
+    """Fetch JSON over HTTPS from an allowlisted host with strict deadlines and byte cap."""
     validate_url(url)
+    if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or not math.isfinite(timeout) or timeout <= 0:
+        raise ValueError("timeout must be a positive finite number")
+    if isinstance(max_bytes, bool) or not isinstance(max_bytes, int) or max_bytes < 1:
+        raise ValueError("max_bytes must be a positive integer")
+    req_deadline = clock() + float(timeout)
+
+    def _remaining():
+        now_t = clock()
+        rem_run = (run_deadline - now_t) if run_deadline is not None else float("inf")
+        if rem_run <= 0:
+            raise RunBudgetError("run time budget exceeded (<2m)")
+        rem_req = req_deadline - now_t
+        if rem_req <= 0:
+            raise RequestTimeoutError(f"request deadline exceeded ({timeout:g}s)")
+        return min(rem_req, rem_run)
+
     req = urllib.request.Request(
         url,
         headers={
@@ -88,116 +155,127 @@ def default_fetch_json(url, timeout=REQUEST_TIMEOUT_SECS):
         },
         method="GET",
     )
-    opener = _build_opener()
+    active_opener = opener if opener is not None else _build_opener()
     try:
-        with opener.open(req, timeout=timeout) as resp:
+        with active_opener.open(req, timeout=_remaining()) as resp:
             status = getattr(resp, "status", 200)
             if status == 429:
                 raise RateLimitError("HTTP 429 rate limited")
+            if 300 <= status < 400:
+                raise AllowlistError(f"redirect refused ({status})")
             if status < 200 or status >= 300:
                 raise RuntimeError(f"HTTP {status}")
-            raw = resp.read()
+            hdrs = getattr(resp, "headers", None) or (resp.info() if hasattr(resp, "info") else None)
+            cl = hdrs.get("Content-Length") if hasattr(hdrs, "get") else None
+            if isinstance(cl, str) and cl.strip().isdigit() and int(cl.strip()) > max_bytes:
+                raise ResponseSizeError(f"response exceeds {max_bytes} byte limit")
+            chunks, total = [], 0
+            while True:
+                _set_response_timeout(resp, _remaining())
+                chunk = resp.read(min(chunk_size, (max_bytes - total) + 1))
+                if not chunk:
+                    break
+                if not isinstance(chunk, (bytes, bytearray)):
+                    raise PayloadError("non-bytes response chunk")
+                total += len(chunk)
+                if total > max_bytes:
+                    raise ResponseSizeError(f"response exceeds {max_bytes} byte limit")
+                chunks.append(bytes(chunk))
+            _remaining()
+            raw = b"".join(chunks)
+    except (AllowlistError, RateLimitError, RunBudgetError, RequestTimeoutError, ResponseSizeError, PayloadError):
+        raise
     except urllib.error.HTTPError as exc:
-        if exc.code == 429:
-            raise RateLimitError("HTTP 429 rate limited") from exc
-        if 300 <= exc.code < 400:
-            raise AllowlistError(f"redirect refused ({exc.code})") from exc
-        raise RuntimeError(f"HTTP {exc.code}") from exc
-    except urllib.error.URLError as exc:
-        raise RuntimeError(f"network error: {exc.reason}") from exc
+        try:
+            if exc.code == 429:
+                raise RateLimitError("HTTP 429 rate limited") from exc
+            if 300 <= exc.code < 400:
+                raise AllowlistError(f"redirect refused ({exc.code})") from exc
+            raise RuntimeError(f"HTTP {exc.code}") from exc
+        finally:
+            try: exc.close()
+            except OSError: pass
+    except (TimeoutError, socket.timeout, urllib.error.URLError) as exc:
+        if isinstance(exc, (TimeoutError, socket.timeout)) or isinstance(getattr(exc, "reason", None), (TimeoutError, socket.timeout)):
+            if run_deadline is not None and clock() >= run_deadline:
+                raise RunBudgetError("run time budget exceeded (<2m)") from exc
+            raise RequestTimeoutError(f"request timed out ({timeout:g}s)") from exc
+        raise RuntimeError(f"network error: {_sanitize_error(exc.reason)}") from exc
+    except (http.client.HTTPException, OSError) as exc:
+        raise RuntimeError(f"transport error: {_sanitize_error(type(exc).__name__)}") from exc
     try:
-        return json.loads(raw.decode("utf-8"))
+        payload = json.loads(raw.decode("utf-8"), parse_constant=_reject_json_constant)
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-        raise RuntimeError(f"invalid JSON: {exc}") from exc
+        raise PayloadError("invalid JSON response") from exc
+    _remaining()
+    return payload
 
 
-def _epoch_to_iso_date(ts):
+def _parse_utc_timestamp(text):
+    m = _ISO_TS_RE.match(text.strip()) if isinstance(text, str) else None
+    if not m:
+        return None
+    d, t, frac, tz = m.groups()
+    tz = "+00:00" if tz in ("Z", "z") else tz
     try:
-        dt = datetime.datetime.fromtimestamp(float(ts), tz=datetime.timezone.utc)
-        return dt.strftime("%Y-%m-%d")
-    except (TypeError, ValueError, OSError):
-        return ""
-
-
-def _iso_to_date(text):
-    if not isinstance(text, str) or len(text) < 10:
-        return ""
-    candidate = text[:10]
-    try:
-        datetime.date.fromisoformat(candidate)
-        return candidate
+        dt = datetime.datetime.fromisoformat(f"{d}T{t}.{frac[:6].ljust(6, '0')}{tz}" if frac else f"{d}T{t}{tz}")
     except ValueError:
-        return ""
+        return None
+    return dt.astimezone(datetime.timezone.utc) if dt.tzinfo and dt.utcoffset() is not None else None
 
+def _opt_str(value, field):
+    if value is None: return ""
+    if not isinstance(value, str): raise PayloadError(f"invalid {field}: expected string")
+    return value.strip()
 
-def parse_reddit(payload):
-    items = []
-    children = ((payload or {}).get("data") or {}).get("children") or []
-    for child in children:
-        data = (child or {}).get("data") or {}
-        title = (data.get("title") or "").strip()
-        if not title:
-            continue
-        permalink = data.get("permalink") or ""
-        link = f"https://www.reddit.com{permalink}" if permalink.startswith("/") else (data.get("url") or "")
-        items.append({
-            "title": title,
-            "link": link,
-            "date": _epoch_to_iso_date(data.get("created_utc")),
-            "score": int(data.get("score") or data.get("ups") or 0),
-            "comments": int(data.get("num_comments") or 0),
-        })
-    return items
-
-
-def parse_hn(payload):
-    items = []
-    for hit in (payload or {}).get("hits") or []:
-        title = (hit.get("title") or hit.get("story_title") or "").strip()
-        if not title:
-            continue
-        obj_id = hit.get("objectID") or ""
-        link = (hit.get("url") or "").strip() or (
-            f"https://news.ycombinator.com/item?id={obj_id}" if obj_id else ""
-        )
-        date_str = _iso_to_date(hit.get("created_at")) or _epoch_to_iso_date(hit.get("created_at_i"))
-        items.append({
-            "title": title,
-            "link": link,
-            "date": date_str,
-            "score": int(hit.get("points") or 0),
-            "comments": int(hit.get("num_comments") or 0),
-        })
-    return items
+def _nonneg_int(value, field):
+    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+        raise PayloadError(f"invalid {field}: expected non-negative integer")
+    return value
 
 
 def parse_github(payload):
+    if not isinstance(payload, dict) or not isinstance(payload.get("items"), list):
+        raise PayloadError("expected GitHub object with 'items' list")
     items = []
-    for repo in (payload or {}).get("items") or []:
-        name = (repo.get("full_name") or "").strip()
+    for repo in payload["items"]:
+        if not isinstance(repo, dict) or not isinstance(repo.get("full_name"), str):
+            raise PayloadError("expected repository object with string full_name")
+        name = _clean_text(repo["full_name"])
         if not name:
             continue
-        desc = (repo.get("description") or "").strip()
+        desc = _clean_text(_opt_str(repo.get("description"), "description"))
         title = f"{name} — {desc}" if desc else name
-        date_str = _iso_to_date(repo.get("pushed_at")) or _iso_to_date(repo.get("updated_at"))
+        ts = _parse_utc_timestamp(_opt_str(repo.get("pushed_at"), "pushed_at")) or _parse_utc_timestamp(_opt_str(repo.get("updated_at"), "updated_at"))
         items.append({
             "title": title,
-            "link": (repo.get("html_url") or "").strip(),
-            "date": date_str,
-            "score": int(repo.get("stargazers_count") or 0),
-            "comments": int(repo.get("open_issues_count") or 0),
+            "link": _opt_str(repo.get("html_url"), "html_url"),
+            "timestamp": ts,
+            "date": "",
+            "score": _nonneg_int(repo.get("stargazers_count"), "stargazers_count"),
+            "comments": None,  # Unavailable in keyless GitHub repo search; never use open_issues_count.
         })
     return items
 
 
-def filter_and_rank(items, cutoff_date, limit=DEFAULT_LIMIT):
-    """Filter by date >= cutoff_date and rank locally by score, comments, recency."""
-    cutoff_iso = cutoff_date.isoformat()
-    kept = [it for it in items if it.get("date") and it["date"] >= cutoff_iso]
-    kept.sort(
-        key=lambda it: (it.get("score", 0), it.get("comments", 0), it.get("date", "")),
-        reverse=True,
-    )
+def filter_and_rank(items, cutoff_dt, now_dt, limit=DEFAULT_LIMIT, *, use_comments_tiebreak=False):
+    """Filter strictly to cutoff_dt <= ts <= now_dt + skew and rank locally."""
+    if isinstance(limit, bool) or not isinstance(limit, int) or limit < 1 or limit > MAX_LIMIT:
+        raise ValueError(f"--limit must be between 1 and {MAX_LIMIT}")
+    upper, kept = now_dt + CLOCK_SKEW_TOLERANCE, []
+    for it in items:
+        ts = it.get("timestamp")
+        if isinstance(ts, datetime.datetime) and ts.tzinfo is not None and ts.utcoffset() is not None:
+            ts_utc = ts.astimezone(datetime.timezone.utc)
+            if cutoff_dt <= ts_utc <= upper:
+                kept.append({**it, "timestamp": ts_utc, "date": ts_utc.strftime("%Y-%m-%d")})
+
+    def _key(it):
+        c = it.get("comments")
+        base = (-it.get("score", 0), -it["timestamp"].timestamp(), (it.get("title") or "").lower(), it.get("link") or "")
+        return (base[0], -c, *base[1:]) if (use_comments_tiebreak and isinstance(c, int) and not isinstance(c, bool)) else base
+
+    kept.sort(key=_key)
     return kept[:limit]
 
 
@@ -217,32 +295,20 @@ def extract_top_themes(all_items, top_n=5):
     return ranked[:top_n]
 
 
-def build_source_urls(source, topic, cutoff_date, cutoff_epoch):
-    q = urllib.parse.quote(topic)
-    if source == "reddit":
-        return [f"https://www.reddit.com/search.json?q={q}&sort=top&t=month&limit=25"]
-    if source == "hn":
-        return [
-            f"https://hn.algolia.com/api/v1/search?query={q}&tags=story"
-            f"&numericFilters=created_at_i>{int(cutoff_epoch)}&hitsPerPage=25"
-        ]
+def build_source_urls(source, topic, cutoff_date):
     if source == "github":
         gh_q = urllib.parse.quote(f"{topic} pushed:>={cutoff_date.isoformat()}")
         return [
             f"https://api.github.com/search/repositories?q={gh_q}&sort=stars&order=desc&per_page=25"
         ]
-    raise ValueError(f"unknown source: {source!r}")
+    raise ValueError(f"unknown or disabled source: {source!r}")
 
 
 PARSERS = {
-    "reddit": parse_reddit,
-    "hn": parse_hn,
     "github": parse_github,
 }
 
 SOURCE_LABELS = {
-    "reddit": "Reddit",
-    "hn": "Hacker News",
     "github": "GitHub",
 }
 
@@ -255,42 +321,51 @@ def run_scan(
     fetcher=None,
     now_utc=None,
     max_run_secs=MAX_RUN_SECS,
+    opener=None,
+    clock=time.monotonic,
+    max_bytes=MAX_RESPONSE_BYTES,
 ):
     """Run keyless scan across chosen sources. Fails closed per source."""
-    if not topic or not topic.strip():
+    if not isinstance(topic, str) or not topic.strip():
         raise ValueError("topic must be non-empty")
-    if days < 1 or days > MAX_DAYS:
+    if isinstance(days, bool) or not isinstance(days, int) or days < 1 or days > MAX_DAYS:
         raise ValueError(f"--days must be between 1 and {MAX_DAYS}")
+    if isinstance(limit, bool) or not isinstance(limit, int) or limit < 1 or limit > MAX_LIMIT:
+        raise ValueError(f"--limit must be between 1 and {MAX_LIMIT}")
+    if isinstance(max_run_secs, bool) or not isinstance(max_run_secs, (int, float)) or not math.isfinite(max_run_secs) or not (0 < max_run_secs <= MAX_RUN_SECS):
+        raise ValueError(f"max_run_secs must be between 0 and {MAX_RUN_SECS:g}")
     chosen = []
     for src in sources:
-        s = src.strip().lower()
+        s = src.strip().lower() if isinstance(src, str) else ""
         if not s:
             continue
         if s not in PARSERS:
-            raise ValueError(f"unknown source {s!r}; expected one of {', '.join(ALL_SOURCES)}")
+            raise ValueError(f"unknown or disabled source {s!r}; supported sources: {', '.join(PARSERS)}")
         if s not in chosen:
             chosen.append(s)
     if not chosen:
         raise ValueError("at least one source must be selected")
 
-    now = now_utc or datetime.datetime.now(datetime.timezone.utc)
+    if now_utc is not None and (not isinstance(now_utc, datetime.datetime) or now_utc.tzinfo is None or now_utc.utcoffset() is None):
+        raise ValueError("now_utc must be timezone-aware")
+    now = now_utc.astimezone(datetime.timezone.utc) if now_utc is not None else _utc_now()
     cutoff_dt = now - datetime.timedelta(days=days)
     cutoff_date = cutoff_dt.date()
-    cutoff_epoch = cutoff_dt.timestamp()
-    fetch = fetcher or default_fetch_json
-    started = time.monotonic()
+    run_deadline = clock() + float(max_run_secs)
+    _fail = (AllowlistError, RunBudgetError, RequestTimeoutError, ResponseSizeError, PayloadError, RuntimeError, ValueError, TypeError, KeyError, AttributeError, TimeoutError, socket.timeout, OSError, http.client.HTTPException)
 
     results = {}
     errors = {}
     for src in chosen:
-        urls = build_source_urls(src, topic.strip(), cutoff_date, cutoff_epoch)
+        urls = build_source_urls(src, topic.strip(), cutoff_date)
         if len(urls) > MAX_REQUESTS_PER_SOURCE:
             urls = urls[:MAX_REQUESTS_PER_SOURCE]
         raw_items = []
         req_count = 0
         src_error = None
         for url in urls:
-            if time.monotonic() - started >= max_run_secs:
+            rem_run = run_deadline - clock()
+            if rem_run <= 0:
                 src_error = "run time budget exceeded (<2m)"
                 break
             if req_count >= MAX_REQUESTS_PER_SOURCE:
@@ -298,20 +373,23 @@ def run_scan(
             req_count += 1
             try:
                 validate_url(url)
-                payload = fetch(url, REQUEST_TIMEOUT_SECS)
+                eff_timeout = min(REQUEST_TIMEOUT_SECS, rem_run)
+                payload = fetcher(url, eff_timeout) if fetcher is not None else default_fetch_json(url, eff_timeout, run_deadline=run_deadline, max_bytes=max_bytes, opener=opener, clock=clock)
+                if clock() >= run_deadline: raise RunBudgetError("run time budget exceeded (<2m)")
                 raw_items.extend(PARSERS[src](payload))
+                if clock() >= run_deadline: raise RunBudgetError("run time budget exceeded (<2m)")
             except RateLimitError as exc:
                 # Stop this source immediately on HTTP 429 with zero retries
-                src_error = f"{exc}; stopped without retry"
+                src_error = f"{_sanitize_error(exc)}; stopped without retry"
                 break
-            except (AllowlistError, RuntimeError, ValueError) as exc:
-                src_error = str(exc)
+            except _fail as exc:
+                src_error = _sanitize_error(exc)
                 break
         if src_error is not None:
             errors[src] = src_error
             results[src] = []
         else:
-            results[src] = filter_and_rank(raw_items, cutoff_date, limit=limit)
+            results[src] = filter_and_rank(raw_items, cutoff_dt, now, limit=limit, use_comments_tiebreak=(src != "github"))
 
     all_items = [it for src in chosen for it in results.get(src, ())]
     themes = extract_top_themes(all_items)
@@ -325,8 +403,19 @@ def run_scan(
     }
 
 
-def _esc(text):
-    return str(text).replace("|", "\\|").replace("\r", "").replace("\n", " ").strip()
+def _esc(text, max_len=MAX_TITLE_LEN):
+    return _MD_ESC_RE.sub(r"\\\1", _cap(_clean_text(text), max_len))
+
+def _valid_link(url):
+    s = url.strip() if isinstance(url, str) else ""
+    if not s or len(s) > MAX_URL_LEN or _CTRL_RE.search(s) or any(c in _FORBIDDEN_LINK_CHARS for c in s):
+        return "(invalid link)"
+    try:
+        p = urllib.parse.urlsplit(s)
+        _ = p.port
+    except ValueError:
+        return "(invalid link)"
+    return s if p.scheme.lower() in ("https", "http") and not (p.username or p.password) and "." in (p.hostname or "") else "(invalid link)"
 
 
 def format_markdown(scan):
@@ -334,7 +423,7 @@ def format_markdown(scan):
     for src in scan["sources"]:
         label = SOURCE_LABELS[src]
         if src in scan["errors"]:
-            lines.append(f"## {label} (unavailable: {scan['errors'][src]})")
+            lines.append(f"## {label} (unavailable: {_sanitize_error(scan['errors'][src])})")
             lines.append("")
             continue
         rows = scan["results"][src]
@@ -342,9 +431,10 @@ def format_markdown(scan):
         lines.append("| title | link | date | score | comments |")
         lines.append("| --- | --- | --- | --- | --- |")
         for it in rows:
+            comments = "n/a" if it.get("comments") is None else str(it["comments"])
             lines.append(
-                f"| {_esc(it['title'])} | {_esc(it['link'])} | {_esc(it['date'])} "
-                f"| {it['score']} | {it['comments']} |"
+                f"| {_esc(it['title'])} | {_valid_link(it.get('link'))} | {_esc(it['date'], max_len=32)} "
+                f"| {it['score']} | {comments} |"
             )
         lines.append("")
 
@@ -358,16 +448,16 @@ def format_markdown(scan):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(
-        description="Keyless community pulse scanner across Reddit, Hacker News, and GitHub."
+        description="Keyless community pulse scanner for GitHub public repositories."
     )
     ap.add_argument("topic", help="Topic query string.")
     ap.add_argument("--days", type=int, default=30, help="Lookback window in days (1-30, default 30).")
     ap.add_argument(
         "--sources",
-        default="reddit,hn,github",
-        help="Comma-separated sources from reddit,hn,github (default: reddit,hn,github).",
+        default="github",
+        help="Comma-separated sources (supported: github; default: github).",
     )
-    ap.add_argument("--limit", type=int, default=DEFAULT_LIMIT, help="Max rows per source table.")
+    ap.add_argument("--limit", type=int, default=DEFAULT_LIMIT, help=f"Max rows per source table (1-{MAX_LIMIT}).")
     ap.add_argument("--out", default=None, help="Optional output file path (otherwise stdout only).")
     args = ap.parse_args(argv)
 
@@ -379,7 +469,7 @@ def main(argv=None):
             pathlib.Path(args.out).write_text(rendered, encoding="utf-8")
         else:
             print(rendered, end="")
-        return 0
+        return 1 if len(scan["errors"]) == len(scan["sources"]) else 0
     except (ValueError, OSError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2

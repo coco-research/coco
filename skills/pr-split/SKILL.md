@@ -20,7 +20,7 @@ Plan how to break an oversized change (`base..head` or working tree) into ordere
 
 ## Usage
 
-CLI reference (standard-library script, read-only git subcommands only: `merge-base`, `diff`, `status`, `rev-parse`; no git mutations, file writes, or network calls; bounds dependency reads to regular in-repository UTF-8 files <= 1 MiB without symlink traversal, reporting unreadable/symlink/corrupt files as unknown dependencies):
+CLI reference (standard-library script designed to preserve repository state; invokes `ls-files`, `rev-parse`, `merge-base`, `diff`, `ls-tree`, and `cat-file` with `--no-optional-locks` on a stable trusted repository root with locally available Git objects, copying the Git index to a disposable temporary `GIT_INDEX_FILE` in `--working-tree` mode so the real index is untouched; bounds dependency reads to regular in-repository UTF-8 files <= 1 MiB without symlink traversal, reporting unreadable/symlink/corrupt files as unknown dependencies):
 
 ```bash
 # Plan splits for a commit range with the default 400-line cap

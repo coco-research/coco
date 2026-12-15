@@ -12,7 +12,7 @@ import math
 import pathlib
 import re
 import sys
-from typing import Dict, List, Optional, Sequence, Tuple
+from typing import Dict, List, NamedTuple, Optional, Sequence, Tuple, Type
 
 ZERO_WIDTH_RE = re.compile(r"[\u200b\u200c\u200d\u2060\ufeff\u00ad]")
 WS_RE = re.compile(r"\s+")
@@ -23,18 +23,52 @@ UUID_RE = re.compile(
 )
 
 DEFAULT_RULES_PATH = pathlib.Path(__file__).resolve().parent.parent / "rules" / "default-rules.json"
+DEFAULT_BLOCKLIST_NAME = ".publish-blocklist"
+
+_LEADING_DELIMS = frozenset(" \t\r\n\"'(=")
+_INLINE_SEPS, _PATH_SEPS, _LABEL_ENDS = frozenset("_-@."), frozenset("/\\"), frozenset(":,;([{\"'")
+
+
+class ConfigError(ValueError):
+    pass
+
+
+class InputError(ValueError):
+    pass
+
+
+class Rule(NamedTuple):
+    name: str
+    rx_raw: re.Pattern[str]
+    rx_ci: re.Pattern[str]
+    sensitive: bool = True
+
+
+class BlocklistEntry(NamedTuple):
+    kind: str
+    raw_pattern: re.Pattern[str]
+    norm_pattern: re.Pattern[str]
+    despaced_pattern: re.Pattern[str]
+    sensitive: bool = True
+
+
+class _RawFinding(NamedTuple):
+    line: int
+    start: Optional[int]
+    end: Optional[int]
+    base_rule: str
+    rule: str
+    native_sensitive: bool
 
 
 def normalize_text(text: str) -> str:
     """Strip zero-width characters, fold case, and collapse whitespace."""
-    cleaned = ZERO_WIDTH_RE.sub("", text)
-    cleaned = WS_RE.sub(" ", cleaned).strip().casefold()
-    return cleaned
+    return build_normalized_view(text)[0]
 
 
-def compact_text(text: str) -> str:
-    """Strip zero-width characters and all whitespace, folding case."""
-    return WS_RE.sub("", ZERO_WIDTH_RE.sub("", text)).casefold()
+def despace_text(text: str) -> str:
+    """Normalize text and collapse spaced-out single-char runs and isolated separators."""
+    return build_despaced_view(*build_normalized_view(text))[0]
 
 
 def shannon_entropy(token: str) -> float:
@@ -63,199 +97,301 @@ def is_high_entropy_secret(token: str) -> bool:
 
 
 def mask_secret(value: str) -> str:
-    stripped = value.strip()
-    if len(stripped) <= 4:
-        return "****"
-    return stripped[:4] + "****"
+    visible = WS_RE.sub("", ZERO_WIDTH_RE.sub("", value))
+    return "****" if len(visible) <= 4 else visible[:4] + "****"
 
 
-def is_secret_rule(rule_name: str) -> bool:
-    return rule_name.casefold().startswith("secret")
+def build_zw_stripped_view(line: str) -> Tuple[str, List[Tuple[int, int]]]:
+    pairs = [(ch, (i, i + 1)) for i, ch in enumerate(line) if not ZERO_WIDTH_RE.fullmatch(ch)]
+    return "".join(c for c, _ in pairs), [s for _, s in pairs]
 
 
-def load_rules(path: pathlib.Path) -> List[Tuple[str, re.Pattern[str], re.Pattern[str]]]:
-    """Load JSON rules file mapping rule name -> regex string."""
-    raw = json.loads(path.read_text(encoding="utf-8"))
-    if not isinstance(raw, dict):
-        raise ValueError(f"rules file must be a JSON object mapping rule name to regex: {path}")
-    compiled: List[Tuple[str, re.Pattern[str], re.Pattern[str]]] = []
-    for name, pattern in raw.items():
-        if not isinstance(name, str) or not isinstance(pattern, str) or not name.strip() or not pattern.strip():
-            raise ValueError(f"invalid rule entry in {path}: {name!r}")
-        compiled.append((name.strip(), re.compile(pattern), re.compile(pattern, re.IGNORECASE)))
+def build_normalized_view(line: str) -> Tuple[str, List[Tuple[int, int]]]:
+    """Strip zero-width chars, collapse whitespace, trim, and casefold with source spans."""
+    chars: List[str] = []
+    spans: List[Tuple[int, int]] = []
+    ws_s: Optional[int] = None
+    ws_e: Optional[int] = None
+    for idx, ch in enumerate(line):
+        if ZERO_WIDTH_RE.fullmatch(ch):
+            if ws_s is not None:
+                ws_e = idx + 1
+            continue
+        if ch.isspace():
+            if chars:
+                ws_s = idx if ws_s is None else ws_s
+                ws_e = idx + 1
+            continue
+        if ws_s is not None:
+            chars.append(" ")
+            spans.append((ws_s, ws_e if ws_e is not None else ws_s + 1))
+            ws_s = ws_e = None
+        for fch in ch.casefold():
+            chars.append(fch)
+            spans.append((idx, idx + 1))
+    return "".join(chars), spans
+
+
+def build_despaced_view(norm_line: str, norm_spans: Sequence[Tuple[int, int]]) -> Tuple[str, List[Tuple[int, int]]]:
+    """Collapse spaces in single-char runs and isolated separators, keeping source spans."""
+    toks = [(m.start(), m.end()) for m in re.finditer(r"\S+", norm_line)]
+    if len(toks) <= 1:
+        return norm_line, list(norm_spans)
+    drop = [False] * (len(toks) - 1)
+    idx = 0
+    while idx < len(toks):
+        end = idx
+        while end < len(toks) and toks[end][1] - toks[end][0] == 1:
+            end += 1
+        if end - idx >= 3:
+            for k in range(idx, end - 1):
+                drop[k] = True
+            if idx > 0 and norm_line[toks[idx - 1][1] - 1] == "_":
+                drop[idx - 1] = True
+            if end < len(toks) and norm_line[toks[end][0]] == "_":
+                drop[end - 1] = True
+        idx = max(end, idx + 1)
+    for k, (ts, te) in enumerate(toks):
+        tok = norm_line[ts:te]
+        if tok in _INLINE_SEPS and 0 < k < len(toks) - 1 and norm_line[toks[k - 1][1] - 1] not in _LABEL_ENDS and norm_line[toks[k + 1][0]] not in _PATH_SEPS:
+            drop[k - 1] = drop[k] = True
+        elif tok == ":" and 0 < k < len(toks) - 1 and toks[k - 1][1] - toks[k - 1][0] == 1 and norm_line[toks[k - 1][0]].isalpha() and norm_line[toks[k + 1][0]] == "\\":
+            drop[k - 1] = drop[k] = True
+        elif tok in _PATH_SEPS:
+            if k + 1 < len(toks):
+                drop[k] = True
+            if k > 0:
+                grp = k - 1
+                while grp > 0 and drop[grp - 1]:
+                    grp -= 1
+                prev = "".join(norm_line[toks[j][0] : toks[j][1]] for j in range(grp, k))
+                if "/" in prev or "\\" in prev or (len(prev) == 2 and prev[0].isalpha() and prev[1] == ":"):
+                    drop[k - 1] = True
+    chars, spans = [], []
+    for k, (ts, te) in enumerate(toks):
+        chars.extend(norm_line[ts:te])
+        spans.extend(norm_spans[ts:te])
+        if k + 1 < len(toks) and not drop[k]:
+            chars.append(norm_line[te])
+            spans.append(norm_spans[te])
+    return "".join(chars), spans
+
+
+def _read_utf8_file(path: pathlib.Path, label: str, err_cls: Type[ValueError]) -> str:
+    name = path.name or str(path)
+    if not path.exists():
+        raise err_cls(f"{label} file not found: {name}")
+    if not path.is_file():
+        raise err_cls(f"{label} path is not a regular file: {name}")
+    try:
+        return path.read_text(encoding="utf-8")
+    except UnicodeDecodeError:
+        raise err_cls(f"{label} file is not valid UTF-8: {name}") from None
+    except OSError as err:
+        raise err_cls(f"cannot read {label} file {name}: {err.strerror or 'I/O error'}") from None
+
+
+def _compile_regexes(pattern: str, label: str) -> Tuple[re.Pattern[str], re.Pattern[str]]:
+    try:
+        rx_raw, rx_ci = re.compile(pattern), re.compile(pattern, re.IGNORECASE)
+    except re.error as err:
+        raise ConfigError(f"invalid regex for {label}: {err.msg}") from None
+    if rx_raw.search("") is not None or rx_ci.search("") is not None:
+        raise ConfigError(f"regex for {label} must not match empty strings")
+    return rx_raw, rx_ci
+
+
+def load_rules(path: pathlib.Path) -> List[Rule]:
+    """Load JSON rules mapping rule name -> regex string or {'pattern', 'sensitive'} object."""
+    def _no_dups(pairs: List[Tuple[str, object]]) -> Dict[str, object]:
+        obj, seen = {}, set()
+        for k, v in pairs:
+            folded = k.strip().casefold()
+            if k in obj or folded in seen:
+                raise ConfigError(f"duplicate key in rules JSON: {k.strip()!r}")
+            obj[k] = v
+            seen.add(folded)
+        return obj
+
+    try:
+        raw = json.loads(_read_utf8_file(path, "rules", ConfigError), object_pairs_hook=_no_dups)
+    except json.JSONDecodeError as err:
+        raise ConfigError(f"invalid JSON in rules file ({err.msg} at line {err.lineno}, column {err.colno})") from None
+    if not isinstance(raw, dict) or not raw:
+        raise ConfigError("rules file must be a non-empty JSON object mapping rule names to patterns")
+
+    compiled: List[Rule] = []
+    for raw_name, spec in raw.items():
+        if not isinstance(raw_name, str) or not raw_name.strip():
+            raise ConfigError("rule name must be a non-empty string")
+        name = raw_name.strip()
+        if isinstance(spec, str):
+            pattern, sensitive = spec, True
+        elif isinstance(spec, dict):
+            unknown = sorted(set(spec.keys()) - {"pattern", "sensitive"})
+            if unknown:
+                raise ConfigError(f"unsupported key(s) in rule {name!r}: {', '.join(unknown)}")
+            if not isinstance(spec.get("pattern"), str):
+                raise ConfigError(f"rule {name!r} must include a string 'pattern'")
+            if not isinstance(spec.get("sensitive", True), bool):
+                raise ConfigError(f"rule {name!r} field 'sensitive' must be a boolean")
+            pattern, sensitive = spec["pattern"], bool(spec.get("sensitive", True))
+        else:
+            raise ConfigError(f"invalid definition for rule {name!r}: expected string or object")
+        if not pattern.strip():
+            raise ConfigError(f"empty regex pattern for rule {name!r}")
+        rx_raw, rx_ci = _compile_regexes(pattern, f"rule {name!r}")
+        compiled.append(Rule(name, rx_raw, rx_ci, sensitive))
     return compiled
 
 
-def load_blocklist(path: Optional[pathlib.Path]) -> List[Tuple[str, str, Optional[re.Pattern[str]]]]:
-    """Parse a .publish-blocklist file (literals and regex:<pattern>; # comments ignored)."""
-    if path is None or not path.is_file():
+def load_blocklist(path: Optional[pathlib.Path], *, required: bool = False) -> List[BlocklistEntry]:
+    """Parse a .publish-blocklist file (literals and regex:<pattern>; protected by default)."""
+    if path is None:
+        if required:
+            raise ConfigError("blocklist path is required")
         return []
-    entries: List[Tuple[str, str, Optional[re.Pattern[str]]]] = []
-    for raw_line in path.read_text(encoding="utf-8").splitlines():
+    if not path.exists() and not required:
+        return []
+    entries: List[BlocklistEntry] = []
+    for lineno, raw_line in enumerate(_read_utf8_file(path, "blocklist", ConfigError).splitlines(), start=1):
         line = raw_line.strip()
         if not line or line.startswith("#"):
             continue
         if line.startswith("regex:"):
             expr = line[len("regex:") :].strip()
-            if expr:
-                entries.append(("regex", expr, re.compile(expr, re.IGNORECASE)))
+            if not expr:
+                raise ConfigError(f"empty regex entry in blocklist at line {lineno}")
+            rx_raw, rx_ci = _compile_regexes(expr, f"blocklist line {lineno}")
+            entries.append(BlocklistEntry("regex", rx_raw, rx_ci, rx_ci, True))
         else:
-            entries.append(("literal", line, None))
+            nt, dt = normalize_text(line), despace_text(line)
+            if not nt or not dt:
+                raise ConfigError(f"empty or invisible literal in blocklist at line {lineno}")
+            entries.append(BlocklistEntry("literal", re.compile(re.escape(line)), re.compile(re.escape(nt)), re.compile(re.escape(dt)), True))
     return entries
 
 
-def _clean_match(raw: str) -> str:
-    return raw.strip().lstrip("\"'(= ")
+def _trim_span(text: str, s: int, e: int, strip_delims: bool) -> Tuple[int, int]:
+    while s < e and text[s].isspace():
+        s += 1
+    while e > s and text[e - 1].isspace():
+        e -= 1
+    if strip_delims:
+        while s < e and text[s] in _LEADING_DELIMS:
+            s += 1
+    return s, e
+
+
+def _map_span(spans: Optional[Sequence[Tuple[int, int]]], s: int, e: int, line_len: int) -> Tuple[Optional[int], Optional[int]]:
+    if spans is None:
+        return (s, e) if 0 <= s < e <= line_len else (None, None)
+    if s < 0 or e <= s or e > len(spans):
+        return None, None
+    os_, oe = spans[s][0], spans[e - 1][1]
+    return (os_, oe) if 0 <= os_ < oe <= line_len else (None, None)
+
+
+def _overlaps(s1: Optional[int], e1: Optional[int], s2: Optional[int], e2: Optional[int]) -> bool:
+    return True if (s1 is None or e1 is None or s2 is None or e2 is None) else (s1 < e2 and s2 < e1)
+
+
+def _add_finding(findings: List[_RawFinding], cand: _RawFinding) -> None:
+    if cand.start is None or cand.end is None:
+        if not any(f.base_rule == cand.base_rule and (f.start is None or f.end is None) for f in findings):
+            findings.append(cand)
+        return
+    replace: List[int] = []
+    for idx, cur in enumerate(findings):
+        if cur.base_rule != cand.base_rule:
+            continue
+        if cur.start is None or cur.end is None or (cur.start <= cand.start and cand.end <= cur.end):
+            return
+        if cand.start <= cur.start and cur.end <= cand.end:
+            replace.append(idx)
+    if replace:
+        findings[replace[0]] = cand
+        for idx in reversed(replace[1:]):
+            del findings[idx]
+        return
+    findings.append(cand)
+
+
+def _scan_view(
+    findings: List[_RawFinding], lineno: int, line_len: int, vtext: str,
+    vspans: Optional[Sequence[Tuple[int, int]]], rules: Sequence[Rule],
+    blocklist: Sequence[BlocklistEntry], pass_kind: str,
+) -> None:
+    suffix = "" if pass_kind == "raw" else " (normalized)"
+    specs: List[Tuple[re.Pattern[str], str, bool, Optional[bool]]] = [
+        (r.rx_raw if pass_kind == "raw" else r.rx_ci, r.name, r.sensitive, True) for r in rules
+    ] + [
+        (b.raw_pattern if pass_kind == "raw" else (b.norm_pattern if pass_kind == "norm" else b.despaced_pattern),
+         "project blocklist", b.sensitive, None if b.kind == "literal" else False)
+        for b in blocklist
+    ]
+    for rx, base_rule, sensitive, strip_delims in specs:
+        for m in rx.finditer(vtext):
+            s, e = (m.start(), m.end()) if strip_delims is None else _trim_span(vtext, m.start(), m.end(), strip_delims)
+            if s < e:
+                os_, oe = _map_span(vspans, s, e, line_len)
+                _add_finding(findings, _RawFinding(lineno, os_, oe, base_rule, f"{base_rule}{suffix}", sensitive))
+
+
+def _resolve_line(line: str, findings: Sequence[_RawFinding]) -> List[Dict[str, object]]:
+    ordered = sorted(findings, key=lambda f: (f.start if f.start is not None else -1, f.end if f.end is not None else -1, f.rule))
+    sens = [
+        (i, f, len(WS_RE.sub("", ZERO_WIDTH_RE.sub("", line[f.start : f.end]))) if (f.start is not None and f.end is not None) else 0)
+        for i, f in enumerate(ordered) if f.native_sensitive
+    ]
+    out: List[Dict[str, object]] = []
+    for i, f in enumerate(ordered):
+        valid = f.start is not None and f.end is not None and 0 <= f.start < f.end <= len(line)
+        orig = line[f.start : f.end] if valid else ""
+        if not f.native_sensitive:
+            if (not valid) or any(_overlaps(f.start, f.end, o.start, o.end) for _, o, _ in sens):
+                disp, eff_sens = "****", True
+            else:
+                disp, eff_sens = ZERO_WIDTH_RE.sub("", orig).replace("\r", " ").replace("\n", " "), False
+        else:
+            eff_sens = True
+            vlen = len(WS_RE.sub("", ZERO_WIDTH_RE.sub("", orig))) if valid else 0
+            conflict = valid and any(
+                _overlaps(f.start, f.end, o.start, o.end) and (o.start is None or o.end is None or o.start != f.start or ov <= 4)
+                for oi, o, ov in sens if oi != i
+            )
+            disp = "****" if (not valid or vlen <= 4 or conflict) else mask_secret(orig)
+        out.append({"line": f.line, "start": f.start, "end": f.end, "hit": disp, "rule": f.rule, "sensitive": eff_sens})
+    return out
 
 
 def scan_text(
-    text: str,
-    rules: Sequence[Tuple[str, re.Pattern[str], re.Pattern[str]]],
-    blocklist: Sequence[Tuple[str, str, Optional[re.Pattern[str]]]] = (),
-    *,
-    enable_entropy: bool = True,
+    text: str, rules: Sequence[Rule], blocklist: Sequence[BlocklistEntry] = (), *, enable_entropy: bool = True,
 ) -> List[Dict[str, object]]:
-    """Scan text line-by-line with raw and normalized passes."""
+    """Scan text line-by-line across raw, normalized, and de-spaced passes."""
     hits: List[Dict[str, object]] = []
     for lineno, line in enumerate(text.splitlines(), start=1):
-        seen_raw: set[Tuple[str, str]] = set()
-        raw_secret_spans: List[Tuple[int, int]] = []
-
-        # 1. Raw pass over JSON rules
-        for rule_name, rx_raw, _rx_ci in rules:
-            for m in rx_raw.finditer(line):
-                val = _clean_match(m.group(0))
-                if not val:
-                    continue
-                secret = is_secret_rule(rule_name)
-                if secret:
-                    raw_secret_spans.append(m.span())
-                disp = mask_secret(val) if secret else val
-                key = (rule_name, val.casefold())
-                if key not in seen_raw:
-                    seen_raw.add(key)
-                    hits.append(
-                        {"line": lineno, "hit": disp, "raw": val, "rule": rule_name, "secret": secret}
-                    )
-
-        # 2. High-entropy secret token check (raw)
+        line_len, explicit = len(line), []
+        _scan_view(explicit, lineno, line_len, line, None, rules, blocklist, "raw")
+        norm_line, norm_spans = build_normalized_view(line)
+        if norm_line:
+            _scan_view(explicit, lineno, line_len, norm_line, norm_spans, rules, blocklist, "norm")
+            desp_line, desp_spans = build_despaced_view(norm_line, norm_spans)
+            if desp_line and desp_line != norm_line:
+                _scan_view(explicit, lineno, line_len, desp_line, desp_spans, rules, blocklist, "despaced")
+        ent_hits: List[_RawFinding] = []
         if enable_entropy:
-            for m in HIGH_ENTROPY_TOKEN_RE.finditer(line):
-                val = m.group(0)
-                if any(s <= m.start() and m.end() <= e for s, e in raw_secret_spans):
-                    continue
-                if is_high_entropy_secret(val):
-                    key = ("secret: high-entropy token", val.casefold())
-                    if key not in seen_raw:
-                        seen_raw.add(key)
-                        hits.append(
-                            {
-                                "line": lineno,
-                                "hit": mask_secret(val),
-                                "raw": val,
-                                "rule": "secret: high-entropy token",
-                                "secret": True,
-                            }
-                        )
-
-        # 3. Raw pass over project blocklist
-        for kind, raw_term, compiled in blocklist:
-            if kind == "regex" and compiled is not None:
-                for m in compiled.finditer(line):
-                    val = m.group(0)
-                    key = ("project blocklist", val.casefold())
-                    if key not in seen_raw:
-                        seen_raw.add(key)
-                        hits.append(
-                            {"line": lineno, "hit": val, "raw": val, "rule": "project blocklist", "secret": False}
-                        )
-            elif kind == "literal":
-                if raw_term in line:
-                    key = ("project blocklist", raw_term.casefold())
-                    if key not in seen_raw:
-                        seen_raw.add(key)
-                        hits.append(
-                            {
-                                "line": lineno,
-                                "hit": raw_term,
-                                "raw": raw_term,
-                                "rule": "project blocklist",
-                                "secret": False,
-                            }
-                        )
-
-        # 4. Normalized pass (strip zero-width chars, fold case & whitespace)
-        norm_line = normalize_text(line)
-        comp_line = compact_text(line)
-        has_obfuscation = (ZERO_WIDTH_RE.search(line) is not None) or (norm_line != line.casefold())
-
-        if has_obfuscation or line != norm_line:
-            norm_secret_hit = False
-            for rule_name, _rx_raw, rx_ci in rules:
-                for m in rx_ci.finditer(norm_line):
-                    val = _clean_match(m.group(0))
-                    if not val:
+            explicit_sens = [(f.start, f.end) for f in explicit if f.native_sensitive]
+            zw_line, zw_spans = build_zw_stripped_view(line)
+            views = [(line, None, "")] + ([(zw_line, zw_spans, " (normalized)")] if zw_line != line else [])
+            for vtext, vspans, suffix in views:
+                for m in HIGH_ENTROPY_TOKEN_RE.finditer(vtext):
+                    os_, oe = _map_span(vspans, m.start(), m.end(), line_len)
+                    if os_ is not None and oe is not None and any(_overlaps(os_, oe, es, ee) for es, ee in explicit_sens):
                         continue
-                    key = (rule_name, val.casefold())
-                    if key in seen_raw:
-                        continue
-                    seen_raw.add(key)
-                    secret = is_secret_rule(rule_name)
-                    if secret:
-                        norm_secret_hit = True
-                    disp = mask_secret(val) if secret else val
-                    hits.append(
-                        {
-                            "line": lineno,
-                            "hit": disp,
-                            "raw": val,
-                            "rule": f"{rule_name} (normalized)",
-                            "secret": secret,
-                        }
-                    )
-
-            if norm_secret_hit:
-                # Deduplicate any raw high-entropy fragment on this line superseded by a normalized secret hit
-                hits = [
-                    h
-                    for h in hits
-                    if not (h["line"] == lineno and h["rule"] == "secret: high-entropy token")
-                ]
-
-            for kind, raw_term, compiled in blocklist:
-                if kind == "literal":
-                    norm_term = normalize_text(raw_term)
-                    comp_term = compact_text(raw_term)
-                    key = ("project blocklist", raw_term.casefold())
-                    if key not in seen_raw and (
-                        (norm_term and norm_term in norm_line) or (comp_term and comp_term in comp_line)
-                    ):
-                        seen_raw.add(key)
-                        hits.append(
-                            {
-                                "line": lineno,
-                                "hit": raw_term,
-                                "raw": raw_term,
-                                "rule": "project blocklist (normalized)",
-                                "secret": False,
-                            }
-                        )
-                elif kind == "regex" and compiled is not None:
-                    for m in compiled.finditer(norm_line):
-                        val = m.group(0)
-                        key = ("project blocklist", val.casefold())
-                        if key not in seen_raw:
-                            seen_raw.add(key)
-                            hits.append(
-                                {
-                                    "line": lineno,
-                                    "hit": val,
-                                    "raw": val,
-                                    "rule": "project blocklist (normalized)",
-                                    "secret": False,
-                                }
-                            )
-
+                    if is_high_entropy_secret(m.group(0)):
+                        _add_finding(ent_hits, _RawFinding(lineno, os_, oe, "secret: high-entropy token", f"secret: high-entropy token{suffix}", True))
+        hits.extend(_resolve_line(line, explicit + ent_hits))
     return hits
 
 
@@ -264,8 +400,8 @@ def format_report(hits: Sequence[Dict[str, object]]) -> str:
         return "0 hits. Nothing was changed."
     lines = ["| line | hit | rule |", "| --- | --- | --- |"]
     for h in hits:
-        cell_hit = str(h["hit"]).replace("|", "\\|")
-        cell_rule = str(h["rule"]).replace("|", "\\|")
+        cell_hit = str(h["hit"]).replace("|", "\\|").replace("\r", " ").replace("\n", " ")
+        cell_rule = str(h["rule"]).replace("|", "\\|").replace("\r", " ").replace("\n", " ")
         lines.append(f"| {h['line']} | {cell_hit} | {cell_rule} |")
     noun = "hit" if len(hits) == 1 else "hits"
     lines.append(f"{len(hits)} {noun}. Nothing was changed.")
@@ -275,22 +411,51 @@ def format_report(hits: Sequence[Dict[str, object]]) -> str:
 def build_redacted_copy(text: str, hits: Sequence[Dict[str, object]]) -> str:
     by_line: Dict[int, List[Dict[str, object]]] = {}
     for h in hits:
-        by_line.setdefault(int(h["line"]), []).append(h)
-    out_lines: List[str] = []
-    for lineno, line in enumerate(text.splitlines(), start=1):
-        updated = line
-        for h in by_line.get(lineno, ()):
-            raw_val = str(h["raw"])
-            replacement = str(h["hit"]) if h["secret"] else "[REDACTED]"
-            if raw_val and raw_val in updated:
-                updated = updated.replace(raw_val, replacement)
-            elif raw_val:
-                # Normalized / obfuscated match
-                stripped = ZERO_WIDTH_RE.sub("", updated)
-                if raw_val in stripped.casefold():
-                    updated = "[REDACTED]"
-        out_lines.append(updated)
-    return "\n".join(out_lines) + ("\n" if text.endswith("\n") else "")
+        if isinstance(h.get("line"), int):
+            by_line.setdefault(int(h["line"]), []).append(h)
+    out: List[str] = []
+    for lineno, raw_line in enumerate(text.splitlines(keepends=True), start=1):
+        line = (raw_line.splitlines() or [""])[0]
+        eol = raw_line[len(line) :]
+        line_hits = by_line.get(lineno)
+        if not line_hits:
+            out.append(raw_line)
+            continue
+        spans = [
+            (h["start"], h["end"])
+            for h in line_hits
+            if type(h.get("start")) is int and type(h.get("end")) is int and 0 <= h["start"] < h["end"] <= len(line)
+        ]
+        if len(spans) != len(line_hits):
+            out.append("[REDACTED]" + eol)
+            continue
+        merged: List[Tuple[int, int]] = []
+        for s, e in sorted(spans):
+            if merged and s <= merged[-1][1]:
+                merged[-1] = (merged[-1][0], max(merged[-1][1], e))
+            else:
+                merged.append((s, e))
+        parts, cur = [], 0
+        for s, e in merged:
+            parts.extend((line[cur:s], "[REDACTED]"))
+            cur = e
+        out.append("".join(parts) + line[cur:] + eol)
+    return "".join(out)
+
+
+def _read_input_text(target: str, inline_text: Optional[str]) -> str:
+    if inline_text is not None:
+        return inline_text
+    if target == "-":
+        try:
+            return sys.stdin.read()
+        except UnicodeDecodeError:
+            raise InputError("stdin is not valid UTF-8") from None
+        except OSError as err:
+            raise InputError(f"cannot read stdin: {err.strerror or 'I/O error'}") from None
+    if not target:
+        raise InputError("input file path must not be empty")
+    return _read_utf8_file(pathlib.Path(target), "input", InputError)
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
@@ -310,36 +475,24 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser.add_argument("--redacted", action="store_true", help="Print a redacted copy to stdout (source untouched)")
     args = parser.parse_args(argv)
 
-    rules_path = pathlib.Path(args.rules) if args.rules else DEFAULT_RULES_PATH
-    if not rules_path.is_file():
-        print(f"publish_safety_check: rules file not found: {rules_path}", file=sys.stderr)
-        return 2
     try:
-        rules = load_rules(rules_path)
-    except (OSError, ValueError) as err:
+        if args.rules is not None and not args.rules:
+            raise ConfigError("rules path must not be empty")
+        rules = load_rules(pathlib.Path(args.rules) if args.rules is not None else DEFAULT_RULES_PATH)
+        if args.blocklist is not None:
+            if not args.blocklist:
+                raise ConfigError("blocklist path must not be empty")
+            blocklist = load_blocklist(pathlib.Path(args.blocklist), required=True)
+        elif not args.no_default_blocklist:
+            cand = pathlib.Path(DEFAULT_BLOCKLIST_NAME)
+            blocklist = load_blocklist(cand, required=True) if (cand.exists() or cand.is_symlink()) else []
+        else:
+            blocklist = []
+        content = _read_input_text(args.target, args.text)
+    except (ConfigError, InputError) as err:
         print(f"publish_safety_check: {err}", file=sys.stderr)
         return 2
 
-    if args.text is not None:
-        content = args.text
-    elif args.target == "-":
-        content = sys.stdin.read()
-    else:
-        target_path = pathlib.Path(args.target)
-        if not target_path.is_file():
-            print(f"publish_safety_check: file not found: {target_path}", file=sys.stderr)
-            return 2
-        content = target_path.read_text(encoding="utf-8")
-
-    bl_path: Optional[pathlib.Path] = None
-    if args.blocklist:
-        bl_path = pathlib.Path(args.blocklist)
-    elif not args.no_default_blocklist:
-        candidate = pathlib.Path(".publish-blocklist")
-        if candidate.is_file():
-            bl_path = candidate
-
-    blocklist = load_blocklist(bl_path)
     hits = scan_text(content, rules, blocklist)
     print(format_report(hits))
     if args.redacted:

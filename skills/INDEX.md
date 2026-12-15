@@ -94,7 +94,7 @@ Related indexes: [Commands](../commands/INDEX.md) · [Personas](../docs/personas
 | [pmstudio-irp](irp/SKILL.md) | Use when the user asks for an incident response plan, IRP, escalation matrix or incident playbook. Writes an offline HTML plan with severities, escalation conta |
 | [local-llm](local-llm/SKILL.md) | Use when working with this machine's local LLM setup (LM Studio + mlx-dspark) -- checking status, changing context window, diagnosing a reasoning hang or dead r |
 | [pmstudio-nfr](nfr-tracker/SKILL.md) | Detailed completeness audit of all project documents. Use when someone asks "are we ready for production", "audit our docs", "readiness check", "nfr tracker", o |
-| [publish-safety-check](publish-safety-check/SKILL.md) | Use when checking a PR description, commit message, release note, README, or issue comment before it goes public to catch secrets, machine paths, emails, intern |
+| [publish-safety-check](publish-safety-check/SKILL.md) | Use when checking a PR description, commit message, release note, README, or issue comment before publishing it. |
 | [pmstudio-recovery](recovery-plan/SKILL.md) | Generate detailed service restoration runbooks with step-by-step procedures. Use when someone asks to "create recovery procedures", "restoration runbook", "reco |
 
 ## PM (10)

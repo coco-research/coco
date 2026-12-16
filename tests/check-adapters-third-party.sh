@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Vendored agents: the adapters that link agents/*.md must skip agents/THIRD-PARTY.md
 # (an attribution table, not an agent). Dry-runs EVERY adapter against a throwaway COPY of
-# the repo that holds a decoy THIRD-PARTY.md in agents/ and in every bundle's agents/, and
-# fails if one reports linking or generating it. The copy means an adapter can never touch
-# the real checkout, and evidence that does not point into the copy is not accepted.
+# the repo that holds a decoy THIRD-PARTY.md in agents/ and in each bundle's agents/, and
+# fails if one reports installing it or leaves a decoy changed. Adapters run with the copy's
+# root as install root and working directory, so the real checkout is not where they read or
+# write. A write into the copy (other than a decoy) or an absolute path is not detected.
 #
 # Each adapter is classified once, in kind_of, by how it reports agent installs:
 #   link  - "Linked: <dst> -> <src>/agents/x.md" or "DRY: ln -s[f] <src>/agents/x.md <dst>"
@@ -26,44 +27,61 @@ kind_of() {
 
 LINK_RE='^(Linked: .*/agents/[^ ]+\.md|DRY: ln -sf? [^ ]*/agents/[^ ]+\.md )'
 GEN_RE='^DRY: agent  '
-# Exact attribution file name; also its stem (pi-desktop) and a renamed copy (<name>.agent.md).
-THIRD_RE='^(Linked|DRY): .*[ /-]THIRD-PARTY(\.agent)?(\.md)?( |$)'
+# A reported action naming THIRD-PARTY as a whole token: also its stem (pi-desktop's
+# coco-THIRD-PARTY) and a renamed copy (.agent.md). Any verb counts except the ones that
+# install nothing, so "DRY: skipping agents/THIRD-PARTY.md" is fine and a new verb is not.
+THIRD_RE='^(Linked|DRY): .*[^A-Za-z0-9]THIRD-PARTY([^A-Za-z0-9_-]|$)'
+NOOP_RE='^DRY: (skip|keep|unchanged|rm |remove )'
+DECOY='# Third-party attribution'
 
 H=""; M=""
 cleanup() { rm -rf "$H" "$M"; return 0; }
 trap cleanup EXIT
 
+# The first real agent of a bundle: evidence that --systems reached the bundle's copy.
+first_agent() {
+  local f
+  for f in "$M/systems/$1/agents"/*.md; do
+    [[ -e "$f" && "${f##*/}" != THIRD-PARTY.md ]] && { basename "$f" .md; return; }
+  done
+  return 0
+}
+
 # The copy, under its physical path so that logical and physical lookups agree.
-M=$(cd "$(mktemp -d)" && pwd -P)
+M=$(mktemp -d); M=$(cd "$M" && pwd -P)
 for e in "$ROOT"/* "$ROOT"/.[!.]*; do
   [[ -e "$e" && "$(basename "$e")" != .git ]] && cp -R "$e" "$M/"
 done
-bundles=()
-for d in "$M"/systems/*/agents; do [[ -d "$d" ]] && bundles+=("$(basename "$(dirname "$d")")"); done
-[[ ${#bundles[@]} -gt 0 ]] || fail "no systems/<bundle>/agents found; the bundle check would be vacuous"
+bundles=(); decoys=()
 for d in "$M/agents" "$M"/systems/*/agents; do
   [[ -d "$d" ]] || continue
-  rm -f "$d/THIRD-PARTY.md"; printf '# Third-party attribution\n' > "$d/THIRD-PARTY.md"
+  [[ "$d" == "$M/agents" ]] || bundles+=("$(basename "$(dirname "$d")")")
+  rm -f "$d/THIRD-PARTY.md"; printf '%s\n' "$DECOY" > "$d/THIRD-PARTY.md"
+  decoys+=("$d/THIRD-PARTY.md")
+done
+[[ ${#bundles[@]} -gt 0 ]] || fail "no systems/<bundle>/agents found; the bundle check would be vacuous"
+for b in "${bundles[@]}"; do
+  [[ -n "$(first_agent "$b")" ]] || fail "bundle $b ships no agent besides THIRD-PARTY.md; the bundle check would be vacuous for it"
 done
 bundle_list=$(IFS=,; echo "${bundles[*]}")
 
 # Dry-run adapter $1 with extra args; sets $out. Fails clearly if the adapter rejects
-# --dry-run or ignores it and writes into HOME. Nothing runs against the real checkout.
+# --dry-run, ignores it and writes into HOME, installs the decoy or changes a decoy.
 dry_run() {
-  local a=$1; shift
-  local rc=0
+  local a=$1 d rc=0; shift
   H=$(mktemp -d)
-  out=$(HOME="$H" bash "$M/adapters/$a/install.sh" --dry-run "$@" 2>&1) || rc=$?
+  out=$(cd "$M" && HOME="$H" bash "$M/adapters/$a/install.sh" --dry-run "$@" 2>&1) || rc=$?
   if [[ $rc -ne 0 ]]; then
     fail "$a did not accept '--dry-run${*:+ $*}' (exit $rc); every adapter must support --dry-run. Output: $(head -n 3 <<<"$out" | tr '\n' ' ')"
   fi
   [[ -z "$(find "$H" -mindepth 1 -print -quit)" ]] || fail "$a --dry-run${*:+ $*} wrote into HOME; --dry-run must write nothing"
   rm -rf "$H"; H=""
-  if grep -qE "$THIRD_RE" <<<"$out"; then fail "$a${*:+ $*} links or generates agents/THIRD-PARTY.md"; fi
+  # No -q: with pipefail an early exit would turn a match into a failed pipeline.
+  if grep -E "$THIRD_RE" <<<"$out" | grep -vE "$NOOP_RE" >/dev/null; then fail "$a${*:+ $*} links or generates agents/THIRD-PARTY.md"; fi
+  for d in "${decoys[@]}"; do
+    [[ -f "$d" && ! -L "$d" && "$(cat "$d")" == "$DECOY" ]] || fail "$a --dry-run${*:+ $*} changed the decoy $d"
+  done
 }
-
-# The first real agent of each bundle: evidence that --systems reached the bundle's copy.
-first_agent() { local f; for f in "$M/systems/$1/agents"/*.md; do [[ "$(basename "$f")" == THIRD-PARTY.md ]] || { basename "$f" .md; return; }; done; }
 
 checked=0; deep=0
 for dir in "$ROOT"/adapters/*/; do
@@ -81,8 +99,9 @@ for dir in "$ROOT"/adapters/*/; do
   dry_run "$a" --systems "$bundle_list"
   for b in "${bundles[@]}"; do
     n=$(first_agent "$b")
-    if [[ $kind == link ]]; then pat="$M/systems/$b/agents/$n.md"; else pat=" coco-$n "; fi
-    grep -qF -- "$pat" <<<"$out" || fail "$a --systems $bundle_list never reached $b's agents (no '$pat' in its output); the bundle check would be vacuous for it"
+    if [[ $kind == link ]]; then pat="$M/systems/$b/agents/$n.md"; hit=(grep -qF -- "$pat")
+    else pat="coco-$n"; hit=(grep -qE "$GEN_RE$pat( |\$)"); fi
+    "${hit[@]}" <<<"$out" || fail "$a --systems $bundle_list never reached $b's agents (no '$pat' in its output); the bundle check would be vacuous for it"
   done
   deep=$((deep + 1))
 done

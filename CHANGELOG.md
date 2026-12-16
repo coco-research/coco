@@ -4,11 +4,40 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 ---
 
+## [2.10.0](https://github.com/coco-research/coco/compare/v2.9.0...v2.10.0) (2026-12-14)
+
+
+### Features
+
+* **skills:** add impeccable SKILL.md and vendor-lock rule (h) ([#700](https://github.com/coco-research/coco/issues/700)) ([ddce39c](https://github.com/coco-research/coco/commit/ddce39c0bd95437f9f56e012aed5632696b42a9d))
+
+
+### Bug Fixes
+
+* **personas:** correct two persona summaries and one source link ([#696](https://github.com/coco-research/coco/issues/696)) ([c153e07](https://github.com/coco-research/coco/commit/c153e07547210aac662ee606b0823005efa46da6))
+* **si:** give a whitespace-only voice_style an empty excerpt instead of stopping the build ([#538](https://github.com/coco-research/coco/issues/538)) ([#650](https://github.com/coco-research/coco/issues/650)) ([420ec57](https://github.com/coco-research/coco/commit/420ec570e4ec95d63822bdfa6aba531f3796b7eb))
+* **si:** point the ai registry at superintelligence/ai/ research and cell paths ([#537](https://github.com/coco-research/coco/issues/537)) ([#651](https://github.com/coco-research/coco/issues/651)) ([2cf1e89](https://github.com/coco-research/coco/commit/2cf1e89e91ddcf28bc090350bd91f2f37d80be78))
+* **si:** skip a persona with no slug instead of stopping the registry build ([#539](https://github.com/coco-research/coco/issues/539)) ([#649](https://github.com/coco-research/coco/issues/649)) ([f445642](https://github.com/coco-research/coco/commit/f44564283cd1ce15e07b30b727c77749e84799f7))
+
+## [2.9.0](https://github.com/coco-research/coco/compare/v2.8.0...v2.9.0) (2026-12-13)
+
+
+### Features
+
+* **personas:** own pages can't carry authorship, credit or a dated title ([#686](https://github.com/coco-research/coco/issues/686)) ([0008702](https://github.com/coco-research/coco/commit/0008702e5cc0e2ae96fcc93d529cb4241dcdb2eb))
+
+
+### Bug Fixes
+
+* **personas:** tighten own-page CV, URL, extension and segment-boundary checks ([#691](https://github.com/coco-research/coco/issues/691)) ([39eb82c](https://github.com/coco-research/coco/commit/39eb82c3b298c3c857a8cbf91244698394a4c61e))
+
 ## [2.8.0](https://github.com/coco-research/coco/compare/v2.7.0...v2.8.0) (2026-12-11)
 
 
 ### Features
 
+* **personas:** add 50 researched Super Intelligence personas (batch 1: 48 active, 2 held across climate-energy, data-analytics, education-edtech, engineering, gtm, healthcare-life-sciences, legal-ip, strategy, trading) ([#674](https://github.com/coco-research/coco/issues/674)) ([4c7cdb9](https://github.com/coco-research/coco/commit/4c7cdb901052d1ed523388aa96959ed862e24f97))
+* **personas:** add 25 researched Super Intelligence personas (batch 2: 24 active, 1 held across climate-energy, data-analytics, education-edtech, finance, healthcare-life-sciences, legal-ip, product-design, risk-compliance, strategy, trading) ([#675](https://github.com/coco-research/coco/issues/675)) ([797da83](https://github.com/coco-research/coco/commit/797da833c0cff867f22f41092205b0e5eefd6713))
 * **personas:** add pinned-date checks to the persona batch gate ([#670](https://github.com/coco-research/coco/issues/670)) ([9c98559](https://github.com/coco-research/coco/commit/9c9855980cfd8ecd1276ead3f4dfd6b147852bd6))
 * **personas:** check carried evidence spans in the persona batch gate ([#677](https://github.com/coco-research/coco/issues/677)) ([7359e52](https://github.com/coco-research/coco/commit/7359e5268326a98555f6f60a60c37e96a65842c0))
 * **personas:** tighten the dated-title rule in the carry check ([#678](https://github.com/coco-research/coco/issues/678)) ([e217fd2](https://github.com/coco-research/coco/commit/e217fd24267da15e22c15497ecff89a51511536f))

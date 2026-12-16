@@ -1,12 +1,12 @@
 {
   "schema_version": "1.0",
-  "generated_at": "2026-12-11",
+  "generated_at": "2026-12-12",
   "team_id": "data-analytics-super-intelligence",
   "team_name": "Data & Analytics Super Intelligence Team",
   "description": "Statistical analysis, A/B experimentation, causal inference, quasi-experimental methods, selection bias, uncertainty estimation, KPI and metric definitions, churn and predictive modeling, offline-to-online model evaluation, missing-data imputation, SQL transformations, event-stream data pipelines, warehouses, data quality monitoring, and analytical visualization.",
-  "native_personas_count": 40,
+  "native_personas_count": 41,
   "cross_listed_count": 0,
-  "personas_count": 40,
+  "personas_count": 41,
   "cells_count": 7,
   "cells": {
     "data-engineering-architecture": {
@@ -39,12 +39,13 @@
     "mlops-ml-systems": {
       "id": "mlops-ml-systems",
       "description": "Predictive model deployment, offline-to-online skew, feature drift, and production ML evaluation.",
-      "personas_count": 5,
+      "personas_count": 6,
       "personas": [
         "chip-huyen",
         "d-sculley",
         "eugene-yan",
         "hamel-husain",
+        "matei-zaharia",
         "shreya-shankar"
       ],
       "file_path": "superintelligence/data-analytics/cells/mlops-ml-systems.md"
@@ -1193,6 +1194,37 @@
       "voice_style_excerpt": "Data-management and AI-ethics scholar who evaluates automated decision systems, dataset documentation, and institutional AI policies against human oversight and",
       "file_path": "superintelligence/data-analytics/personas/julia-stoyanovich.md",
       "research_dir": "superintelligence/data-analytics/research/julia-stoyanovich/",
+      "build_method": "local-llm"
+    },
+    "matei-zaharia": {
+      "slug": "matei-zaharia",
+      "real_name": "Matei Zaharia",
+      "archetype": "Distributed cluster computing and AI systems researcher focusing on fault-tolerant in-memory abstractions, data reuse, and model training efficiency",
+      "teams": [
+        "data-analytics-super-intelligence"
+      ],
+      "home_team": "data-analytics-super-intelligence",
+      "cell": "mlops-ml-systems",
+      "cell_role": "specialist",
+      "status": "active",
+      "affiliations_2026": [],
+      "domains": [
+        "cluster-computing",
+        "distributed-systems",
+        "ai-agents",
+        "model-training"
+      ],
+      "pairs_well_with": [],
+      "productive_conflict_with": [],
+      "sources_count": 5,
+      "recent_signal_12mo_count": 2,
+      "persistent_signals_count": 0,
+      "public_stances_count": 1,
+      "confidence": 0.85,
+      "last_verified": "",
+      "voice_style_excerpt": "Systems researcher who focuses on abstractions that reuse working datasets across clusters and reduce manual annotation overhead in model training. [extrapolate",
+      "file_path": "superintelligence/data-analytics/personas/matei-zaharia.md",
+      "research_dir": "superintelligence/data-analytics/research/matei-zaharia/",
       "build_method": "local-llm"
     },
     "maxime-beauchemin": {

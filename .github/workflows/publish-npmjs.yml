@@ -26,6 +26,7 @@ permissions:
 jobs:
   publish:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
       id-token: write # npm Trusted Publishing (GitHub OIDC)
@@ -36,7 +37,7 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version: '24'
-          registry-url: 'https://registry.npmjs.org'
+          registry-url: ${{ github.event_name == 'workflow_dispatch' && 'https://registry.npmjs.org' || '' }}
 
       - name: Ensure npm >= 11.5.1 (Trusted Publishing)
         run: |
@@ -61,10 +62,16 @@ jobs:
       - name: Confirm bin/coco.js syntax
         run: node --check bin/coco.js
 
-      - name: Publish
+      - name: Publish (Trusted Publishing / OIDC)
+        if: github.event_name != 'workflow_dispatch'
+        run: npm publish --provenance --access public
+
+      - name: Publish (token fallback, manual dispatch only)
+        if: github.event_name == 'workflow_dispatch'
         run: npm publish --provenance --access public
         env:
-          # ponytail: NPM_TOKEN is a fallback until the first OIDC publish is verified (registry
-          # shows the provenance attestation and the run log shows no token auth). Then delete this
-          # env block and the NPM_TOKEN repo secret, and revoke the token on npmjs.com.
+          # ponytail: NPM_TOKEN is a fallback for manual workflow_dispatch until the first OIDC
+          # publish is verified (registry shows the provenance attestation and the run log shows
+          # no token auth). Then delete this fallback step and the NPM_TOKEN repo secret, and
+          # revoke the token on npmjs.com.
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

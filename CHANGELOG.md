@@ -4,6 +4,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 ---
 
+## [2.10.1](https://github.com/coco-research/coco/compare/v2.10.0...v2.10.1) (2026-12-14)
+
+
+### Bug Fixes
+
+* **adapters:** skip agents/THIRD-PARTY.md when linking agents ([#702](https://github.com/coco-research/coco/issues/702)) ([5184164](https://github.com/coco-research/coco/commit/518416464fa1f3bc02b6b3c64895119d3376a69b))
+
 ## [2.10.0](https://github.com/coco-research/coco/compare/v2.9.0...v2.10.0) (2026-12-14)
 
 

@@ -243,6 +243,8 @@ jobs:
         run: python3 -m unittest tests/test_build_registry_skips_bad_personas.py
       - name: Registry generators accept a whitespace-only voice_style (#538)
         run: python3 -m unittest tests/test_build_registry_blank_voice_style.py
+      - name: Verify Legal & IP generators reproduce the committed files
+        run: python3 tests/check-legal-ip-generators.py
 
       - name: Skills-count tripwire regression cases
         run: bash tests/test-check-asset-counts-149.sh

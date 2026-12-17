@@ -1,0 +1,8 @@
+[workspace]
+members = ["crates/coco-core", "crates/coco-skill-tools"]
+resolver = "2"
+
+[workspace.package]
+edition = "2021"
+rust-version = "1.75"
+license = "Apache-2.0"

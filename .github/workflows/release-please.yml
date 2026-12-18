@@ -24,4 +24,8 @@ jobs:
     needs: release-please
     if: needs.release-please.outputs.release_created == 'true'
     uses: ./.github/workflows/publish-npmjs.yml
+    # Called workflows cannot exceed the caller's permissions. Trusted Publishing needs id-token here too.
+    permissions:
+      contents: read
+      id-token: write
     secrets: inherit

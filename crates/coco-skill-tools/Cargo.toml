@@ -1,0 +1,10 @@
+[package]
+name = "coco-skill-tools"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Native Rust helper subcommands for Coco skills."
+
+[dependencies]
+coco-core = { path = "../coco-core" }

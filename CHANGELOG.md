@@ -4,6 +4,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 ---
 
+## [2.11.0](https://github.com/coco-research/coco/compare/v2.10.1...v2.11.0) (2026-12-18)
+
+
+### Features
+
+* **rust:** add R0a workspace, coco-core stub, coco-skill-tools wcag-contrast, and Rust CI ([#716](https://github.com/coco-research/coco/issues/716)) ([161b188](https://github.com/coco-research/coco/commit/161b18896d16ed2a7fb8016822d817b473e99562))
+
 ## [2.10.1](https://github.com/coco-research/coco/compare/v2.10.0...v2.10.1) (2026-12-14)
 
 

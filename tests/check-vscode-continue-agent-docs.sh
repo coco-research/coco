@@ -4,6 +4,12 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 H=$(mktemp -d)
 trap 'rm -rf "$H"' EXIT
 CONTINUE_HOME="$H/.continue" HOME="$H" bash "$ROOT/adapters/vscode-continue/install.sh" >/dev/null
+[[ -d "$H/.continue/agents" ]] || { echo 'FAIL: agents directory was not created' >&2; exit 1; }
+found_agent=0
+for path in "$H/.continue/agents"/*.md; do
+  [[ -L "$path" ]] && found_agent=1
+done
+[[ "$found_agent" -eq 1 ]] || { echo 'FAIL: no agent links were created' >&2; exit 1; }
 for name in README.md INDEX.md; do
   [[ ! -L "$H/.continue/agents/$name" ]] || { echo "FAIL: documentation linked as agent: $name" >&2; exit 1; }
 done

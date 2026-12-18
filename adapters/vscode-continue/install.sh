@@ -68,7 +68,7 @@ done
 for agent in "$REPO_ROOT/agents"/*.md; do
   [[ -f "$agent" ]] || continue
   name=$(basename "$agent")
-  [[ "$name" == "THIRD-PARTY.md" ]] && continue
+  [[ "$name" == "THIRD-PARTY.md" || "$name" == "README.md" || "$name" == "INDEX.md" ]] && continue
   link_dir "$agent" "$TARGET_HOME/agents/$name"
 done
 

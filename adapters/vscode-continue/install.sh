@@ -68,7 +68,9 @@ done
 for agent in "$REPO_ROOT/agents"/*.md; do
   [[ -f "$agent" ]] || continue
   name=$(basename "$agent")
-  [[ "$name" == "THIRD-PARTY.md" ]] && continue
+  case "$name" in
+    THIRD-PARTY.md|README.md|INDEX.md) continue ;;
+  esac
   link_dir "$agent" "$TARGET_HOME/agents/$name"
 done
 

@@ -136,7 +136,7 @@ Discourse Mode is **off by default**. Activate it **only** when the user explici
 - **Strict platform domain lock:** Fetch and cite **only** the exact platform(s) the user named. If the user asks for `platform Hacker News only`, every URL in the `Discourse` section must come from Hacker News (`news.ycombinator.com` or the HN Algolia API pointing to `news.ycombinator.com`) — never mix in other platforms or third-party blogs.
 - **Web tools required:** If host web tools or user connectors are unavailable or denied, stop immediately and write no discourse section.
 
-### Discourse Output Rules
+### Discourse Output Format
 
 1. **Separate section:** Append a standalone `## Discourse` section at the end of `competitive-matrix-<slug>.md`. Never place discourse claims into factual competitor matrix cells, and never relax the main brief's citation rules.
 2. **Likes and dislikes:** For each named competitor, summarize recurring themes of what users say they **like** and **dislike**, supported by short attributed quotes and direct links.

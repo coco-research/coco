@@ -1,20 +1,38 @@
 #!/usr/bin/env bash
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-H=$(mktemp -d)
-trap 'rm -rf "$H"' EXIT
-CONTINUE_HOME="$H/custom-continue" HOME="$H" bash "$ROOT/adapters/vscode-continue/install.sh" >/dev/null
-[[ -d "$H/custom-continue/agents" ]] || { echo 'FAIL: agents directory was not created' >&2; exit 1; }
-for name in README.md INDEX.md; do
+SANDBOX=$(mktemp -d)
+trap 'rm -rf "$SANDBOX"' EXIT
+EXCLUDED=(README.md INDEX.md THIRD-PARTY.md)
+AGENTS_DIR="$SANDBOX/custom-continue/agents"
+
+CONTINUE_HOME="$SANDBOX/custom-continue" HOME="$SANDBOX" bash "$ROOT/adapters/vscode-continue/install.sh" --core-only >/dev/null
+[[ -d "$AGENTS_DIR" ]] || { echo 'FAIL: agents directory was not created' >&2; exit 1; }
+
+for name in "${EXCLUDED[@]}"; do
   [[ -f "$ROOT/agents/$name" ]] || { echo "FAIL: expected agent documentation missing: $name" >&2; exit 1; }
 done
-found_agent=0
-for path in "$H/custom-continue/agents"/*.md; do
+
+# Every agent in the source directory that is not documentation must be linked, and nothing else.
+expected=0
+for agent in "$ROOT/agents"/*.md; do
+  name=$(basename "$agent")
+  is_excluded=0
+  for ex in "${EXCLUDED[@]}"; do
+    if [[ "$name" == "$ex" ]]; then is_excluded=1; fi
+  done
+  if [[ $is_excluded -eq 0 ]]; then expected=$((expected + 1)); fi
+done
+
+linked=0
+for path in "$AGENTS_DIR"/*.md; do
   [[ -L "$path" ]] || continue
-  found_agent=1
+  linked=$((linked + 1))
 done
-[[ "$found_agent" -eq 1 ]] || { echo 'FAIL: no agent links were created' >&2; exit 1; }
-for name in README.md INDEX.md; do
-  [[ ! -e "$H/custom-continue/agents/$name" && ! -L "$H/custom-continue/agents/$name" ]] || { echo "FAIL: documentation linked as agent: $name" >&2; exit 1; }
+[[ "$expected" -gt 0 ]] || { echo 'FAIL: no agents found in source directory' >&2; exit 1; }
+[[ "$linked" -eq "$expected" ]] || { echo "FAIL: expected $expected agent links, found $linked" >&2; exit 1; }
+
+for name in "${EXCLUDED[@]}"; do
+  [[ ! -e "$AGENTS_DIR/$name" && ! -L "$AGENTS_DIR/$name" ]] || { echo "FAIL: documentation linked as agent: $name" >&2; exit 1; }
 done
-echo 'PASS: Continue excludes README.md and INDEX.md from agents'
+echo "PASS: Continue links $linked agents and excludes ${EXCLUDED[*]}"

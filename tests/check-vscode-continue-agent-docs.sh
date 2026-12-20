@@ -21,7 +21,13 @@ for agent in "$ROOT/agents"/*.md; do
   for ex in "${EXCLUDED[@]}"; do
     if [[ "$name" == "$ex" ]]; then is_excluded=1; fi
   done
-  if [[ $is_excluded -eq 0 ]]; then expected=$((expected + 1)); fi
+  if [[ $is_excluded -eq 0 ]]; then
+    expected=$((expected + 1))
+    link="$AGENTS_DIR/$name"
+    [[ -L "$link" ]] || { echo "FAIL: agent not linked: $name" >&2; exit 1; }
+    [[ -f "$link" ]] || { echo "FAIL: agent link does not resolve: $name" >&2; exit 1; }
+    [[ "$(readlink "$link")" == "$agent" ]] || { echo "FAIL: $name links to $(readlink "$link"), expected $agent" >&2; exit 1; }
+  fi
 done
 
 linked=0

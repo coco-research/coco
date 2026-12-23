@@ -25,7 +25,7 @@ kind_of() {
   esac
 }
 
-LINK_RE='^(Linked: .*/agents/[^ ]+\.md|DRY: ln -sf? [^ ]*/agents/[^ ]+\.md )'
+LINK_RE='^(Linked: .*/agents/[^ ]+\.md|DRY: ln -sf? ([^ ]*/)?agents/[^ ]+\.md )'
 GEN_RE='^DRY: agent  '
 # A reported action naming THIRD-PARTY as a whole token: also its stem (pi-desktop's
 # coco-THIRD-PARTY) and a renamed copy (.agent.md). Any verb counts except the ones that
@@ -38,13 +38,13 @@ H=""; M=""
 cleanup() { rm -rf "$H" "$M"; return 0; }
 trap cleanup EXIT
 
-# The first real agent of a bundle: evidence that --systems reached the bundle's copy.
-first_agent() {
-  local f
+# The names of a bundle's .md files that are not also in agents/, joined by "|". The decoy is in both.
+agents_of() {
+  local f names=""
   for f in "$M/systems/$1/agents"/*.md; do
-    [[ -e "$f" && "${f##*/}" != THIRD-PARTY.md ]] && { basename "$f" .md; return; }
+    [[ -e "$f" && ! -e "$M/agents/${f##*/}" ]] && names+="|$(basename "$f" .md)"
   done
-  return 0
+  echo "${names#|}"
 }
 
 # The copy, under its physical path so that logical and physical lookups agree.
@@ -61,7 +61,7 @@ for d in "$M/agents" "$M"/systems/*/agents; do
 done
 [[ ${#bundles[@]} -gt 0 ]] || fail "no systems/<bundle>/agents found; the bundle check would be vacuous"
 for b in "${bundles[@]}"; do
-  [[ -n "$(first_agent "$b")" ]] || fail "bundle $b ships no agent besides THIRD-PARTY.md; the bundle check would be vacuous for it"
+  [[ -n "$(agents_of "$b")" ]] || fail "bundle $b ships no agent of its own; the bundle check would be vacuous for it"
 done
 bundle_list=$(IFS=,; echo "${bundles[*]}")
 
@@ -74,7 +74,7 @@ dry_run() {
   if [[ $rc -ne 0 ]]; then
     fail "$a did not accept '--dry-run${*:+ $*}' (exit $rc); every adapter must support --dry-run. Output: $(head -n 3 <<<"$out" | tr '\n' ' ')"
   fi
-  [[ -z "$(find "$H" -mindepth 1 -print -quit)" ]] || fail "$a --dry-run${*:+ $*} wrote into HOME; --dry-run must write nothing"
+  [[ -z "$(ls -A "$H")" ]] || fail "$a --dry-run${*:+ $*} wrote into HOME; --dry-run must write nothing"
   rm -rf "$H"; H=""
   # No -q: with pipefail an early exit would turn a match into a failed pipeline.
   if grep -E "$THIRD_RE" <<<"$out" | grep -vE "$NOOP_RE" >/dev/null; then fail "$a${*:+ $*} links or generates agents/THIRD-PARTY.md"; fi
@@ -95,13 +95,13 @@ for dir in "$ROOT"/adapters/*/; do
   esac
   checked=$((checked + 1))
   [[ $kind == none ]] && continue
-  # Opt-in bundles: --systems must reach each bundle's agents/ (which holds the decoy).
+  # Opt-in bundles: --systems must reach each bundle's agents/ (which holds the decoy). Any
+  # agent of the bundle will do, and a link may name it from the copy's root.
   dry_run "$a" --systems "$bundle_list"
   for b in "${bundles[@]}"; do
-    n=$(first_agent "$b")
-    if [[ $kind == link ]]; then pat="$M/systems/$b/agents/$n.md"; hit=(grep -qF -- "$pat")
-    else pat="coco-$n"; hit=(grep -qE "$GEN_RE$pat( |\$)"); fi
-    "${hit[@]}" <<<"$out" || fail "$a --systems $bundle_list never reached $b's agents (no '$pat' in its output); the bundle check would be vacuous for it"
+    if [[ $kind == link ]]; then hit=$(grep -E "$LINK_RE" <<<"$out" | grep -F -e "$M/systems/$b/agents/" -e " systems/$b/agents/" -e " ./systems/$b/agents/" || true)
+    else hit=$(grep -E "${GEN_RE}coco-($(agents_of "$b"))( |\$)" <<<"$out" || true); fi
+    [[ -n "$hit" ]] || fail "$a --systems $bundle_list never reached systems/$b/agents; the bundle check would be vacuous for it"
   done
   deep=$((deep + 1))
 done

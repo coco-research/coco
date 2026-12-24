@@ -15,14 +15,18 @@ for t in TEAMS:
         for cid, c in cells.items())
     nat = reg.get("native_personas_count", reg.get("personas_count", 0))
     xl = reg.get("cross_listed_count", 0)
+    # The key set tests/check-roster-frontmatter.sh requires of every team.
+    front = {
+        "name": reg.get("team_id", t),
+        "description": reg.get("description", ""),
+        "team_id": reg.get("team_id", t),
+        "team_name": reg.get("team_name", t),
+        "last_updated": reg.get("generated_at", "2026-06-01"),
+        "schema_version": reg.get("schema_version", "1.0"),
+    }
+    fm = "\n".join(f"{k}: {json.dumps(v, ensure_ascii=False)}" for k, v in front.items())
     doc = f"""---
-name: {reg.get('team_id', t)}
-description: {json.dumps(reg.get('description', ''), ensure_ascii=False)}
-team: {t}
-personas: {reg.get('personas_count', 0)}
-cells: {len(cells)}
-command_prefix: /SI-{short}
-last_updated: {reg.get('generated_at', '2026-06-01')}
+{fm}
 ---
 
 # {reg.get('team_name', t)}

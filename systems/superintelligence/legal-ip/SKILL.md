@@ -1,11 +1,10 @@
 ---
-name: legal-ip-super-intelligence
+name: "legal-ip-super-intelligence"
 description: "Intellectual property law, patents versus trade secrets, trademarks, copyright permissions, open-source software licenses and dependency redistribution, contributor grants, commercial vendor contracts, indemnity, liability, and termination terms, confidentiality and NDAs, invention assignment, exclusive licensing, privacy law, and antitrust."
-team: legal-ip
-personas: 43
-cells: 7
-command_prefix: /SI-Legal
-last_updated: 2026-12-12
+team_id: "legal-ip-super-intelligence"
+team_name: "Legal & IP Super Intelligence Team"
+last_updated: "2026-12-12"
+schema_version: "1.0"
 ---
 
 # Legal & IP Super Intelligence Team

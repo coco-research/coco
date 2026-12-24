@@ -48,7 +48,7 @@ for name, heading in (('pi-desktop', 'PI-Desktop'), ('hermes', 'Hermes'), ('zed'
         sys.exit(1)
 print('PASS: docs/install.md has a section and uninstall steps for pi-desktop, hermes and zed')
 
-# adapters/zed/README.md must exist and say plainly what Zed does not read (#231, #227).
+# adapters/zed/README.md must exist and name the file Zed reads (#231, #227).
 if 'zed' not in adapters:
     print('FAIL: zed is no longer in adapters.list; update this check')
     sys.exit(1)

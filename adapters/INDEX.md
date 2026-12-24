@@ -23,7 +23,7 @@ because most adapters link into the checkout rather than copying.
 | `vscode` | 389 | 342 | 202 | 41 | — | — | 0 |
 | `vscode-continue` | 0 | 0 | 189 | 41 | — | — | 0 |
 | `windsurf` | 0 | 0 | 202 | 41 | — | — | 0 |
-| `zed` | 0 | 0 | 0 | 41 | — | — | 0 |
+| `zed` | 0 | 0 | 202 | 0 | — | — | 0 |
 
 ## Widest install, against the published totals
 
@@ -76,7 +76,7 @@ the framework.
 | `vscode` | 202 | 202 | 0 |
 | `vscode-continue` | 189 | 189 | 0 |
 | `windsurf` | 202 | 202 | 0 |
-| `zed` | 0 | 0 | 0 |
+| `zed` | 202 | 202 | 0 |
 
 Every adapter delivers its full skill set on a plain run.
 

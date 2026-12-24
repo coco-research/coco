@@ -2,6 +2,7 @@
 """Verify every Super Intelligence team registry agrees with persona files on disk.
 
 Checks all 13 departments under systems/superintelligence/:
+  0. at least one team exists and the departments checked equal the teams in the top-level registry;
   1. every registry persona's file_path exists under systems/ and is not status: held;
   2. every non-held <dept>/personas/*.md is the file_path of an entry in its own registry;
   3. status: held <dept>/personas/*.md files are allowed unregistered and must not be registered;
@@ -67,6 +68,10 @@ def main() -> int:
     meta = json.loads((BOARD / "registry.json").read_text(encoding="utf-8"))
     depts = sorted(set(meta.get("teams", {}).keys()) | {p.parent.name for p in BOARD.glob("*/registry.json")})
     fails: list[str] = []
+    # An empty or short department list must not pass silently (issue #572).
+    n_teams = len(meta.get("teams", {}))
+    if n_teams == 0 or len(depts) != n_teams:
+        fails.append(f"superintelligence: no-departments: {len(depts)} departments checked, {n_teams} teams in registry.json")
     checked_entries = 0
     checked_files = 0
     held_files = 0

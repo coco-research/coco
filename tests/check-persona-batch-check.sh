@@ -718,6 +718,50 @@ EOF
     fail_ "[$sh_bin] carry RED rule 2 NONE failed (rc=$rc): $out"
   fi
 
+  # #671: recent_signal_12mo list boundaries, pinned to 2026-06-15.
+  cat > "$ev_base/maya-kestrel/claims.tsv" <<'EOF'
+c01	Harbor Institute appointment	https://example.invalid/bio	Senior Fellow at Harbor Institute, 2018-2021
+c02	Canonical book year	https://example.invalid/bio	Published Synthetic Demand Guide in 2022.
+c03	Signal year	https://example.invalid/bio	Published a forecasting report in 2025.
+EOF
+  printf 'c01\tother\t\nc02\tother\t\nc03\tother\t\n' > "$ev_base/maya-kestrel/carries.tsv"
+  check_signal_case() {
+    local label="$1" want_rc="$2" counts="$3" want_pat="$4" layout="$5"
+    write_synth_persona "$synth_md" "Harbor Institute (Senior Fellow, 2018-2021)" "$6" "${7:-2025-06-16}"
+    "$REAL_PYTHON3" - "$synth_md" "$layout" <<'PY'
+import pathlib, sys, textwrap
+p = pathlib.Path(sys.argv[1])
+head, rest = p.read_text(encoding="utf-8").split("recent_signal_12mo:\n", 1)
+block, tail = rest.split("\n---\n", 1)
+layout = sys.argv[2]
+if layout != "indented":
+    block = textwrap.dedent(block)
+if layout == "comment":
+    first, expired = block.split("\n- title:", 1)
+    second = first.replace("Kestrel Releases Synthetic Benchmark", "Kestrel Publishes Forecasting Report").replace("/post-1", "/bio")
+    block = first + "\n" + second + "\n# Another signal\n- title:" + expired
+elif layout == "sibling":
+    block += "\n-name: 1999"
+p.write_text(head + "recent_signal_12mo:\n" + block + "\n---\n" + tail, encoding="utf-8")
+PY
+    out=$(run_carry_case systems/superintelligence/gtm/personas/maya-kestrel.md)
+    rc=$?
+    if [ "$rc" -eq "$want_rc" ] && printf '%s\n' "$out" | grep -q '^dates: pinned_date=2026-06-15 ' \
+       && ! printf '%s\n' "$out" | grep '^FAIL ' | grep -qv '^FAIL dates:' \
+       && printf '%s\n' "$out" | grep -qF " b=$counts)" && printf '%s\n' "$out" | grep -q "$want_pat"; then
+      pass "[$sh_bin] dates: $label"
+    else
+      fail_ "[$sh_bin] dates: $label failed (rc=$rc): $out"
+    fi
+  }
+
+  for layout in indented zero-indent; do
+    check_signal_case "$layout expired signal" 1 2/1 '\[b\] out of window 2025-06-14' "$layout" "2025-06-14"
+    check_signal_case "$layout inclusive cutoff" 0 2/0 '^ok dates$' "$layout" "2025-06-15"
+  done
+  check_signal_case 'flush-left comment between signals' 1 3/1 '\[b\] out of window 2025-06-14' comment "2025-06-15" "2025-06-14"
+  check_signal_case 'dash-prefixed sibling key stays in check (a)' 1 2/0 '\[a\] unmatched .*1999' sibling "2025-06-15"
+
   # Case 6d (RED, rule 5): frontmatter title with year tied to "taught ... since" span
   write_synth_persona "$synth_md" "Harbor University (Professor of Forecasting, since 2016)" "2026-04-10" "2026-05-01"
   cat > "$ev_base/maya-kestrel/claims.tsv" <<'EOF'

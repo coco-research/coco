@@ -407,7 +407,9 @@ for rel in rel_files:
                 recent_start = idx
                 recent_lines.add(idx)
                 for j in range(idx + 1, fm_end):
-                    if lines[j] and not lines[j].startswith((" ", "\t")):
+                    if lines[j].startswith("#"):
+                        continue
+                    if lines[j] and not lines[j].startswith((" ", "\t")) and not re.match(r"^-(?:\s|$)", lines[j]):
                         break
                     recent_lines.add(j)
                 break
@@ -437,7 +439,7 @@ for rel in rel_files:
         cur_buf: list[str] = []
         for idx in sorted(i for i in recent_lines if i > recent_start):
             ln = lines[idx]
-            if re.match(r"^\s+-\s", ln):
+            if re.match(r"^\s*-(?:\s|$)", ln):
                 if cur_start >= 0:
                     items.append((cur_start, idx, cur_buf))
                 cur_start = idx + 1

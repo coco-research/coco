@@ -69,6 +69,7 @@ PLACES = [
     ('README.md', r'Core install ships (\d+) skills \+ \d+ commands \+ \d+ agents \+ \d+ rules \((\d+) active assets\)', ('skills_core', 'core_active_assets')),
     ('README.md', r'A plain <code>bash install\.sh</code> delivers (\d+) skills,', ('delivered_skills',)),
     ('README.md', r'\[\^installed\]: (\d+) of the (\d+) skills install by default on Claude Code, together with all \d+ commands and \d+ agents\. The other (\d+) are the opt-in', ('delivered_skills', 'skills', 'skills_not_installed')),
+    ('README.md', r'Skills &amp; commands<br/>\((\d+) skills, (\d+) shipped \+<br/>(\d+) /SI-\* commands\)', ('skills', 'commands_shipped', 'commands_generated')),
 ] + [
     ('README.md', r'\| \*\*' + re.escape(label) + r'\*\* \| (\d+) \|', ('dept:' + key,))
     for label, key in DEPT_ROWS.items()

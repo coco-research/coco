@@ -68,7 +68,16 @@ done
 for agent in "$REPO_ROOT/agents"/*.md; do
   [[ -f "$agent" ]] || continue
   name=$(basename "$agent")
-  [[ "$name" == "THIRD-PARTY.md" ]] && continue
+  case "$name" in
+    THIRD-PARTY.md|README.md|INDEX.md)
+      # Older installs linked these docs as agents. Remove only those stale symlinks into this repo.
+      stale="$TARGET_HOME/agents/$name"
+      if [[ -L "$stale" && "$(readlink "$stale")" == "$REPO_ROOT/agents/"* ]]; then
+        run rm "$stale"
+        echo "Removed stale doc link: $stale"
+      fi
+      continue ;;
+  esac
   link_dir "$agent" "$TARGET_HOME/agents/$name"
 done
 

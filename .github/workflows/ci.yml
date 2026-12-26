@@ -106,6 +106,9 @@ jobs:
       - name: Shared ~/.agents/skills opt-in linker (marker, idempotency, user folders kept)
         run: bash tests/check-agents-skills.sh
 
+      - name: Zed adapter writes the files Zed reads
+        run: bash tests/check-zed-adapter.sh
+
       - name: coco-workflow gate cases (forgery, happy path, workflow hygiene)
         run: bash tests/check-coco-gate.sh
 

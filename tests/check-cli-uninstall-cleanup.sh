@@ -69,7 +69,7 @@ USER_FILES=(
   "$H/.hermes/user-keep.txt" "$H/.pi/user-keep.txt" "$H/.agents/user-keep.txt"
   "$H/.config/zed/user-keep.txt" "$H/.agents/skills/my-skill/SKILL.md"
   "$H/.agents/subagents/mine.md" "$H/.pi/agent/prompts/mine.md"
-  "$H/.config/zed/rules/mine.md" "$SI_DIR/SI-mine.md"
+  "$SI_DIR/SI-mine.md"
   "$H/.claude/projects/demo/memory/note.md" "$H/.coco/knowledge/note.md"
 )
 for f in "${USER_FILES[@]}"; do
@@ -109,9 +109,9 @@ ln -s "$OUTSIDE" "$LINKED/link-to-outside.txt"
 
 CLONE_LOGICAL=$(cd "$T/clone" && pwd)
 CLONE_PHYS=$(cd "$T/clone" && pwd -P)
-for d in "$H/.hermes" "$H/.config/zed"; do
-  [ -n "$(find "$d" -type l -print -quit)" ] || { echo "FAIL: installer made no links in $d"; exit 1; }
-done
+[ -n "$(find "$H/.hermes" -type l -print -quit)" ] || { echo "FAIL: installer made no links in $H/.hermes"; exit 1; }
+# zed writes a rules block, which uninstall reports and leaves (see the notes check below).
+grep -q -F '<!-- coco:rules-start -->' "$H/.config/zed/AGENTS.md" || { echo "FAIL: zed wrote no rules block"; exit 1; }
 
 if ! HOME="$H" COCO_NO_UPDATE_CHECK=1 node "$CLI" uninstall "$T/clone" >"$T/out" 2>"$T/err"; then
   echo "FAIL: uninstall of installed clone exited non-zero"

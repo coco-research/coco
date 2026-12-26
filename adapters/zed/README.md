@@ -1,6 +1,6 @@
 # Zed adapter
 
-Places Coco's agents and rules under `~/.config/zed/`. **Zed does not read either folder today, so this install has no effect inside Zed yet** (see Limitations).
+Gives the Zed Agent Coco's rules and skills, in the two places Zed reads: personal instructions in `~/.config/zed/AGENTS.md` and skills in `~/.agents/skills/` ([instructions](https://zed.dev/docs/ai/instructions), [skills](https://zed.dev/docs/ai/skills)).
 
 ## Install
 
@@ -13,23 +13,23 @@ bash adapters/zed/install.sh
 bash adapters/zed/install.sh --dry-run
 ```
 
-Flags: `--dry-run`, `--systems <list>`, `--core-only`. Run directly, the adapter installs the core set only. Run through `install.sh`, the default bundles are passed in; only bundles that ship agents contribute anything (`gsd`, 24 agents).
+Flags: `--dry-run`, `--systems <list>`, `--core-only`. Without `--systems` or `--core-only` the default bundles are included.
 
 ## What it does
 
-Target root: `~/.config/zed/` (override with `ZED_HOME`).
+- `rules/cursor-mdc/*.mdc` → one block in `~/.config/zed/AGENTS.md`, between `<!-- coco:rules-start -->` and `<!-- coco:rules-end -->`. Your own text in the file stays, and a `.coco-bak` copy is kept when the file changes. Override the folder with `ZED_HOME`.
+- `skills/*` and the skills of each bundle → links in `~/.agents/skills/`, made by `scripts/link-agents-skills.sh`. Your own folders and links there stay. The 13 Super Intelligence teams arrive as skills (`/ai-super-intelligence`, ...).
 
-- `rules/*.md` → `~/.config/zed/rules/` (copied). The only markdown file directly under `rules/` is `README.md`, so that is all that is copied. The Cursor rules in `rules/cursor-mdc/*.mdc` are not.
-- `agents/*.md` → `~/.config/zed/agents/` (symlinks into the clone). This includes the `README.md`, `INDEX.md` and `PROMPT-DEFENSE.md` files that sit beside the agents: 21 links from a direct run, 45 through `install.sh`.
-- `--systems <list>` adds each listed bundle's `agents/*.md` the same way. It links no skills or commands.
-
-An existing real file at an agent path is skipped, not overwritten. Re-runs replace the symlinks.
+Zed picks up both without a restart. In the agent panel, type `/` to run a skill by name.
 
 ## Limitations
 
-- **Zed is not known to read `~/.config/zed/rules/` or `~/.config/zed/agents/`.** Zed's documented place for personal instructions is `~/.config/zed/AGENTS.md`, and for skills `~/.agents/skills/`. This adapter writes neither, so the installer reports `Done.` while Zed has nothing new to load. Tracked in issue #227.
-- No skills, no slash commands (so no `/SI-*` commands) and no Cursor rules are delivered.
-- Until that is fixed, the files are only useful if you point something at them yourself, for example by copying content into `~/.config/zed/AGENTS.md`.
+- **`~/.agents/skills/` is shared.** Other tools read it too, so they see the same skills. A later install with `--core-only` or fewer `--systems` removes the Coco links it does not need, for those tools as well.
+- **Zed shows its agent at most 50 KB of skill names and descriptions.** The core set is about 27 KB. The default set is about 54 KB (December 2026), so some skills are missing from that list and Zed says so on its skills page; you can still run them with `/`. Use `--core-only` or fewer `--systems` to stay below the limit.
+- **Zed rejects skill names with a colon, a space or a capital letter.** Eight skills do not load for that reason: `brain:*`, `cognee:*` and `OpenAI Apps MCP`.
+- Zed has no folder for agents or slash commands, so `agents/*.md` and the generated `/SI-*` commands are not installed.
+- `~/.config/zed/AGENTS.md` is the location on macOS and Linux. On Windows Zed reads `%APPDATA%\Zed\AGENTS.md`: set `ZED_HOME` to that folder.
+- Zed's external agents, such as Claude Code, read their own files, not these.
 
 ## Uninstall
 
@@ -37,8 +37,12 @@ An existing real file at an agent path is skipped, not overwritten. Re-runs repl
 # Run from the clone root. Match the clone path plus a trailing slash so a
 # directory named `coco` cannot also delete links into `coco-research`.
 CLONE="$(pwd)"
-find ~/.config/zed -type l -lname "${CLONE}/*" -delete
-for f in rules/*.md; do cmp -s "$f" ~/.config/zed/rules/"$(basename "$f")" && rm ~/.config/zed/rules/"$(basename "$f")"; done
+bash scripts/write-rules-block.sh "${ZED_HOME:-$HOME/.config/zed}/AGENTS.md" --remove </dev/null
+bash scripts/link-agents-skills.sh --uninstall
+
+# Left by versions before 0.2.0, which filled two folders Zed does not read:
+find "${ZED_HOME:-$HOME/.config/zed}" -type l -lname "${CLONE}/*" -delete
+for f in rules/*.md; do old="${ZED_HOME:-$HOME/.config/zed}/rules/$(basename "$f")"; cmp -s "$f" "$old" && rm "$old"; done
 ```
 
-The `cmp` guard removes a copied rule only if it is still identical to the one in the clone. Use `$ZED_HOME` in place of `~/.config/zed` if you set it. Empty `rules/` and `agents/` folders are left behind.
+`link-agents-skills.sh --uninstall` removes every Coco link in `~/.agents/skills/`, so leave it out if another tool uses them.

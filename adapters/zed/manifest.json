@@ -1,12 +1,12 @@
 {
   "name": "zed",
-  "version": "0.1.0",
-  "description": "Wires Coco artifacts into ~/.config/zed/ for Zed editor with rules and agent context",
+  "version": "0.2.0",
+  "description": "Writes Coco's rules into Zed's personal AGENTS.md and links the skills into ~/.agents/skills, the two places Zed reads",
   "targets": {
-    "rules": "~/.config/zed/rules",
-    "agents": "~/.config/zed/agents"
+    "rules": "~/.config/zed/AGENTS.md",
+    "skills": "~/.agents/skills"
   },
-  "transforms": ["copy markdown rules for Zed compatibility"],
-  "supports_systems": ["gsd"],
+  "transforms": ["paste rules/cursor-mdc into one marked block, with skill paths under ~/.agents/skills"],
+  "supports_systems": ["gsd", "brain", "cognee", "hyperframes", "superintelligence", "m0"],
   "domains": ["foundational", "pm", "engineering", "design", "ops", "meta"]
 }

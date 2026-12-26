@@ -20,7 +20,7 @@ for agent in "$ROOT/agents"/*.md; do
   name=$(basename "$agent")
   is_excluded=0
   for ex in "${EXCLUDED[@]}"; do
-    if [[ "$name" == "$ex" ]]; then is_excluded=1; fi
+    if [[ "$name" == "$ex" ]]; then is_excluded=1; break; fi
   done
   if [[ $is_excluded -eq 0 ]]; then
     expected=$((expected + 1))

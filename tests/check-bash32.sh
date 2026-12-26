@@ -69,10 +69,17 @@ for dir in "$ROOT"/adapters/*/; do
   done
   agents_md=$((agents_md + 1))
 done
-if [ "$agents_md" -eq 0 ]; then
-  echo "  FAIL: no adapter wrote the AGENTS.md of codex/install.sh"
+expected_agents_md=0
+for dir in "$ROOT"/adapters/*/; do
+  adapter="$(basename "$dir")"
+  if [ "$adapter" = "codex" ] || awk '!/^[[:space:]]*(#|echo[[:space:]]|printf[[:space:]])/ && /codex\/install\.sh/ { found=1; exit } END { exit !found }' "$dir/install.sh"; then
+    expected_agents_md=$((expected_agents_md + 1))
+  fi
+done
+if [ "$expected_agents_md" -eq 0 ] || [ "$agents_md" -ne "$expected_agents_md" ]; then
+  echo "  FAIL: expected $expected_agents_md AGENTS.md files from adapters calling codex/install.sh, got $agents_md"
   fail=1
 fi
 
 [ "$fail" -eq 0 ] || exit 1
-echo "PASS: under bash $version, $checked shell scripts parse, every adapter installs, and $agents_md AGENTS.md files hold every pasted rule"
+echo "PASS: under bash $version, $checked shell scripts parse, every adapter installs, and $agents_md/$expected_agents_md AGENTS.md files hold every pasted rule"

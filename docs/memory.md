@@ -288,3 +288,11 @@ because the audit reads tracked files only. **Instead:** commit what the audit i
 **Dead end:** the playbook's own summary table was stale within a day: it listed `coco` as
 missing the PR template and `AGENTS.md`, both of which had landed in the meantime.
 **Instead:** run `repo-check` and read its output. It is the authority; the table is a snapshot.
+
+### A quoted heredoc inside `$(...)`
+
+**Dead end:** `x=$(cat <<'PY' ... PY)` parses under bash 5. bash 3.2, the `/bin/bash` of
+macOS, scans the body for matching quotes, backticks and parentheses and can stop with a
+syntax error on one that has no partner. The Linux CI jobs never saw it and v2.10.0 shipped a
+codex installer that no stock Mac could run.
+**Instead:** `IFS= read -r -d '' x <<'PY' || true`. `tests/check-bash32.sh` guards it.

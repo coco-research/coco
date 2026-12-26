@@ -4,6 +4,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 ---
 
+## [2.10.3](https://github.com/coco-research/coco/compare/v2.10.2...v2.10.3) (2026-12-26)
+
+
+### Bug Fixes
+
+* **zed:** install the rules and skills where Zed reads them ([#726](https://github.com/coco-research/coco/issues/726)) ([993d7cf](https://github.com/coco-research/coco/commit/993d7cf29679cad5443098dee57b561d816e96aa)), refs [#227](https://github.com/coco-research/coco/issues/227)
+
 ## [2.10.2](https://github.com/coco-research/coco/compare/v2.10.1...v2.10.2) (2026-12-26)
 
 

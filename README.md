@@ -323,7 +323,7 @@ Routing measured once on the held-out descriptions split (104 labelled prompts, 
 flowchart LR
     A["Coding agent<br/>(Claude Code, Cursor, Codex,<br/>16 adapters)"] --> B["Routed expert panel<br/>(meta_select.py +<br/>registry.json)"]
     B --> C["Deliberation &amp; decision<br/>(16-32 seated personas,<br/>--debate rounds)"]
-    C --> D["Skills &amp; commands<br/>(239 skills, 47 shipped +<br/>342 /SI-* commands)"]
+    C --> D["Skills &amp; commands<br/>(240 skills, 47 shipped +<br/>342 /SI-* commands)"]
     D --> E["Disk-persistent state<br/>(.planning/, .goal.md,<br/>Brain &amp; M0 SQLite)"]
     E -.->|"Survives /clear"| A
 ```

@@ -47,6 +47,7 @@ import hashlib
 import json
 import os
 import re
+import signal
 import subprocess
 import sys
 import tempfile
@@ -83,7 +84,10 @@ ALLOW_FILE = os.environ.get("COCO_VENDOR_CHECK_ALLOW_FILE") == "1"
 # `protocol.allow=never` stops a repo value from selecting any transport that
 # is not allowed right after it.
 GIT_CONFIG = ["-c", "protocol.allow=never",
-              "-c", "protocol.https.allow=always"]
+              "-c", "protocol.https.allow=always",
+              # Keep fetch from scheduling maintenance past temporary repo cleanup.
+              "-c", "maintenance.auto=false",
+              "-c", "gc.auto=0"]
 if ALLOW_FILE:
     GIT_CONFIG += ["-c", "protocol.file.allow=always"]
 
@@ -101,10 +105,26 @@ def git(args, cwd=None, timeout=FETCH_TIMEOUT, binary=False):
     Every git call goes through here, so every one gets the same `-c` policy
     and the same environment. A repo argument is always passed after `--`.
     """
+    cmd = ["git", *GIT_CONFIG, *args]
+    own_group = os.name == "posix"
     try:
-        return subprocess.run(["git", *GIT_CONFIG, *args], cwd=cwd, env=ENV,
-                              timeout=timeout, capture_output=True,
-                              text=not binary)
+        with subprocess.Popen(cmd, cwd=cwd, env=ENV, text=not binary,
+                              stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                              start_new_session=own_group) as proc:
+            try:
+                out, err = proc.communicate(timeout=timeout)
+            except BaseException:
+                # Like run(), stop the command on timeout or interruption.
+                # Include helpers in our private group before the context reaps Git.
+                if own_group and proc.returncode is None:
+                    try:
+                        os.killpg(proc.pid, signal.SIGKILL)
+                    except OSError:
+                        proc.kill()
+                elif proc.returncode is None:
+                    proc.kill()
+                raise
+            return subprocess.CompletedProcess(cmd, proc.returncode, out, err)
     except (OSError, subprocess.TimeoutExpired, UnicodeError):
         return None
 

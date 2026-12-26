@@ -93,6 +93,8 @@ jobs:
         run: bash tests/check-coco-githook-install.sh
       - name: Validate codex AGENTS.md paths exist
         run: bash tests/check-codex-agents-md-paths.sh
+      - name: Validate codex AGENTS.md holds every line of every rule
+        run: bash tests/check-codex-rules-body.sh
       - name: Validate SI team front doors install
         run: bash tests/check-si-front-doors.sh
       - name: Validate grok /team commands find the team-gate scripts

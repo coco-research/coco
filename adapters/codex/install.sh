@@ -328,8 +328,10 @@ rewrite_agents_paths() {
     return 0
   fi
   # Pass the script via -c so piped rule text stays on stdin (fd 0 works on Windows Git Bash).
+  # `read` and not $(cat <<'PY'): bash 3.2 (macOS /bin/bash) cannot parse the script's quotes
+  # and backticks inside $(...). `read` returns 1 at the end of the heredoc.
   local py_script
-  py_script=$(cat <<'PY'
+  IFS= read -r -d '' py_script <<'PY' || true
 import os, re, sys
 root = sys.argv[1]
 text = sys.stdin.read()
@@ -424,7 +426,8 @@ for line in text.splitlines(keepends=True):
         out.append(rewritten)
 sys.stdout.write("".join(out + ([pending] if pending is not None else [])))
 PY
-)
+  # Without the script python3 would exit 0 and every rule would be missing.
+  [[ -n "$py_script" ]] || { echo "ERROR: could not read the rules script" >&2; return 1; }
   python3 -c "$py_script" "$REPO_ROOT"
 }
 

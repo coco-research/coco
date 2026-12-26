@@ -20,6 +20,7 @@ Last updated: 2026-11-05.
 | — | ai registry `research_dir` and cell `file_path` point at `superintelligence/ai/` instead of the removed `superintelligenceTeam/` (#537) | ready for review | `systems/superintelligence/ai/scripts/build_registry.py`, `tests/test_registry_research_dirs.py` |
 | — | Registry generators skip a persona with no slug or empty frontmatter instead of stopping the build (#539) | ready for review | `systems/superintelligence/*/scripts/build_registry.py`, `tests/test_build_registry_skips_bad_personas.py` |
 | — | Registry generators give a whitespace-only `voice_style` an empty excerpt instead of stopping the build (#538) | ready for review | `systems/superintelligence/*/scripts/build_registry.py`, `tests/test_build_registry_blank_voice_style.py` |
+| — | The codex, aider and generic `AGENTS.md` holds every body line of every rule: a `---` line inside a rule no longer switches the text off | ready for review | `adapters/codex/install.sh`, `tests/check-codex-rules-body.sh` |
 | — | Enforce the 12-month window for unindented `recent_signal_12mo` list items, including those after unindented comments, while keeping sibling keys under check (a) (#671) | ready for review | `scripts/persona-batch-check.sh`, `tests/check-persona-batch-check.sh` |
 
 Task 3's first four tasks are the working set: `ledger.py`, `lane.py`, `observe.py` and
@@ -62,8 +63,10 @@ Reviewed on 2026-09-19, kept here because a queue nobody tracks hides the work t
 
 | PR | Merged | What it delivered |
 | --- | --- | --- |
+| pending | not merged | The codex, aider and generic installs work under the bash 3.2 of macOS again (broken since #663); `tests/check-bash32.sh` installs every adapter with it in a new `macos-smoke` CI job |
 | pending | - | [Issue #335](https://github.com/coco-research/coco/issues/335): caption font generator validates non-empty UTF-8 licence text and the matching licence heading, with regression tests |
 | pending | not merged | Bound skill improvement `base_check` git reads to 30 seconds and report missing git or timeout as exit 2; regression coverage for [issue #375](https://github.com/coco-research/coco/issues/375) |
+| pending | not merged | The Zed adapter writes what Zed reads: the rules in `~/.config/zed/AGENTS.md`, the skills in `~/.agents/skills/` ([issue #227](https://github.com/coco-research/coco/issues/227)) |
 | local | 2026-09-19 | `git config core.hooksPath .githooks` wired in the working clone, so the gate now runs on push. Local config, cannot be committed; every clone needs the one command |
 | #198 | 2026-09-20 | Tier 1 Repo Standard: `AGENTS.md`, `.githooks/pre-push`, PR template content |
 | #197 | 2026-09-19 | README hero and roster assets |

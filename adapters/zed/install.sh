@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Zed editor adapter — wires Coco artifacts into ~/.config/zed/
+# Zed editor adapter — writes what Zed reads: the rules into ~/.config/zed/AGENTS.md
+# and the skills as links in ~/.agents/skills/.
 #
 # Usage:
 #   bash adapters/zed/install.sh
@@ -26,64 +27,57 @@ done
 # --core-only wins over --systems, as in every other adapter.
 [[ -z "${CORE_ONLY:-}" ]] || SYSTEMS=()
 
-run() { [[ $DRY_RUN -eq 1 ]] && echo "DRY: $*" || "$@"; }
-
-link_dir() {
-  local src=$1 dst=$2
-  case "$dst" in
-    "$TARGET_HOME"/*) ;;
-    *) echo "REFUSE: $dst is outside $TARGET_HOME — skipping"; return ;;
-  esac
-  [[ -e "$dst" && ! -L "$dst" ]] && { echo "Skip (exists, not symlink): $dst"; return; }
-  [[ -L "$dst" ]] && run rm "$dst"
-  run mkdir -p "$(dirname "$dst")"
-  run ln -sf "$src" "$dst"
-  echo "Linked: $dst -> $src"
-}
-
 echo "Coco · Zed adapter"
 echo "Source: $REPO_ROOT"
-echo "Target: $TARGET_HOME"
+echo "Target: $TARGET_HOME/AGENTS.md and ~/.agents/skills"
 
-# Rules (copy .md files from rules/ directory)
-if [[ -d "$REPO_ROOT/rules" ]]; then
-  run mkdir -p "$TARGET_HOME/rules"
-  for rule in "$REPO_ROOT/rules"/*.md; do
-    [[ -f "$rule" ]] || continue
-    name=$(basename "$rule")
-    if [[ $DRY_RUN -eq 1 ]]; then
-      echo "DRY: cp $rule $TARGET_HOME/rules/$name"
-    else
-      cp "$rule" "$TARGET_HOME/rules/$name"
-      echo "Copied: $TARGET_HOME/rules/$name"
+# Zed's agent can open files outside the project only under ~/.agents/skills, so the rules are
+# pasted, not linked, and their skill paths point there. A line that names a file Coco does not
+# ship is left out, as in adapters/codex/install.sh.
+rules_block() {
+  local rule line path from='~/.cursor/skills/' to='~/.agents/skills/' bare='`skills/'
+  echo "<!-- coco:rules-start -->"
+  echo "<!-- Written by adapters/zed/install.sh from rules/cursor-mdc/. Re-run the install to refresh. -->"
+  for rule in "$REPO_ROOT"/rules/cursor-mdc/*.mdc; do
+    echo
+    # Only the first --- pair is front matter; rule bodies use --- too.
+    awk '{ sub(/\r$/, "") }
+      NR == 1 && /^---$/ { head = 1; next }
+      head { if (/^---$/) head = 0; next }
+      { print }' "$rule"
+  done | while IFS= read -r line; do
+    line=${line//"$bare"/\`$from}
+    if [[ "$line" == *"$from"* ]]; then
+      path=${line#*"$from"}
+      path=${path%%[\`[:space:]]*}
+      [[ "$path" == "["* || -e "$REPO_ROOT/skills/$path" ]] || continue
     fi
-  done
+    printf '%s\n' "${line//"$from"/$to}"
+  done | awk '
+    # Hold an opening fence until its block has a line, so an emptied block goes whole.
+    /^```/ { if (!fence) { fence = 1; held = $0; next } fence = 0; if (held != "") { held = ""; next } }
+    held != "" { print held; held = "" }
+    { print }'
+  echo "<!-- coco:rules-end -->"
+}
+
+if [[ $DRY_RUN -eq 1 ]]; then
+  echo "DRY: would write the Coco rules block to $TARGET_HOME/AGENTS.md"
+else
+  # Into a file first: a block cut short by an error must not reach the user's AGENTS.md.
+  block=$(mktemp)
+  trap 'rm -f "$block"' EXIT
+  rules_block > "$block"
+  mkdir -p "$TARGET_HOME"
+  bash "$REPO_ROOT/scripts/write-rules-block.sh" "$TARGET_HOME/AGENTS.md" < "$block"
 fi
 
-# Agents
-for agent in "$REPO_ROOT/agents"/*.md; do
-  [[ -f "$agent" ]] || continue
-  name=$(basename "$agent")
-  [[ "$name" == "THIRD-PARTY.md" ]] && continue
-  link_dir "$agent" "$TARGET_HOME/agents/$name"
-done
-
-# Systems bundles
-# Systems bundles. Only bundles that ship agents can be wired in: this adapter
-# links agents and rules, so bundles that ship skills alone (for example brain)
-# are deliberately absent from supports_systems in the manifest.
-for sys in "${SYSTEMS[@]:-}"; do
-  [[ -n "$sys" ]] || continue
-  sys_dir="$REPO_ROOT/systems/$sys"
-  [[ -d "$sys_dir" ]] || { echo "Unknown system: $sys" >&2; continue; }
-  if [[ -d "$sys_dir/agents" ]]; then
-    for a in "$sys_dir/agents"/*.md; do
-      [[ -f "$a" ]] || continue
-      name=$(basename "$a")
-      [[ "$name" == "THIRD-PARTY.md" ]] && continue
-      link_dir "$a" "$TARGET_HOME/agents/$name"
-    done
-  fi
-done
+# Skills, through the linker that keeps the user's own folders and links. Without --systems or
+# --core-only it adds the default bundles itself.
+link_args=()
+[[ -z "${CORE_ONLY:-}" ]] || link_args+=(--core-only)
+[[ ${#SYSTEMS[@]} -eq 0 ]] || link_args+=(--systems "$(IFS=,; echo "${SYSTEMS[*]}")")
+[[ $DRY_RUN -eq 0 ]] || link_args+=(--dry-run)
+bash "$REPO_ROOT/scripts/link-agents-skills.sh" ${link_args[@]+"${link_args[@]}"}
 
 echo "Done."

@@ -25,7 +25,7 @@ bash install.sh --systems superintelligence
 | `vscode` | symlink + file generation | `~/.copilot/{skills,agents,instructions}` + VS Code `prompts/` | yes | VS Code chat, Copilot CLI |
 | `pi-desktop` | marker-tagged copy | `~/.pi/agent/prompts` + `~/.agents/{skills,subagents}` | yes | PI-Desktop |
 | `hermes` | symlink + generated files | `~/.hermes/profiles/<profile>/{skills,home/.claude}` | yes | Hermes Agent |
-| `zed` | symlink + copy | `~/.config/zed/{agents,rules}` | yes | Zed |
+| `zed` | symlink + rules block | `~/.config/zed/AGENTS.md`, `~/.agents/skills/` | yes | Zed |
 | `codex` | file generation | `./AGENTS.md` (cwd) | yes (unchanged file kept) | Codex CLI |
 | `generic` | file generation | `./AGENTS.md` (cwd) | yes (unchanged file kept) | Continue |
 | `windsurf` | symlink + copy | `~/.codeium/windsurf/{skills,rules,agents}` | yes | Windsurf IDE |
@@ -277,7 +277,7 @@ bash install.sh --adapter zed
 bash adapters/zed/install.sh --dry-run
 ```
 
-Writes into `~/.config/zed/` (override with `ZED_HOME`): the markdown files in `rules/` are copied to `~/.config/zed/rules/`, and each `agents/*.md` is symlinked into `~/.config/zed/agents/`. System bundles contribute only the agents they ship; this adapter links no skills or commands. An existing real file at an agent target is skipped, not overwritten.
+Pastes the rules into a marked block in `~/.config/zed/AGENTS.md` (override the folder with `ZED_HOME`) and links the skills, bundles included, into `~/.agents/skills/`. Your own instructions and skills stay. Zed has no folder for agents or slash commands, so those are not installed. Limits and uninstall: [`adapters/zed/README.md`](../adapters/zed/README.md).
 
 ---
 
@@ -404,15 +404,17 @@ rm -f ~/.hermes/profiles/*/home/.claude/CLAUDE.md.bak 2>/dev/null || true
 
 The `grep` deletes only SI command files that carry the generator marker, and the `sed` removes only the Coco rules block. The installer also leaves a `CLAUDE.md.coco-bak` copy beside the file it edited.
 
-Zed (agent links, plus the copied rules file):
+Zed (the rules block and the skill links; the last two lines are for installs older than adapter version 0.2.0):
 
 ```bash
 CLONE="$(pwd)"
-find ~/.config/zed -type l -lname "${CLONE}/*" -delete
-for f in rules/*.md; do cmp -s "$f" ~/.config/zed/rules/"$(basename "$f")" && rm ~/.config/zed/rules/"$(basename "$f")"; done
+bash scripts/write-rules-block.sh "${ZED_HOME:-$HOME/.config/zed}/AGENTS.md" --remove </dev/null
+bash scripts/link-agents-skills.sh --uninstall
+find "${ZED_HOME:-$HOME/.config/zed}" -type l -lname "${CLONE}/*" -delete
+for f in rules/*.md; do old="${ZED_HOME:-$HOME/.config/zed}/rules/$(basename "$f")"; cmp -s "$f" "$old" && rm "$old"; done
 ```
 
-The `cmp` guard removes a copied rule only if it is still identical to the one in the clone.
+`link-agents-skills.sh --uninstall` removes every Coco link in `~/.agents/skills/`, so leave it out if another tool uses them. The `cmp` guard removes a copied rule only if it is still identical to the one in the clone.
 
 File-generation adapters (`codex`, `generic`):
 

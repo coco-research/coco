@@ -4,6 +4,33 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 ---
 
+## [2.10.2](https://github.com/coco-research/coco/compare/v2.10.1...v2.10.2) (2026-12-26)
+
+
+### Bug Fixes
+
+* **codex:** Codex, Aider and generic installs failed on the bash that ships with macOS since 2.10.0, now fixed, thanks to the contributor of [#725](https://github.com/coco-research/coco/pull/725) ([7b2e35a](https://github.com/coco-research/coco/commit/7b2e35acceaa092ecb285f672c4a8087224007f5))
+* **counts:** Keep the README architecture diagram skill and command counts in sync with `docs/asset-counts.json`, fixing 239 to 240 skills ([#724](https://github.com/coco-research/coco/pull/724)) ([7fd14bf](https://github.com/coco-research/coco/commit/7fd14bfa79fae128980db25901b7a1fe757b5b2c))
+* **tests:** Fail `check-registry-files.py` when no departments are checked or a department is missing from the registry ([#706](https://github.com/coco-research/coco/pull/706)) ([5de6f62](https://github.com/coco-research/coco/commit/5de6f62ad17fb657faf770e90ae459d14ec34662))
+
+
+### Features
+
+* **rust:** Add the initial Rust workspace (`coco-core`, `coco-skill-tools wcag-contrast`) and Rust CI workflow ([#716](https://github.com/coco-research/coco/pull/716)) ([161b188](https://github.com/coco-research/coco/commit/161b18896d16ed2a7fb8016822d817b473e99562))
+
+
+### CI
+
+* **npm:** Publish via npm Trusted Publishing (OIDC) with provenance and manual token fallback ([#713](https://github.com/coco-research/coco/pull/713)) ([5f671f9](https://github.com/coco-research/coco/commit/5f671f929662f5da77eecc34806193d611c0b7b1))
+* **release-please:** Bump `googleapis/release-please-action` from 5.0.0 to 5.0.3 ([#719](https://github.com/coco-research/coco/pull/719)) ([17d54ad](https://github.com/coco-research/coco/commit/17d54ad4c6b09e6cd51693889146040cd9afaa43))
+
+## [2.10.1](https://github.com/coco-research/coco/compare/v2.10.0...v2.10.1) (2026-12-14)
+
+
+### Bug Fixes
+
+* **adapters:** skip agents/THIRD-PARTY.md when linking agents ([#702](https://github.com/coco-research/coco/issues/702)) ([5184164](https://github.com/coco-research/coco/commit/518416464fa1f3bc02b6b3c64895119d3376a69b))
+
 ## [2.10.0](https://github.com/coco-research/coco/compare/v2.9.0...v2.10.0) (2026-12-14)
 
 

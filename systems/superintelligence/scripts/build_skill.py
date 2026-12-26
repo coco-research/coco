@@ -2,26 +2,31 @@
 """Generate SKILL.md for each team from its registry.json. python3 scripts/build_skill.py [team...]"""
 import sys, json, pathlib
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-TEAMS = sys.argv[1:] or ["finance", "trading", "risk-compliance", "strategy", "data-analytics", "gtm"]
+TEAMS = sys.argv[1:] or ["finance", "trading", "risk-compliance", "strategy", "data-analytics", "gtm", "legal-ip"]
 
 for t in TEAMS:
     tdir = ROOT / t
     reg = json.loads((tdir / "registry.json").read_text())
     roster = json.loads((tdir / "roster.json").read_text())
-    short = roster.get("command_short", t[:4].title())
+    short = roster.get("command_short", t[:4].title())  # set command_short in roster.json when t[:4] is not the real prefix
     cells = reg.get("cells", {})
     rows = "\n".join(
         f"| `{cid}` | {c.get('personas_count', 0)} | {c.get('description', '')} |"
         for cid, c in cells.items())
     nat = reg.get("native_personas_count", reg.get("personas_count", 0))
     xl = reg.get("cross_listed_count", 0)
+    # The key set tests/check-roster-frontmatter.sh requires of every team.
+    front = {
+        "name": reg.get("team_id", t),
+        "description": reg.get("description", ""),
+        "team_id": reg.get("team_id", t),
+        "team_name": reg.get("team_name", t),
+        "last_updated": reg.get("generated_at", "2026-06-01"),
+        "schema_version": reg.get("schema_version", "1.0"),
+    }
+    fm = "\n".join(f"{k}: {json.dumps(v, ensure_ascii=False)}" for k, v in front.items())
     doc = f"""---
-name: {reg.get('team_id', t)}
-team: {t}
-personas: {reg.get('personas_count', 0)}
-cells: {len(cells)}
-command_prefix: /SI-{short}
-last_updated: {reg.get('generated_at', '2026-06-01')}
+{fm}
 ---
 
 # {reg.get('team_name', t)}

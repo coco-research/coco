@@ -1,19 +1,20 @@
 # Legal & IP Super Intelligence Team — Roster
 
-**Status:** generated from `registry.json` on 2026-12-08 by `build_roster_md.py` — regenerate, do not hand-edit.
+**Status:** generated from `registry.json` on 2026-12-13 by `build_roster_md.py` — regenerate, do not hand-edit.
 **Team ID:** `legal-ip-super-intelligence`
-**Native personas:** 39 across 7 cells.
+**Native personas:** 43 across 7 cells.
 **Quality bar:** ≥8 source URLs, ≥3 recent signals, every `public_stance` carries an `evidence_url`. Full English prose.
 
 ---
 
 ## Cells and personas
 
-### 1. ai-ip-governance (6)
+### 1. ai-ip-governance (7)
 AI copyright, training-data rights, algorithmic liability, and IP governance.
 
 | Slug | Name | Anchor |
 |---|---|---|
+| `alan-rozenshtein` | Alan Rozenshtein |  |
 | `frank-pasquale` | Frank Pasquale |  |
 | `james-grimmelmann` | James Grimmelmann |  |
 | `kate-crawford` | Kate Crawford |  |
@@ -21,22 +22,24 @@ AI copyright, training-data rights, algorithmic liability, and IP governance.
 | `peter-henderson` | Peter Henderson |  |
 | `ryan-calo` | Ryan Calo |  |
 
-### 2. antitrust-competition (5)
+### 2. antitrust-competition (6)
 Antitrust law, competition enforcement, merger scrutiny, and market dominance.
 
 | Slug | Name | Anchor |
 |---|---|---|
 | `anu-bradford` | Anu Bradford |  |
+| `carl-shapiro` | Carl Shapiro |  |
 | `fiona-scott-morton` | Fiona Scott Morton |  |
 | `herbert-hovenkamp` | Herbert Hovenkamp |  |
 | `lina-khan` | Lina Khan |  |
 | `tim-wu` | Tim Wu |  |
 
-### 3. ip-patent-strategy (8)
+### 3. ip-patent-strategy (9)
 Patents versus trade secrets, invention assignment, joint authorship, trademark clearance, and copyright licensing.
 
 | Slug | Name | Anchor |
 |---|---|---|
+| `colleen-chien` | Colleen Chien |  |
 | `david-kappos` | David Kappos |  |
 | `james-boyle` | James Boyle |  |
 | `jessica-litman` | Jessica Litman |  |
@@ -57,12 +60,13 @@ Open-source software licenses, third-party dependency redistribution, and contri
 | `pamela-chestek` | Pamela Chestek |  |
 | `richard-stallman` | Richard Stallman |  |
 
-### 5. privacy-international-law (5)
+### 5. privacy-international-law (6)
 Statutory privacy law, data protection treaties, and cross-border legal compliance.
 
 | Slug | Name | Anchor |
 |---|---|---|
 | `ann-cavoukian` | Ann Cavoukian |  |
+| `anupam-chander` | Anupam Chander |  |
 | `daniel-solove` | Daniel J. Solove |  |
 | `helen-nissenbaum` | Helen Nissenbaum |  |
 | `julie-cohen` | Julie Cohen |  |

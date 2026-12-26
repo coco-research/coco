@@ -551,3 +551,12 @@ jobs:
         run: |
           bash -n tests/check-windows-gitbash-smoke.sh
           bash tests/check-windows-gitbash-smoke.sh
+
+  macos-smoke:
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Shell scripts and every adapter install work under macOS bash 3.2
+        run: /bin/bash tests/check-bash32.sh

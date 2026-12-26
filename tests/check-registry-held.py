@@ -4,7 +4,9 @@
 Copies the SI registry and persona files into a temporary directory and checks:
   1. a status: held file that is unregistered -> check-registry-files.py passes (rc=0);
   2. a status: held file listed in a registry -> check-registry-files.py fails (rc!=0, held-but-registered);
-  3. an active (non-held) file that is unregistered -> check-registry-files.py fails (rc!=0, unregistered-file).
+  3. an active (non-held) file that is unregistered -> check-registry-files.py fails (rc!=0, unregistered-file);
+  4. a */registry.json department missing from the top-level teams -> fails (rc!=0, no-departments);
+  5. an empty department list (no teams, no */registry.json) -> check-registry-files.py fails (rc!=0, no-departments).
 
 Run from repo root: python3 tests/check-registry-held.py
 """
@@ -121,6 +123,29 @@ def main() -> int:
             "unregistered status: active file fails with unregistered-file",
             out,
         )
+
+    # Case 4: department dir not listed in the top-level teams -> FAIL (count mismatch).
+    with tempfile.TemporaryDirectory(prefix="registry-unlisted-") as td:
+        tmp = Path(td)
+        check_path = copy_board(tmp)
+        top = tmp / "systems" / "superintelligence" / "registry.json"
+        meta = json.loads(top.read_text(encoding="utf-8"))
+        meta["teams"].pop("gtm")
+        top.write_text(json.dumps(meta), encoding="utf-8")
+        rc, out = run_check(check_path)
+        expect(rc != 0 and "no-departments" in out, "department missing from top-level teams fails", out)
+
+    # Case 5: empty department list must fail, not print PASS.
+    with tempfile.TemporaryDirectory(prefix="registry-empty-") as td:
+        tmp = Path(td)
+        check_path = tmp / "tests" / "check-registry-files.py"
+        check_path.parent.mkdir(parents=True)
+        shutil.copyfile(CHECK_SRC, check_path)
+        board = tmp / "systems" / "superintelligence"
+        board.mkdir(parents=True)
+        (board / "registry.json").write_text(json.dumps({"teams": {}}), encoding="utf-8")
+        rc, out = run_check(check_path)
+        expect(rc != 0 and "no-departments" in out, "empty department list fails with no-departments", out)
 
     print("check-registry-held:", "all passed" if not failures else f"{failures} failed")
     return 1 if failures else 0

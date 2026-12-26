@@ -16,6 +16,7 @@ done
 # Every agent in the source directory that is not documentation must be linked, and nothing else.
 expected=0
 for agent in "$ROOT/agents"/*.md; do
+  [[ -f "$agent" ]] || continue
   name=$(basename "$agent")
   is_excluded=0
   for ex in "${EXCLUDED[@]}"; do

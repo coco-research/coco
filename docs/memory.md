@@ -296,3 +296,11 @@ macOS, scans the body for matching quotes, backticks and parentheses and can sto
 syntax error on one that has no partner. The Linux CI jobs never saw it and v2.10.0 shipped a
 codex installer that no stock Mac could run.
 **Instead:** `IFS= read -r -d '' x <<'PY' || true`. `tests/check-bash32.sh` guards it.
+
+### Tests that compare two adapters that share a compiler
+
+**Dead end:** aider and generic run the codex compiler, so comparing their `AGENTS.md` files,
+or looking for rule titles and paths that exist, stayed green while `code-quality.mdc` lost
+148 of its 238 body lines.
+**Instead:** compare the output with the source. `tests/check-codex-rules-body.sh` does, line
+by line.

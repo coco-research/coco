@@ -123,6 +123,23 @@ def self_test():
         code, out = run(tmp, SYNC, '--check')
         expect(code == 0, 'sync-counts.py --check exits 0 after restoring .arch/ANALYSIS.md', out)
 
+        # (2c) README architecture diagram line stays in sync (skills + shipped/generated commands)
+        sk, sh, gn = asset_counts['skills']['total'], asset_counts['commands']['shipped'], asset_counts['commands']['generated_si']
+        diag = f'Skills &amp; commands<br/>({sk} skills, {sh} shipped +<br/>{gn} /SI-* commands)'
+        diag_planted = text.replace(diag, f'Skills &amp; commands<br/>({sk - 1} skills, {sh - 1} shipped +<br/>{gn - 1} /SI-* commands)')
+        expect(diag_planted != text, 'README architecture diagram claim found in temp copy')
+        open(readme, 'w').write(diag_planted)
+        diag_line = diag_planted[:diag_planted.index('Skills &amp; commands<br/>')].count('\n') + 1
+        code, out = run(tmp, SYNC, '--check')
+        expect(code == 1 and f'README.md:{diag_line}: skills says {sk - 1}' in out
+               and f'README.md:{diag_line}: commands_shipped says {sh - 1}' in out
+               and f'README.md:{diag_line}: commands_generated says {gn - 1}' in out,
+               'tampered README architecture diagram fails sync-counts.py --check', out)
+        code, out = run(tmp, SYNC)
+        expect(code == 0 and open(readme).read() == text, 'sync-counts.py restores README architecture diagram', out)
+        code, out = run(tmp, SYNC, '--check')
+        expect(code == 0, 'sync-counts.py --check exits 0 after restoring README architecture diagram', out)
+
         # (3) a persona change (15 new gtm) syncs without --site; site files untouched
         before_site, before_frozen = digest(tmp, site), digest(tmp, frozen)
         asset = os.path.join(tmp, 'docs/asset-counts.json')

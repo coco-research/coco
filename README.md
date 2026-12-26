@@ -6,7 +6,7 @@
 
 ### Agent skills, slash commands, and an advisory board of 611 expert personas — right inside your AI coding session.
 
-Coco Super Intelligence is a portable workflow layer for Claude Code, Cursor, Codex, and other AI coding tools (16 install adapters). Use repeatable skills, `/team` pipelines, and phased orchestration to plan, build, review, and ship — or convene a routed expert panel when a hard call needs structured debate. The full repository holds 611 personas across 13 departments, **240 skills**[^installed] and **389 commands** in the full catalog (coco 2.10.0, 2026-12-14), with disk-persistent state so plans and decisions survive every `/clear`. <!-- x-release-please-version-date -->
+Coco Super Intelligence is a portable workflow layer for Claude Code, Cursor, Codex, and other AI coding tools (16 install adapters). Use repeatable skills, `/team` pipelines, and phased orchestration to plan, build, review, and ship — or convene a routed expert panel when a hard call needs structured debate. The full repository holds 611 personas across 13 departments, **240 skills**[^installed] and **389 commands** in the full catalog (coco 2.10.2, 2026-12-26), with disk-persistent state so plans and decisions survive every `/clear`. <!-- x-release-please-version-date -->
 
 Open-core ([Apache-2.0 core](LICENSE) · [proprietary Super Intelligence](systems/superintelligence/LICENSE)) · files and state stay on your machine, your agent keeps its own model provider · no telemetry (optional daily GitHub version check, disable with `COCO_NO_UPDATE_CHECK=1`)
 
@@ -64,7 +64,7 @@ Open-core ([Apache-2.0 core](LICENSE) · [proprietary Super Intelligence](system
 
 Coco is not a new model or a new agent harness — it is Markdown and YAML that installs into the AI coding tool you already run. Prerequisites: `git`, `bash`, Node.js 14+ (for `npx`), and `python3` (generates the `/SI-*` commands).
 
-Install the latest pinned release (`v2.10.0`) into `./coco` and wire it into your coding tool, then open a session and run your first command: <!-- x-release-please-version -->
+Install the latest pinned release (`v2.10.2`) into `./coco` and wire it into your coding tool, then open a session and run your first command: <!-- x-release-please-version -->
 
 ```bash
 # 1. Install from your home folder (clones the pinned release into ~/coco and runs install.sh)
@@ -323,7 +323,7 @@ Routing measured once on the held-out descriptions split (104 labelled prompts, 
 flowchart LR
     A["Coding agent<br/>(Claude Code, Cursor, Codex,<br/>16 adapters)"] --> B["Routed expert panel<br/>(meta_select.py +<br/>registry.json)"]
     B --> C["Deliberation &amp; decision<br/>(16-32 seated personas,<br/>--debate rounds)"]
-    C --> D["Skills &amp; commands<br/>(239 skills, 47 shipped +<br/>342 /SI-* commands)"]
+    C --> D["Skills &amp; commands<br/>(240 skills, 47 shipped +<br/>342 /SI-* commands)"]
     D --> E["Disk-persistent state<br/>(.planning/, .goal.md,<br/>Brain &amp; M0 SQLite)"]
     E -.->|"Survives /clear"| A
 ```

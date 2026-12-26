@@ -461,7 +461,10 @@ generate() {
   for mdc in "$REPO_ROOT/rules/cursor-mdc"/*.mdc; do
     name=$(basename "$mdc" .mdc)
     echo "### $name"
-    awk '/^---$/{f=!f; next} !f' "$mdc" | rewrite_agents_paths
+    # Only the first --- pair is front matter; rule bodies use --- as a horizontal rule.
+    awk 'NR == 1 && /^---$/ { head = 1; next }
+      head { if (/^---$/) head = 0; next }
+      { print }' "$mdc" | rewrite_agents_paths
     echo ""
   done
 }

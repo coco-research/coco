@@ -575,6 +575,7 @@ function leftoverAdapters(dir) {
   if (hermesClaudeHomes().some((c) => readPlain(path.join(c, 'CLAUDE.md')).includes(RULES_MARKER))) notes.add('hermes');
   if (fs.existsSync(path.join(h, '.claude', '.coco', 'manifest.jsonl'))
     || readPlain(path.join(h, '.claude', 'CLAUDE.md')).includes(RULES_MARKER)) notes.add('claude-code');
+  if (readPlain(path.join(h, '.config', 'zed', 'AGENTS.md')).includes(RULES_MARKER)) notes.add('zed');
   const instr = path.join(h, '.copilot', 'instructions');
   if (listDir(instr).some((n) => readPlain(path.join(instr, n)).includes(VSCODE_MARKER))) notes.add('vscode');
   // codex generates SI commands into ~/.coco, which is swept for links only.

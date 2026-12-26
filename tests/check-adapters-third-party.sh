@@ -18,9 +18,9 @@ fail() { echo "FAIL: $*" >&2; exit 1; }
 
 kind_of() {
   case $1 in
-    amazon-q|claude-code|cline|github-copilot-cli|grok|hermes|roo-code|vscode|vscode-continue|windsurf|zed) echo link ;;
+    amazon-q|claude-code|cline|github-copilot-cli|grok|hermes|roo-code|vscode|vscode-continue|windsurf) echo link ;;
     pi-desktop) echo gen ;;
-    aider|codex|cursor|generic) echo none ;;
+    aider|codex|cursor|generic|zed) echo none ;;
     *) fail "adapter $1 is not classified in tests/check-adapters-third-party.sh (add it to kind_of)" ;;
   esac
 }

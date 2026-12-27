@@ -4,6 +4,8 @@
 /// Inclusive-start, exclusive-end byte span in a UTF-8 line.
 pub type Span = (usize, usize);
 
+const INTERNAL_TLDS: [&[u8]; 3] = [b"local", b"internal", b"corp"];
+
 /// Built-in fixed rule labels and native sensitivity flags.
 pub const BUILTIN_RULES: [(&str, bool); 7] = [
     ("secret: pem block header", true),
@@ -118,7 +120,8 @@ pub fn is_high_entropy(tok: &str) -> bool {
 
 /// Strip zero-width characters from `line`, returning per-byte original spans.
 pub fn zw_view(line: &str) -> (String, Vec<Span>) {
-    let (mut out, mut sp) = (String::with_capacity(line.len()), Vec::with_capacity(line.len()));
+    let mut out = String::with_capacity(line.len());
+    let mut sp = Vec::with_capacity(line.len());
     for (i, ch) in line.char_indices() {
         if !is_zero_width(ch) {
             out.push(ch);
@@ -130,7 +133,8 @@ pub fn zw_view(line: &str) -> (String, Vec<Span>) {
 
 /// Strip zero-width characters, trim and collapse whitespace, and fold case (including `ß -> ss`).
 pub fn norm_view(line: &str) -> (String, Vec<Span>) {
-    let (mut out, mut sp) = (String::with_capacity(line.len()), Vec::with_capacity(line.len()));
+    let mut out = String::with_capacity(line.len());
+    let mut sp = Vec::with_capacity(line.len());
     let mut ws: Option<Span> = None;
     for (i, ch) in line.char_indices() {
         let end = i + ch.len_utf8();
@@ -223,7 +227,8 @@ pub fn despace_view(norm: &str, nsp: &[Span]) -> (String, Vec<Span>) {
             }
         }
     }
-    let (mut out, mut sp) = (String::with_capacity(norm.len()), Vec::with_capacity(nsp.len()));
+    let mut out = String::with_capacity(norm.len());
+    let mut sp = Vec::with_capacity(nsp.len());
     for (k, &(ts, te)) in toks.iter().enumerate() {
         out.push_str(&norm[ts..te]);
         sp.extend_from_slice(&nsp[ts..te]);
@@ -237,7 +242,11 @@ pub fn despace_view(norm: &str, nsp: &[Span]) -> (String, Vec<Span>) {
 
 /// Find PEM key block header spans (`-----BEGIN ... KEY-----`).
 pub fn find_pem(s: &str, ci: bool) -> Vec<Span> {
-    let (pre, suf) = if ci { ("-----begin ", " key-----") } else { ("-----BEGIN ", " KEY-----") };
+    let (pre, suf) = if ci {
+        ("-----begin ", " key-----")
+    } else {
+        ("-----BEGIN ", " KEY-----")
+    };
     let (mut out, mut next) = (Vec::new(), 0);
     for (i, _) in s.match_indices(pre) {
         if i < next {
@@ -279,7 +288,9 @@ pub fn find_word_secrets(s: &str, ci: bool) -> (Vec<Span>, Vec<Span>) {
         if tok.len() == 20 {
             let (h, t) = tok.as_bytes().split_at(4);
             let h_ok = h.iter().all(|&c| ascii_alpha(c, ci, true));
-            let t_ok = t.iter().all(|&c| ascii_alpha(c, ci, true) || c.is_ascii_digit());
+            let t_ok = t
+                .iter()
+                .all(|&c| ascii_alpha(c, ci, true) || c.is_ascii_digit());
             if h_ok && t_ok && t.iter().any(u8::is_ascii_digit) {
                 keys.push((st, en));
             }
@@ -405,9 +416,7 @@ pub fn find_hosts(s: &str, ci: bool) -> Vec<Span> {
                     cur += 1;
                 }
                 let lbl = &b[ls..cur];
-                let ok = [b"local".as_slice(), b"internal".as_slice(), b"corp".as_slice()]
-                    .iter()
-                    .any(|t| eq_bytes(lbl, t, ci));
+                let ok = INTERNAL_TLDS.iter().any(|t| eq_bytes(lbl, t, ci));
                 if ls > st && is_word_boundary(s, cur) && ok {
                     best = Some(cur);
                 }
@@ -479,11 +488,16 @@ mod tests {
         let wp = "W: D:\\Homes\\fixture-user\\workspace\\config.json";
         assert_eq!(slice(wp, &find_win_paths(wp, false)), [&wp[3..]]);
         let em = "E: fixture@example.invalid. and a@b.invalid";
-        assert_eq!(slice(em, &find_emails(em)), ["fixture@example.invalid", "a@b.invalid"]);
+        let em_hits = slice(em, &find_emails(em));
+        assert_eq!(em_hits, ["fixture@example.invalid", "a@b.invalid"]);
         let hs = "H: metrics.staging.standin.internal foo..bar.corp a.local.internal";
         assert_eq!(
             slice(hs, &find_hosts(hs, false)),
-            ["metrics.staging.standin.internal", "bar.corp", "a.local.internal"]
+            [
+                "metrics.staging.standin.internal",
+                "bar.corp",
+                "a.local.internal"
+            ]
         );
         let ent = "R: 9fK3mP8xQ2vL7nR4tW6yZ1cB5hJ0dS8u";
         assert_eq!(slice(ent, &find_entropy(ent)), [&ent[3..]]);
@@ -504,7 +518,8 @@ mod tests {
         let sp_line = "Mail: user @ example . invalid Host: metrics . prod . standin . internal";
         let (n, sp) = norm_view(sp_line);
         let (d, dsp) = despace_view(&n, &sp);
-        assert_eq!(orig(sp_line, &dsp, find_emails(&d)[0]), "user @ example . invalid");
+        let email_hit = orig(sp_line, &dsp, find_emails(&d)[0]);
+        assert_eq!(email_hit, "user @ example . invalid");
         let host_hit = orig(sp_line, &dsp, find_hosts(&d, true)[0]);
         assert_eq!(host_hit, "metrics . prod . standin . internal");
 
@@ -512,7 +527,8 @@ mod tests {
         let tok_sp = format!("T: {tok_raw} (k3)");
         let (tn, tsp) = norm_view(&tok_sp);
         let (td, tdsp) = despace_view(&tn, &tsp);
-        assert_eq!(orig(&tok_sp, &tdsp, find_word_secrets(&td, true).0[0]), tok_raw);
+        let tok_hit = orig(&tok_sp, &tdsp, find_word_secrets(&td, true).0[0]);
+        assert_eq!(tok_hit, tok_raw);
 
         let (wn, wsp) = norm_view("W: d : \\ homes \\ u \\ config.json");
         assert_eq!(find_win_paths(&despace_view(&wn, &wsp).0, true).len(), 1);

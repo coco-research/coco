@@ -289,23 +289,26 @@ pub fn find_word_secrets(s: &str, ci: bool) -> (Vec<Span>, Vec<Span>) {
     (pref, keys)
 }
 
-/// Find Unix machine home paths (`/[A-Z][a-z]{4}/<user>/<rest>`) with boundary prefix excluded.
+/// Find Unix home paths (`/[A-Z][a-z]{4}/<user>/<rest>` or `/home/<user>/<rest>`).
 pub fn find_unix_paths(s: &str, ci: bool) -> Vec<Span> {
     let (mut out, b, mut next) = (Vec::new(), s.as_bytes(), 0);
     for (i, _) in s.match_indices('/') {
-        let ok_prev = i == 0
-            || s[..i]
-                .chars()
-                .next_back()
-                .is_some_and(|c| c.is_whitespace() || "\"'(=".contains(c));
-        if i < next || !ok_prev || i + 7 > b.len() {
+        let file_ok = i >= 7 && eq_bytes(&b[i - 7..i], b"file://", ci);
+        let after_file = file_ok && !s[..i - 7].ends_with(char::is_alphanumeric);
+        let prev_path = s[..i]
+            .ends_with(|c: char| c.is_alphanumeric() || matches!(c, '.' | '_' | '-' | '/'));
+        if i < next || (prev_path && !after_file) {
             continue;
         }
-        if b[i + 6] != b'/' || !five_dir(&b[i + 1..i + 6], ci) {
+        let user_st = if i + 7 <= b.len() && b[i + 6] == b'/' && five_dir(&b[i + 1..i + 6], ci) {
+            i + 7
+        } else if i + 6 <= b.len() && b[i + 5] == b'/' && eq_bytes(&b[i + 1..i + 5], b"home", ci) {
+            i + 6
+        } else {
             continue;
-        }
-        let j = take_while(b, i + 7, is_path_seg);
-        if j > i + 7 && j < b.len() && b[j] == b'/' {
+        };
+        let j = take_while(b, user_st, is_path_seg);
+        if j > user_st && j < b.len() && b[j] == b'/' {
             let k = take_while(b, j + 1, |c| is_path_seg(c) || c == b'/');
             if k > j + 1 {
                 out.push((i, k));

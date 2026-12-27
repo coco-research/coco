@@ -1,6 +1,7 @@
 //! Offline, read-only publish safety scanner engine (stdlib only).
 #![forbid(unsafe_code)]
 
+pub mod cli;
 pub mod scan;
 
 use std::collections::BTreeMap;

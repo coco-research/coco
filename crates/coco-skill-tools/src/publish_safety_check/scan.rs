@@ -295,8 +295,8 @@ pub fn find_unix_paths(s: &str, ci: bool) -> Vec<Span> {
     for (i, _) in s.match_indices('/') {
         let file_ok = i >= 7 && eq_bytes(&b[i - 7..i], b"file://", ci);
         let after_file = file_ok && !s[..i - 7].ends_with(char::is_alphanumeric);
-        let prev_path = s[..i]
-            .ends_with(|c: char| c.is_alphanumeric() || matches!(c, '.' | '_' | '-' | '/'));
+        let prev_path =
+            s[..i].ends_with(|c: char| c.is_alphanumeric() || matches!(c, '.' | '_' | '-' | '/'));
         if i < next || (prev_path && !after_file) {
             continue;
         }

@@ -505,7 +505,8 @@ mod tests {
         let (n, sp) = norm_view(sp_line);
         let (d, dsp) = despace_view(&n, &sp);
         assert_eq!(orig(sp_line, &dsp, find_emails(&d)[0]), "user @ example . invalid");
-        assert_eq!(orig(sp_line, &dsp, find_hosts(&d, true)[0]), "metrics . prod . standin . internal");
+        let host_hit = orig(sp_line, &dsp, find_hosts(&d, true)[0]);
+        assert_eq!(host_hit, "metrics . prod . standin . internal");
 
         let tok_raw = "t o k _ 0 0 0 0 1 1 1 1 2 2 2 2 3 3 3 3 4 4 4 4";
         let tok_sp = format!("T: {tok_raw} (k3)");

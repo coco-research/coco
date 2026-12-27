@@ -9,8 +9,8 @@ use std::io;
 use std::path::Path;
 
 use self::scan::{
-    despace_view, find_emails, find_entropy, find_hosts, find_pem, find_unix_paths,
-    find_win_paths, find_word_secrets, is_zero_width, norm_view, zw_view, Span, BUILTIN_RULES,
+    despace_view, find_emails, find_entropy, find_hosts, find_pem, find_unix_paths, find_win_paths,
+    find_word_secrets, is_zero_width, norm_view, zw_view, Span, BUILTIN_RULES,
 };
 
 type OptSpan = (Option<usize>, Option<usize>);
@@ -467,7 +467,8 @@ mod tests {
     fn overlaps_nested_counts_boundary_trim_and_same_span_ids() {
         let bl = "STANDIN\nSTANDIN-TERM-A\nZETA\nPRE_\nSTANDIN-CODE-4821\nSTANDIN-CODE-4821\n";
         let entries = load_entries("overlap", bl);
-        let (tok_a, tok_b, ur) = ("tok_00001111222233334444", "tok_55556666777788889999", "Users");
+        let (tok_a, tok_b) = ("tok_00001111222233334444", "tok_55556666777788889999");
+        let ur = "Users";
         let ent = "9fK3mP8xQ2vL7nR4tW6yZ1cB5hJ0dS8u";
         let sample = format!(
             "PathA: /{ur}/u/{tok_a}/c.json\nMailA: {tok_a}@example.invalid\n\
@@ -499,8 +500,8 @@ mod tests {
         ] {
             assert!(report.contains(row), "missing {row}:\n{report}");
         }
-        let same = report.matches("| 13 | STAN**** | project blocklist |").count();
-        assert_eq!(same, 2);
+        let same_row = "| 13 | STAN**** | project blocklist |";
+        assert_eq!(report.matches(same_row).count(), 2);
         let on = |ln: usize| hits.iter().filter(|h| h.line == ln).count();
         assert_eq!((on(7), on(8), on(9), on(10), on(11)), (2, 2, 3, 2, 2));
         let red = build_redacted_copy(&sample, &hits);

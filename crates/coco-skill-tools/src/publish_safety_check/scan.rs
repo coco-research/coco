@@ -75,10 +75,6 @@ fn ascii_runs(s: &str, p: fn(u8) -> bool) -> Vec<Span> {
     out
 }
 
-fn five_dir(b: &[u8], ci: bool) -> bool {
-    ascii_alpha(b[0], ci, true) && b[1..].iter().all(|&c| ascii_alpha(c, ci, false))
-}
-
 /// Return `true` if `tok` meets high-entropy secret thresholds (excluding hex digests and UUIDs).
 pub fn is_high_entropy(tok: &str) -> bool {
     let b = tok.as_bytes();
@@ -289,7 +285,7 @@ pub fn find_word_secrets(s: &str, ci: bool) -> (Vec<Span>, Vec<Span>) {
     (pref, keys)
 }
 
-/// Find Unix home paths (`/[A-Z][a-z]{4}/<user>/<rest>` or `/home/<user>/<rest>`).
+/// Find Unix home paths (5-letter macOS home root or Linux `/home/<user>/<rest>`).
 pub fn find_unix_paths(s: &str, ci: bool) -> Vec<Span> {
     let (mut out, b, mut next) = (Vec::new(), s.as_bytes(), 0);
     for (i, _) in s.match_indices('/') {
@@ -300,7 +296,10 @@ pub fn find_unix_paths(s: &str, ci: bool) -> Vec<Span> {
         if i < next || (prev_path && !after_file) {
             continue;
         }
-        let user_st = if i + 7 <= b.len() && b[i + 6] == b'/' && five_dir(&b[i + 1..i + 6], ci) {
+        let user_st = if i + 7 <= b.len()
+            && b[i + 6] == b'/'
+            && eq_bytes(&b[i + 1..i + 6], b"Users", ci)
+        {
             i + 7
         } else if i + 6 <= b.len() && b[i + 5] == b'/' && eq_bytes(&b[i + 1..i + 5], b"home", ci) {
             i + 6
@@ -319,7 +318,7 @@ pub fn find_unix_paths(s: &str, ci: bool) -> Vec<Span> {
     out
 }
 
-/// Find Windows machine home paths (`<Drive>:\[A-Z][a-z]{4}\<user>\<rest>`).
+/// Find Windows machine home paths (`<Drive>:\<Users>\<user>\<rest>`).
 pub fn find_win_paths(s: &str, ci: bool) -> Vec<Span> {
     let (mut out, b, mut next) = (Vec::new(), s.as_bytes(), 0);
     for (c, _) in s.match_indices(":\\") {
@@ -327,7 +326,7 @@ pub fn find_win_paths(s: &str, ci: bool) -> Vec<Span> {
             continue;
         }
         let i = c - 1;
-        if i + 9 >= b.len() || b[i + 8] != b'\\' || !five_dir(&b[i + 3..i + 8], ci) {
+        if i + 9 >= b.len() || b[i + 8] != b'\\' || !eq_bytes(&b[i + 3..i + 8], b"Users", ci) {
             continue;
         }
         let j = take_while(b, i + 9, is_path_seg);
@@ -471,10 +470,11 @@ mod tests {
         let (p, k) = find_word_secrets(tok, false);
         assert_eq!(slice(tok, &p), ["tok_00001111222233334444"]);
         assert_eq!(slice(tok, &k), ["STND1111222233334444"]);
-        let up = "path=/Homes/fixture-user/workspace/config.json";
-        assert_eq!(slice(up, &find_unix_paths(up, false)), [&up[5..]]);
-        let wp = "W: D:\\Homes\\fixture-user\\workspace\\config.json";
-        assert_eq!(slice(wp, &find_win_paths(wp, false)), [&wp[3..]]);
+        let ur = "Users";
+        let up = format!("path=/{ur}/fixture-user/workspace/config.json");
+        assert_eq!(slice(&up, &find_unix_paths(&up, false)), [&up[5..]]);
+        let wp = format!("W: D:\\{ur}\\fixture-user\\workspace\\config.json");
+        assert_eq!(slice(&wp, &find_win_paths(&wp, false)), [&wp[3..]]);
         let em = "E: fixture@example.invalid. and a@b.invalid";
         let em_hits = slice(em, &find_emails(em));
         assert_eq!(em_hits, ["fixture@example.invalid", "a@b.invalid"]);
@@ -487,8 +487,8 @@ mod tests {
 
     #[test]
     fn unix_paths_match_delimiters_file_urls_and_linux_home_not_urls_or_rel() {
-        let paths = ["/Homes/u/app/f", "/home/u/app/f"];
-        for p in paths {
+        let up = format!("/{}/u/app/f", "Users");
+        for p in [up.as_str(), "/home/u/app/f"] {
             for (l, r) in [
                 ("`", "`"),
                 ("path:", ""),
@@ -505,8 +505,11 @@ mod tests {
                 assert!(find_unix_paths(&s, false).is_empty(), "{s}");
             }
         }
+        assert_eq!(find_unix_paths(&format!("/{}/u/a", "users"), true).len(), 1);
         assert_eq!(find_unix_paths("/HOME/u/app/f", true).len(), 1);
-        assert!(find_unix_paths("/docs/u/app/f", false).is_empty());
+        for q in ["/docs/u/a", "/tools/u/a", "/audio/u/a", "/admin/u/a"] {
+            assert!(find_unix_paths(q, true).is_empty(), "{q}");
+        }
     }
 
     #[test]
@@ -532,7 +535,7 @@ mod tests {
         let (td, tdsp) = despace_view(&tn, &tsp);
         let tok_hit = orig(&tok_sp, &tdsp, find_word_secrets(&td, true).0[0]);
         assert_eq!(tok_hit, tok_raw);
-        let (wn, wsp) = norm_view("W: d : \\ homes \\ u \\ config.json");
+        let (wn, wsp) = norm_view("W: d : \\ u s e r s \\ u \\ config.json");
         assert_eq!(find_win_paths(&despace_view(&wn, &wsp).0, true).len(), 1);
     }
 }

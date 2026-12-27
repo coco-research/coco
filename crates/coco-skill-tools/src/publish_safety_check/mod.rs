@@ -465,7 +465,7 @@ mod tests {
 
     #[test]
     fn overlaps_nested_counts_boundary_trim_and_same_span_ids() {
-        let bl = "STANDIN\nSTANDIN-TERM-A\nZETA\nPRE_\nSTANDIN-CODE-4821\nSTANDIN-CODE-4821\n";
+        let bl = "STANDIN\nSTANDIN-TERM-A\nZETA\nP9_\nDUP-CODE-4821\nDUP-CODE-4821\n";
         let entries = load_entries("overlap", bl);
         let (tok_a, tok_b) = ("tok_00001111222233334444", "tok_55556666777788889999");
         let ur = "Users";
@@ -476,15 +476,15 @@ mod tests {
              MailC: {ent}@example.invalid\nDisjoint: /{ur}/u/ok.txt and {tok_a}\n\
              Dup: user@example.invalid and user@example.invalid\n\
              Two: {tok_a} and {tok_b}\nPartA: STANDIN-TERM-A_{ent} (k1)\n\
-             PartB: PRE_{ent} (k2)\nNested: STANDIN-TERM-A\n\
-             Delim: `/home/u/f` and path=/{ur}/u/f\nSame: STANDIN-CODE-4821\n"
+             PartB: P9_{ent} (k2)\nNested: STANDIN-TERM-A\n\
+             Delim: `/home/u/f` and path=/{ur}/u/f\nSame: DUP-CODE-4821\n"
         );
         let hits = scan_text(&sample, &entries);
         let report = format_report(&hits);
-        for s in [tok_a, tok_b, ent, "ZETA", "PRE_"] {
+        for s in [tok_a, tok_b, ent, "ZETA", "P9_"] {
             assert!(!report.contains(s));
         }
-        for s in ["STANDIN-TERM-A", "STANDIN-CODE-4821"] {
+        for s in ["STANDIN-TERM-A", "DUP-CODE-4821"] {
             assert!(!report.contains(s));
         }
         assert!(report.contains(&format!("/{ur}/u/ok.txt")));
@@ -500,7 +500,7 @@ mod tests {
         ] {
             assert!(report.contains(row), "missing {row}:\n{report}");
         }
-        let same_row = "| 13 | STAN**** | project blocklist |";
+        let same_row = "| 13 | DUP-**** | project blocklist |";
         assert_eq!(report.matches(same_row).count(), 2);
         let on = |ln: usize| hits.iter().filter(|h| h.line == ln).count();
         assert_eq!((on(7), on(8), on(9), on(10), on(11)), (2, 2, 3, 2, 2));

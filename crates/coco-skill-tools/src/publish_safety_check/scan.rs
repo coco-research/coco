@@ -19,10 +19,7 @@ pub const BUILTIN_RULES: [(&str, bool); 7] = [
 
 /// Return `true` if `c` is a zero-width or soft-hyphen character stripped during normalization.
 pub fn is_zero_width(c: char) -> bool {
-    matches!(
-        c,
-        '\u{200b}' | '\u{200c}' | '\u{200d}' | '\u{2060}' | '\u{feff}' | '\u{00ad}'
-    )
+    "\u{200b}\u{200c}\u{200d}\u{2060}\u{feff}\u{00ad}".contains(c)
 }
 
 fn is_word(c: char) -> bool {
@@ -88,11 +85,8 @@ pub fn is_high_entropy(tok: &str) -> bool {
     let is_hex = (32..=64).contains(&b.len()) && b.iter().all(u8::is_ascii_hexdigit);
     let is_uuid = b.len() == 36
         && b.iter().enumerate().all(|(i, &c)| {
-            if matches!(i, 8 | 13 | 18 | 23) {
-                c == b'-'
-            } else {
-                c.is_ascii_hexdigit()
-            }
+            let dash = matches!(i, 8 | 13 | 18 | 23);
+            (dash && c == b'-') || (!dash && c.is_ascii_hexdigit())
         });
     let classes = usize::from(b.iter().any(u8::is_ascii_lowercase))
         + usize::from(b.iter().any(u8::is_ascii_uppercase))
@@ -106,15 +100,11 @@ pub fn is_high_entropy(tok: &str) -> bool {
             counts[c as usize] += 1;
         }
     }
-    let len = b.len() as f64;
-    let ent: f64 = counts
-        .iter()
-        .filter(|&&c| c > 0)
-        .map(|&c| {
-            let p = f64::from(c) / len;
-            -p * p.log2()
-        })
-        .sum();
+    let mut ent = 0.0;
+    for &c in counts.iter().filter(|&&c| c > 0) {
+        let p = f64::from(c) / b.len() as f64;
+        ent -= p * p.log2();
+    }
     ent >= 3.8
 }
 
@@ -360,10 +350,7 @@ pub fn find_emails(s: &str) -> Vec<Span> {
             continue;
         }
         let mut st = i;
-        while st > min_st
-            && (b[st - 1].is_ascii_alphanumeric()
-                || matches!(b[st - 1], b'.' | b'_' | b'%' | b'+' | b'-'))
-        {
+        while st > min_st && (is_path_seg(b[st - 1]) || matches!(b[st - 1], b'%' | b'+')) {
             st -= 1;
         }
         while st < i && !is_word_boundary(s, st) {
@@ -412,9 +399,7 @@ pub fn find_hosts(s: &str, ci: bool) -> Vec<Span> {
             let (mut best, mut cur) = (None, st);
             while cur < i {
                 let ls = cur;
-                while cur < i && b[cur] != b'.' {
-                    cur += 1;
-                }
+                cur = take_while(&b[..i], cur, |c| c != b'.');
                 let lbl = &b[ls..cur];
                 let ok = INTERNAL_TLDS.iter().any(|t| eq_bytes(lbl, t, ci));
                 if ls > st && is_word_boundary(s, cur) && ok {
@@ -490,17 +475,35 @@ mod tests {
         let em = "E: fixture@example.invalid. and a@b.invalid";
         let em_hits = slice(em, &find_emails(em));
         assert_eq!(em_hits, ["fixture@example.invalid", "a@b.invalid"]);
-        let hs = "H: metrics.staging.standin.internal foo..bar.corp a.local.internal";
-        assert_eq!(
-            slice(hs, &find_hosts(hs, false)),
-            [
-                "metrics.staging.standin.internal",
-                "bar.corp",
-                "a.local.internal"
-            ]
-        );
+        let hs = "H: m.s.internal foo..bar.corp a.local.internal";
+        let hs_hits = slice(hs, &find_hosts(hs, false));
+        assert_eq!(hs_hits, ["m.s.internal", "bar.corp", "a.local.internal"]);
         let ent = "R: 9fK3mP8xQ2vL7nR4tW6yZ1cB5hJ0dS8u";
         assert_eq!(slice(ent, &find_entropy(ent)), [&ent[3..]]);
+    }
+
+    #[test]
+    fn unix_paths_match_delimiters_file_urls_and_linux_home_not_urls_or_rel() {
+        let paths = ["/Homes/u/app/f", "/home/u/app/f"];
+        for p in paths {
+            for (l, r) in [
+                ("`", "`"),
+                ("path:", ""),
+                ("[", "]"),
+                ("<", ">"),
+                ("a,", ""),
+                ("file://", ""),
+            ] {
+                let s = format!("{l}{p}{r}");
+                assert_eq!(slice(&s, &find_unix_paths(&s, false)), [p], "{s}");
+            }
+            for pre in ["https://example.com", "https://", "src"] {
+                let s = format!("{pre}{p}");
+                assert!(find_unix_paths(&s, false).is_empty(), "{s}");
+            }
+        }
+        assert_eq!(find_unix_paths("/HOME/u/app/f", true).len(), 1);
+        assert!(find_unix_paths("/docs/u/app/f", false).is_empty());
     }
 
     #[test]
@@ -509,12 +512,10 @@ mod tests {
         let zw_line = format!("Rand: {zw_raw} (k1)");
         let (zw, zsp) = zw_view(&zw_line);
         assert_eq!(orig(&zw_line, &zsp, find_entropy(&zw)[0]), zw_raw);
-
         let sharp = "Unicode: Straße-Term (k2)";
         let (ns, nsp) = norm_view(sharp);
         let pos = ns.find("strasse-term").unwrap();
         assert_eq!(orig(sharp, &nsp, (pos, pos + 12)), "Straße-Term");
-
         let sp_line = "Mail: user @ example . invalid Host: metrics . prod . standin . internal";
         let (n, sp) = norm_view(sp_line);
         let (d, dsp) = despace_view(&n, &sp);
@@ -522,14 +523,12 @@ mod tests {
         assert_eq!(email_hit, "user @ example . invalid");
         let host_hit = orig(sp_line, &dsp, find_hosts(&d, true)[0]);
         assert_eq!(host_hit, "metrics . prod . standin . internal");
-
         let tok_raw = "t o k _ 0 0 0 0 1 1 1 1 2 2 2 2 3 3 3 3 4 4 4 4";
         let tok_sp = format!("T: {tok_raw} (k3)");
         let (tn, tsp) = norm_view(&tok_sp);
         let (td, tdsp) = despace_view(&tn, &tsp);
         let tok_hit = orig(&tok_sp, &tdsp, find_word_secrets(&td, true).0[0]);
         assert_eq!(tok_hit, tok_raw);
-
         let (wn, wsp) = norm_view("W: d : \\ homes \\ u \\ config.json");
         assert_eq!(find_win_paths(&despace_view(&wn, &wsp).0, true).len(), 1);
     }

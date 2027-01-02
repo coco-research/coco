@@ -1,8 +1,11 @@
-//! Native Rust helper subcommands for Coco skills (`wcag-contrast`, `run-budget`, `lint-exit-criteria`, etc.).
+//! Native Rust helper subcommands for Coco skills (`wcag-contrast`, `run-budget`, `run`, `out`, `lint-exit-criteria`).
 #![forbid(unsafe_code)]
 
 pub mod exit_criteria;
+pub mod offload;
+pub mod pr_split;
 pub mod publish_safety_check;
+pub mod review_pin;
 pub mod run_budget;
 pub mod wcag_contrast;
 
@@ -12,6 +15,8 @@ usage: coco-skill-tools <subcommand> [args...]
 subcommands:
   wcag-contrast <fg> <bg> [--json]
   run-budget [--project-root <dir>]
+  run [--out-dir <dir>] [--summary-lines <N>] -- <cmd> [args...]
+  out [--out-dir <dir>] <grep <id> <pat> | lines <id> <from> <to> | list | clean>
   lint-exit-criteria <path-or-dir> [--json]";
 
 /// Structured result produced by dispatching a CLI subcommand.
@@ -54,6 +59,20 @@ impl CliOutput {
     }
 }
 
+/// Resolve an optional executable basename alias from `argv[0]` to its subcommand name.
+pub fn alias_subcommand(program_name: &str) -> Option<&'static str> {
+    let file_name = std::path::Path::new(program_name)
+        .file_name()
+        .and_then(|name| name.to_str())?;
+    #[cfg(windows)]
+    let file_name = file_name.strip_suffix(".exe").unwrap_or(file_name);
+    match file_name {
+        "coco-run" => Some("run"),
+        "coco-out" => Some("out"),
+        _ => None,
+    }
+}
+
 /// Dispatch CLI arguments and raw stdin bytes to the requested subcommand.
 pub fn dispatch(args: &[String], stdin: &[u8]) -> CliOutput {
     let Some((first, rest)) = args.split_first() else {
@@ -72,6 +91,8 @@ pub fn dispatch(args: &[String], stdin: &[u8]) -> CliOutput {
             Err(stderr) => CliOutput::error(stderr),
         },
         "run-budget" => run_budget::run_cli(rest, stdin),
+        "run" => offload::run_command(rest),
+        "out" => offload::out_command(rest),
         "lint-exit-criteria" => exit_criteria::run_cli(rest),
         other => CliOutput::error(format!("unknown subcommand: {other}\n{USAGE}")),
     }
@@ -107,7 +128,12 @@ mod tests {
         let help = run_cli(&owned_args(&["--help"])).unwrap();
         assert!(help.contains("wcag-contrast"));
         assert!(help.contains("run-budget"));
+        assert!(help.contains("run [--out-dir <dir>]"));
+        assert!(help.contains("out [--out-dir <dir>]"));
         assert!(help.contains("lint-exit-criteria"));
+        assert_eq!(alias_subcommand("coco-run"), Some("run"));
+        assert_eq!(alias_subcommand("/usr/local/bin/coco-out"), Some("out"));
+        assert_eq!(alias_subcommand("coco-skill-tools"), None);
         assert!(run_cli(&owned_args(&["--version"]))
             .unwrap()
             .contains("coco-core"));

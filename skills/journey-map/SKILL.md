@@ -1,12 +1,6 @@
 ---
 name: journey-map
-description: >
-  Loads full context for a React Flow (@xyflow/react) user journey mapping
-  project. Use when working on, extending, debugging, or building features for
-  the journey map tool. Triggers on: "journey map project", "open journey map",
-  "work on journey map", "build user journey", "react flow journey project",
-  "journey-map app", or any request to add features like swimlanes,
-  emotion curves, persona nodes, touchpoints, or pain point markers.
+description: "Loads full context for a React Flow (@xyflow/react) user journey mapping project. Use when working on, extending, debugging, or building features for the journey map tool. Triggers on: \"journey map project\", \"open journey map\", \"work on journey map\", \"build user journey\", \"react flow journey project\", \"journey-map app\", or any request to add features like swimlanes, emotion curves, persona nodes, touchpoints, or pain point markers."
 domain: design
 ---
 

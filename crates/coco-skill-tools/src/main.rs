@@ -1,7 +1,7 @@
 //! CLI entry point for `coco-skill-tools`.
 #![forbid(unsafe_code)]
 
-use std::io::{self, Read};
+use std::io::{self, Read, Write};
 use std::process::ExitCode;
 
 fn read_bounded_stdin() -> io::Result<Vec<u8>> {
@@ -14,8 +14,29 @@ fn read_bounded_stdin() -> io::Result<Vec<u8>> {
     Ok(buffer)
 }
 
+fn write_stream(mut stream: impl Write, prefix: &[u8], text: &str) {
+    if text.is_empty() {
+        return;
+    }
+    if !prefix.is_empty() {
+        let _ = stream.write_all(prefix);
+    }
+    let _ = stream.write_all(text.as_bytes());
+    if !text.ends_with('\n') {
+        let _ = stream.write_all(b"\n");
+    }
+    let _ = stream.flush();
+}
+
 fn main() -> ExitCode {
-    let args: Vec<String> = std::env::args().skip(1).collect();
+    let mut raw_args = std::env::args();
+    let program_name = raw_args.next().unwrap_or_default();
+    let mut args: Vec<String> = Vec::new();
+    if let Some(subcommand) = coco_skill_tools::alias_subcommand(&program_name) {
+        args.push(subcommand.to_owned());
+    }
+    args.extend(raw_args);
+
     let stdin_bytes = if coco_skill_tools::run_budget::should_read_stdin(&args) {
         match read_bounded_stdin() {
             Ok(bytes) => bytes,
@@ -29,11 +50,7 @@ fn main() -> ExitCode {
     };
 
     let output = coco_skill_tools::dispatch(&args, &stdin_bytes);
-    if !output.stdout.is_empty() {
-        println!("{}", output.stdout);
-    }
-    if !output.stderr.is_empty() {
-        eprintln!("error: {}", output.stderr);
-    }
+    write_stream(io::stdout().lock(), b"", &output.stdout);
+    write_stream(io::stderr().lock(), b"error: ", &output.stderr);
     ExitCode::from(output.exit_code)
 }

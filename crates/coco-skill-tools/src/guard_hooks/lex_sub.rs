@@ -1,12 +1,12 @@
 //! Quote, substitution, arithmetic, and heredoc scanner methods for `guard_hooks::lex` (stdlib only).
+//! Known limit: bash 3.2 does not parse heredocs inside $(...) and ends at the first unbalanced ')' in heredoc text; this scanner follows bash 5 and zsh to avoid false blocks on commit messages containing '1)'.
 #![forbid(unsafe_code)]
 
+use crate::guard_hooks::lex_cmd::is_heredoc_delim_stop;
 pub use crate::guard_hooks::lex_cmd::PendingHeredoc;
-use crate::guard_hooks::lex_cmd::{
-    has_odd_trailing_backslashes, is_heredoc_delim_stop, matches_heredoc_delimiter, CmdTracker,
-};
 use crate::guard_hooks::lex_core::{is_var_start, ParseError};
 pub use crate::guard_hooks::lex_cursor::{ParamPart, Scanner};
+use crate::guard_hooks::lex_sub_state::{Redir, SubWordState};
 
 impl<'a> Scanner<'a> {
     /// Scan `$` followed by `'`, `((`, `(`, or `{` after line continuations.
@@ -29,15 +29,12 @@ impl<'a> Scanner<'a> {
                 self.pos += 1;
                 Ok(Some((self.scan_ansi_c()?, false)))
             }
+            Some(b'[') => Err(ParseError::UnclosedSubstitution { opener: "$[" }),
             Some(b'(') => {
                 self.skip_line_conts();
                 self.pos += 1;
-                let after_first = self.pos;
                 if self.eat_after_cont(b'(') {
-                    if let Some(arith) = self.try_read_arith_speculative("$((", record)? {
-                        return Ok(Some((arith, true)));
-                    }
-                    self.pos = after_first;
+                    return Ok(Some((self.read_arith(record)?, true)));
                 }
                 Ok(Some((self.read_sub("$(", record)?, true)))
             }
@@ -179,10 +176,24 @@ impl<'a> Scanner<'a> {
     /// Scan balanced `$(( ... ))` arithmetic expansion starting immediately after `$((`.
     ///
     /// Does not push the arithmetic expression itself to `nested`, while still scanning inner
-    /// `$(...)`, `` `...` ``, and `${...}` expansions and enforcing cumulative depth.
+    /// `$(...)`, `` `...` ``, and `${...}` expansions and enforcing cumulative depth. Refuses any
+    /// `$((` that does not close as arithmetic so callers write `$( (` with a blank.
     pub fn read_arith(&mut self, record: bool) -> Result<String, ParseError> {
-        self.try_read_arith("$((", record)?
-            .ok_or(ParseError::UnclosedSubstitution { opener: "$((" })
+        match self.try_read_arith("$((", record) {
+            Ok(Some(arith)) => Ok(arith),
+            Err(
+                err @ ParseError::UnclosedSubstitution {
+                    opener: "case" | "${ " | "${|" | "$[",
+                },
+            ) => Err(err),
+            Ok(None)
+            | Err(ParseError::UnclosedQuote { .. } | ParseError::UnclosedSubstitution { .. }) => {
+                Err(ParseError::UnclosedSubstitution {
+                    opener: "$(( (write $( ( with a blank)",
+                })
+            }
+            Err(err) => Err(err),
+        }
     }
 
     fn scan_arith_single_quote(&mut self, record: bool) -> Result<(), ParseError> {
@@ -203,45 +214,13 @@ impl<'a> Scanner<'a> {
         Err(ParseError::UnclosedQuote { kind: '\'' })
     }
 
-    fn try_read_arith_speculative(
-        &mut self,
-        opener: &'static str,
-        record: bool,
-    ) -> Result<Option<String>, ParseError> {
-        let saved_depth = self.cur_depth;
-        let saved_nested = self.nested.len();
-        match self.try_read_arith(opener, record) {
-            Ok(Some(arith)) => Ok(Some(arith)),
-            Err(
-                err @ ParseError::UnclosedSubstitution {
-                    opener: "case" | "${ " | "${|",
-                },
-            ) => {
-                self.cur_depth = saved_depth;
-                self.nested.truncate(saved_nested);
-                Err(err)
-            }
-            Ok(None)
-            | Err(ParseError::UnclosedQuote { .. } | ParseError::UnclosedSubstitution { .. }) => {
-                self.cur_depth = saved_depth;
-                self.nested.truncate(saved_nested);
-                Ok(None)
-            }
-            Err(err) => {
-                self.cur_depth = saved_depth;
-                self.nested.truncate(saved_nested);
-                Err(err)
-            }
-        }
-    }
-
     fn try_read_arith(
         &mut self,
         opener: &'static str,
         record: bool,
     ) -> Result<Option<String>, ParseError> {
         self.with_depth(|sc| {
-            let (start, mut pdepth) = (sc.pos, 2usize);
+            let (start, mut pdepth, mut bracket_depth) = (sc.pos, 2usize, 0usize);
             while let Some(b) = sc.next_byte() {
                 match b {
                     b'\\' => {
@@ -259,6 +238,13 @@ impl<'a> Scanner<'a> {
                     b'$' => {
                         let _ = sc.scan_dollar_compound(true, false, record)?;
                     }
+                    b'[' => bracket_depth += 1,
+                    b']' => {
+                        if bracket_depth == 0 {
+                            return Ok(None);
+                        }
+                        bracket_depth -= 1;
+                    }
                     b'(' => {
                         pdepth += 1;
                         sc.enter_depth()?;
@@ -267,7 +253,7 @@ impl<'a> Scanner<'a> {
                         pdepth -= 1;
                         if pdepth == 1 {
                             let close_pos = sc.pos - 1;
-                            if !sc.eat_after_cont(b')') {
+                            if bracket_depth > 0 || !sc.eat_after_cont(b')') {
                                 return Ok(None);
                             }
                             let inner = sc
@@ -292,134 +278,96 @@ impl<'a> Scanner<'a> {
     /// treating `<<` as a heredoc, and fails closed with `opener: "case"` if the `case` keyword
     /// appears in command position so a pattern `)` can never truncate the substitution.
     pub fn read_sub(&mut self, opener: &'static str, record: bool) -> Result<String, ParseError> {
+        if opener == "$(" && self.eat_after_cont(b'(') {
+            return self.read_arith(record);
+        }
         self.with_depth(|sc| {
-            let (start, mut pdepth, mut ws) = (sc.pos, 1usize, true);
-            let mut subscript_depth = 0usize;
-            let mut st = CmdTracker::new();
+            let start = sc.pos;
+            let mut sub = SubWordState::new();
             let mut local_heredocs: Vec<PendingHeredoc> = Vec::new();
             while let Some(b) = sc.next_byte() {
-                let mut next_ws = false;
-                let mut next_cmd = st.cmd_pos;
-                let mut finish_word = false;
+                let in_array = sub.in_array();
                 match b {
                     b'\\' => {
                         if sc.eat(b'\n') {
                             continue;
                         }
                         let _ = sc.next_utf8();
-                        st.plain = false;
+                        sub.mark_word_other();
                     }
                     b'\'' => {
                         let _ = sc.scan_single_quote()?;
-                        st.plain = false;
+                        sub.mark_word_other();
                     }
                     b'"' => {
                         let _ = sc.scan_double_quote(false)?;
-                        st.plain = false;
+                        sub.mark_word_other();
                     }
                     b'`' => {
                         let _ = sc.read_backtick(false, false)?;
-                        st.plain = false;
+                        sub.mark_word_other();
                     }
                     b'$' => {
                         let _ = sc.scan_dollar_compound(true, false, false)?;
-                        st.plain = false;
+                        sub.mark_word_other();
                     }
                     b'<' | b'>' if sc.eat_after_cont(b'(') => {
+                        if in_array && sub.subscript_depth == 0 {
+                            return Err(ParseError::UnclosedSubstitution { opener: "=(" });
+                        }
                         let op = if b == b'<' { "<(" } else { ">(" };
                         let _ = sc.read_sub(op, false)?;
-                        st.plain = false;
+                        sub.mark_word_other();
                     }
-                    b'[' if subscript_depth > 0
-                        || (!ws
-                            && st.cmd_pos
-                            && st.plain
-                            && !st.word.is_empty()
-                            && has_array_assign_close(&sc.bytes[sc.pos..])) =>
-                    {
-                        subscript_depth += 1;
-                        st.plain = false;
+                    b'[' if sub.can_open_subscript(&sc.bytes[sc.pos..]) => sub.open_subscript(),
+                    b']' if sub.subscript_depth > 0 => sub.close_subscript()?,
+                    b'<' | b'>' if in_array && sub.subscript_depth == 0 => {
+                        return Err(ParseError::UnclosedSubstitution { opener: "=(" });
                     }
-                    b']' if subscript_depth > 0 => {
-                        subscript_depth -= 1;
-                        st.plain = false;
-                    }
-                    b'<' if sc.eat_after_cont(b'<') => {
-                        if subscript_depth > 0 {
-                            st.plain = false;
-                        } else {
-                            finish_word = true;
-                            if sc.eat_after_cont(b'<') {
-                                next_cmd = false;
-                            } else {
-                                let strip_tabs = sc.eat_after_cont(b'-');
-                                sc.push_sub_heredoc(strip_tabs, &mut local_heredocs)?;
-                            }
-                            next_ws = true;
+                    b'<' if sub.subscript_depth == 0 => {
+                        if let Some(strip_tabs) = sub.consume_lt(sc)? {
+                            sc.push_sub_heredoc(strip_tabs, &mut local_heredocs)?;
+                            sub.on_redir(b, Redir::None, false)?;
                         }
                     }
-                    b'>' | b'<'
-                        if sc.eat_after_cont(b'&') || (b == b'>' && sc.eat_after_cont(b'|')) =>
-                    {
-                        finish_word = true;
-                        next_ws = true;
-                        next_cmd = false;
-                    }
-                    b'&' if sc.eat_after_cont(b'>') => {
+                    b'>' if sub.subscript_depth == 0 => sub.consume_gt(sc)?,
+                    b'&' if sub.subscript_depth == 0 && !in_array && sc.eat_after_cont(b'>') => {
                         let _ = sc.eat_after_cont(b'>');
-                        finish_word = true;
-                        next_ws = true;
-                        next_cmd = false;
+                        sub.on_redir(b, Redir::NeedTarget, true)?;
                     }
-                    b'#' if ws => {
+                    b'<' | b'>' => sub.mark_plain_false(),
+                    b'#' if sub.ws && sub.subscript_depth == 0 => {
                         while sc.peek().is_some_and(|c| c != b'\n') {
                             sc.pos += 1;
                         }
-                        next_ws = true;
+                        sub.ws = true;
                     }
                     b'\n' => {
-                        finish_word = true;
+                        sub.on_sep(true)?;
                         if !local_heredocs.is_empty() {
                             let queue = std::mem::take(&mut local_heredocs);
                             sc.consume_heredocs(queue, false)?;
                         }
-                        next_ws = true;
-                        next_cmd = true;
-                        subscript_depth = 0;
-                        st.reset_follow();
                     }
                     b'(' => {
-                        let is_for_arith = st.cmd_pos && st.plain && st.word == "for";
-                        if st.has_word() && st.check_case()? {
-                            next_cmd = true;
-                        }
-                        let after_first = sc.pos;
-                        if (ws || is_for_arith) && sc.eat_after_cont(b'(') {
-                            if sc.try_read_arith_speculative("((", false)?.is_some() {
-                                st.cmd_pos = next_cmd;
-                                st.plain = false;
-                                next_cmd = st.check_case()? || st.cmd_pos;
-                                next_ws = true;
-                            } else {
-                                sc.pos = after_first;
-                                pdepth += 1;
-                                sc.enter_depth()?;
-                                next_ws = true;
-                                next_cmd = true;
-                                st.reset_follow();
-                            }
-                        } else {
-                            pdepth += 1;
+                        if sub.subscript_depth > 0 {
                             sc.enter_depth()?;
-                            next_ws = true;
-                            next_cmd = true;
-                            st.reset_follow();
+                            sub.subscript_parens += 1;
+                            sub.ws = false;
+                        } else if in_array {
+                            return Err(ParseError::UnclosedSubstitution { opener: "=(" });
+                        } else if sc.eat_after_cont(b'(') {
+                            let keep = sub.prepare_double_paren()?;
+                            if sc.try_read_arith("((", false)?.is_none() {
+                                return Err(ParseError::UnclosedSubstitution { opener: "((" });
+                            }
+                            sub.after_arith(keep)?;
+                        } else {
+                            sub.open_single_paren(sc)?;
                         }
                     }
                     b')' => {
-                        st.check_case()?;
-                        pdepth -= 1;
-                        if pdepth == 0 {
+                        if sub.on_close_paren(sc)? {
                             if !local_heredocs.is_empty() {
                                 return Err(ParseError::UnclosedHeredoc {
                                     delimiter: local_heredocs.remove(0).delimiter,
@@ -435,35 +383,18 @@ impl<'a> Scanner<'a> {
                             }
                             return Ok(full);
                         }
-                        sc.cur_depth -= 1;
-                        next_ws = true;
-                        next_cmd = true;
-                        subscript_depth = 0;
-                        st.reset_follow();
                     }
-                    b';' | b'|' | b'&' => {
-                        finish_word = true;
-                        next_ws = true;
-                        next_cmd = true;
-                        subscript_depth = 0;
-                        st.reset_follow();
+                    b';' | b'|' | b'&' if sub.subscript_depth == 0 => {
+                        if in_array {
+                            return Err(ParseError::UnclosedSubstitution { opener: "=(" });
+                        }
+                        sub.on_sep(false)?;
                     }
-                    b' ' | b'\t' => {
-                        finish_word = true;
-                        next_ws = true;
-                    }
-                    _ => st.push_byte(b),
+                    b';' | b'|' | b'&' => sub.mark_plain_false(),
+                    b' ' | b'\t' if sub.subscript_depth > 0 => sub.mark_plain_false(),
+                    b' ' | b'\t' => sub.on_space()?,
+                    _ => sub.push_ordinary(b),
                 }
-                if finish_word {
-                    let had_word = st.has_word();
-                    if st.check_case()? {
-                        next_cmd = true;
-                    } else if had_word && matches!(b, b' ' | b'\t' | b'<') {
-                        next_cmd = false;
-                    }
-                }
-                ws = next_ws;
-                st.cmd_pos = next_cmd;
             }
             Err(ParseError::UnclosedSubstitution { opener })
         })
@@ -567,51 +498,7 @@ impl<'a> Scanner<'a> {
         record: bool,
     ) -> Result<(), ParseError> {
         for hd in queue {
-            let mut body = String::new();
-            let mut logical = String::new();
-            let mut closed = false;
-            while self.pos < self.bytes.len() {
-                let start = self.pos;
-                while self.peek().is_some_and(|c| c != b'\n') {
-                    self.pos += 1;
-                }
-                let Some(raw_line) = self.src.get(start..self.pos) else {
-                    return Err(ParseError::UnclosedHeredoc {
-                        delimiter: hd.delimiter,
-                    });
-                };
-                let had_nl = self.eat(b'\n');
-                if !hd.quoted {
-                    if had_nl && has_odd_trailing_backslashes(raw_line) {
-                        logical.push_str(&raw_line[..raw_line.len() - 1]);
-                        continue;
-                    }
-                    logical.push_str(raw_line);
-                    if matches_heredoc_delimiter(&logical, &hd) {
-                        closed = true;
-                        break;
-                    }
-                    let candidate = if hd.strip_tabs {
-                        logical.trim_start_matches('\t')
-                    } else {
-                        logical.as_str()
-                    };
-                    body.push_str(candidate);
-                    if had_nl {
-                        body.push('\n');
-                    }
-                    logical.clear();
-                } else if matches_heredoc_delimiter(raw_line, &hd) {
-                    closed = true;
-                    break;
-                }
-            }
-            if !closed {
-                return Err(ParseError::UnclosedHeredoc {
-                    delimiter: hd.delimiter,
-                });
-            }
-            if !hd.quoted {
+            if let Some(body) = self.extract_heredoc_body(&hd)? {
                 self.scan_heredoc_body(&body, record)?;
             }
         }
@@ -639,30 +526,6 @@ impl<'a> Scanner<'a> {
         }
         Ok(())
     }
-}
-
-fn has_array_assign_close(rest: &[u8]) -> bool {
-    let (mut depth, mut idx) = (1usize, 0usize);
-    while idx < rest.len() {
-        match rest[idx] {
-            b'\\' => idx = idx.saturating_add(2),
-            b'\n' | b';' => return false,
-            b'[' => {
-                depth += 1;
-                idx += 1;
-            }
-            b']' => {
-                depth -= 1;
-                idx += 1;
-                if depth == 0 {
-                    return rest.get(idx) == Some(&b'=')
-                        || (rest.get(idx) == Some(&b'+') && rest.get(idx + 1) == Some(&b'='));
-                }
-            }
-            _ => idx += 1,
-        }
-    }
-    false
 }
 
 #[cfg(test)]
@@ -723,12 +586,12 @@ mod tests {
 
     #[test]
     fn ocr_v1_through_v3_regressions() {
-        let mut sub_fb = Scanner::new("((pwd); id)", 0);
-        assert_eq!(
-            sub_fb.scan_dollar_compound(true, false, true).unwrap(),
-            Some(("$((pwd); id)".to_owned(), true))
-        );
-        assert_eq!(sub_fb.nested, vec!["(pwd); id".to_owned()]);
+        for src in ["((pwd); id)", "((echo '$('); pwd)"] {
+            let err = Scanner::new(src, 0)
+                .scan_dollar_compound(true, false, true)
+                .unwrap_err();
+            assert!(err.to_string().contains("write $( ( with a blank"), "{src}");
+        }
 
         for cmd in [
             "echo \\\n# )\npwd)",
@@ -737,7 +600,7 @@ mod tests {
             "cat <<')'\nfoo\n)\n)",
             "for((i=1;i<4;i=i<<1)); do echo \"$i\"; done)",
             " (true)# )\npwd)",
-            "((1))# )\npwd)",
+            " ((1))# )\npwd)",
             "echo <(printf x)#suffix)",
             "cat <<`printf END`\nbody\n`printf END`\n)",
             "cat <<EOF\r\nbody\r\nEOF\r\n)",
@@ -956,17 +819,9 @@ mod tests {
             );
         }
 
-        let mut arith_fb = Scanner::new("((echo '$('); pwd)", 0);
         assert_eq!(
-            arith_fb.scan_dollar_compound(true, false, true).unwrap(),
-            Some(("$((echo '$('); pwd)".to_owned(), true))
-        );
-        assert_eq!(arith_fb.nested, vec!["(echo '$('); pwd".to_owned()]);
-        assert_eq!(
-            Scanner::new(" ((echo '$('); pwd) )", 0)
-                .read_sub("$(", true)
-                .unwrap(),
-            "$( ((echo '$('); pwd) )"
+            Scanner::new(" ((echo '$('); pwd) )", 0).read_sub("$(", true),
+            Err(ParseError::UnclosedQuote { kind: '\'' })
         );
         assert_eq!(
             Scanner::new("(( '$(case x in x) printf 1;; esac)' ))", 0)
@@ -988,5 +843,137 @@ mod tests {
         };
         tab_lit.consume_heredocs(vec![tab_hd], true).unwrap();
         assert_eq!(tab_lit.pos, tab_lit.bytes.len());
+    }
+
+    #[test]
+    fn r3_q1_through_q5_regressions() {
+        for expr in [
+            "$[1<<2]\n: a)",
+            "\"$[1<<2]\")",
+            "$\\\n[1<<2])",
+            "${x:-$[1<<2]})",
+            "$(( $[1] )))",
+        ] {
+            assert_eq!(
+                Scanner::new(expr, 0).read_sub("$(", true),
+                Err(ParseError::UnclosedSubstitution { opener: "$[" }),
+                "{expr:?}"
+            );
+        }
+        assert_eq!(
+            Scanner::new("$[1<<2]\nEOF\n", 0).consume_heredocs(hd("EOF", false), true),
+            Err(ParseError::UnclosedSubstitution { opener: "$[" })
+        );
+
+        for cmd in [
+            "!((1<<2))\n: a)",
+            "if((1<<2))\nthen : a; fi)",
+            "while((1<<2))\ndo break; done)",
+            "until((1<<2))\ndo break; done)",
+            "time((1<<2))\n: a)",
+            "time -p((1<<2))\n: a)",
+            "coproc((1<<2))\n: a)",
+            "coproc job((1<<2))\n: a)",
+            "{((1<<2))\n: a; })",
+            "if :; then((1<<2))\n: a; fi)",
+            "while :; do((1<<2))\nbreak; done)",
+            "if false; then :; elif((1<<2))\nthen : a; fi)",
+            "if false; then :; else((1<<2))\n: a; fi)",
+            "for((i=1;i<2;i=i<<1))\ndo break; done)",
+            "function f((1<<2))\n: a)",
+            "f()((1<<2))\n: a)",
+        ] {
+            assert_eq!(
+                Scanner::new(cmd, 0).read_sub("$(", true).unwrap(),
+                format!("$({cmd}"),
+                "{cmd:?}"
+            );
+        }
+        for cmd in [
+            "foo((1<<2)))",
+            "a=((1<<2)))",
+            "a=1((1<<2)))",
+            ">&2((1<<2)))",
+        ] {
+            assert_eq!(
+                Scanner::new(cmd, 0).read_sub("$(", true),
+                Err(ParseError::UnclosedSubstitution { opener: "((" }),
+                "{cmd:?}"
+            );
+        }
+
+        for cmd in [
+            "a=1 b[1<<2]=x\n: a)",
+            "a[1]=1 b[1<<2]=x\n: a)",
+            "a=(1) b[1<<2]=x\n: a)",
+            ">&2 b[1<<2]=x\n: a)",
+            "2>err b[1<<2]=x\n: a)",
+            ">out b[1<<2]=x\n: a)",
+            "<in b[1<<2]=x\n: a)",
+            "<<<x b[1<<2]=x\n: a)",
+            ">|out b[1<<2]=x\n: a)",
+            "&>out b[1<<2]=x\n: a)",
+            "{fd}>out b[1<<2]=x\n: a)",
+            "<<EOF b[1<<2]=x\nEOF\n: a)",
+            "a[(1+2)<<1]=x\n: a)",
+            "a[1&1<<2]=x\n: a)",
+            "b=([1<<2]=x)\n: a)",
+            "b+=([1<<2]=x)\n: a)",
+            "b=( [1<<2]=x [3<<1]=y )\n: a)",
+            "declare b=([1<<2]=x)\n: a)",
+            "forb+=([1<<2]=x)]: b[1<<2]=x|:\n)",
+            "b=(1)]: c[1<<2]=x\n)",
+        ] {
+            assert_eq!(
+                Scanner::new(cmd, 0).read_sub("$(", true).unwrap(),
+                format!("$({cmd}"),
+                "{cmd:?}"
+            );
+        }
+        for cmd in [
+            "b=([1<<2]=x; :)",
+            "b=([1<<2]=x &)",
+            "b=([1<<2]=x | cat)",
+            "b=(a<<2)",
+            "b=(a >out)",
+        ] {
+            assert_eq!(
+                Scanner::new(cmd, 0).read_sub("$(", true),
+                Err(ParseError::UnclosedSubstitution { opener: "=(" }),
+                "{cmd:?}"
+            );
+        }
+        assert_eq!(
+            Scanner::new("b=((1))", 0).read_sub("$(", true),
+            Err(ParseError::UnclosedSubstitution { opener: "((" })
+        );
+
+        for expr in [" 1<<2)\n)", " x #)\n: a)", "pwd); id)"] {
+            let err = Scanner::new(expr, 0).read_arith(true).unwrap_err();
+            assert!(
+                err.to_string().contains("write $( ( with a blank"),
+                "{expr:?}: {err}"
+            );
+        }
+        for expr in [
+            "( 1<<2)\n)",
+            "(<<<2 #)\n: a)",
+            "\\\n( 1<<2)\n)",
+            "( (1<<2)]a=(<<2 ]]\n: a)\necho TOP0\n2))\n)",
+        ] {
+            let err = Scanner::new(expr, 0).read_sub("$(", true).unwrap_err();
+            assert!(
+                err.to_string().contains("write $( ( with a blank"),
+                "{expr:?}: {err}"
+            );
+        }
+        assert_eq!(
+            Scanner::new("(a[1<<2]+1))", 0).read_sub("$(", true),
+            Ok("$((a[1<<2]+1))".to_owned())
+        );
+        assert_eq!(
+            Scanner::new("(1+2))", 0).read_sub("$(", true),
+            Ok("$((1+2))".to_owned())
+        );
     }
 }

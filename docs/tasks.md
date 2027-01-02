@@ -22,6 +22,7 @@ Last updated: 2026-11-05.
 | — | Registry generators give a whitespace-only `voice_style` an empty excerpt instead of stopping the build (#538) | ready for review | `systems/superintelligence/*/scripts/build_registry.py`, `tests/test_build_registry_blank_voice_style.py` |
 | — | The codex, aider and generic `AGENTS.md` holds every body line of every rule: a `---` line inside a rule no longer switches the text off | ready for review | `adapters/codex/install.sh`, `tests/check-codex-rules-body.sh` |
 | — | Enforce the 12-month window for unindented `recent_signal_12mo` list items, including those after unindented comments, while keeping sibling keys under check (a) (#671) | ready for review | `scripts/persona-batch-check.sh`, `tests/check-persona-batch-check.sh` |
+| — | Print only the `check-personas: N/M pass` summary line in the real-tree pass message of `tests/check-personas-test.sh` (#575) | ready for review | `tests/check-personas-test.sh`, `tests/test_check_personas_summary.py` |
 
 Task 3's first four tasks are the working set: `ledger.py`, `lane.py`, `observe.py` and
 `validate.py`, in that order, because `propose.py` needs the lane adapter and the guard.

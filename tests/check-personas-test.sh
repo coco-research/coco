@@ -95,9 +95,10 @@ if [ "${#real[@]}" -eq 0 ]; then
 else
   err=$(python3 "$CHECK" "${real[@]}" 2>&1 >/dev/null)
   rc=$?
-  if [ "$rc" -le 1 ] && printf '%s\n' "$err" | grep -q "^check-personas: [0-9]*/${#real[@]} pass$" \
+  summary=$(printf '%s\n' "$err" | tr -d '\r' | grep "^check-personas: [0-9][0-9]*/${#real[@]} pass$" | tail -n 1)
+  if [ "$rc" -le 1 ] && [ -n "$summary" ] \
      && ! printf '%s\n' "$err" | grep -q Traceback; then
-    pass "real tree checked: $err"
+    pass "real tree checked: $summary"
   else
     fail_ "real tree run crashed (exit $rc): $err"
   fi

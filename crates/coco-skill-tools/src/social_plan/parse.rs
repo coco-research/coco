@@ -10,7 +10,19 @@ use std::path::Path;
 /// Maximum allowed input file size in bytes (2 MiB).
 pub const MAX_INPUT_FILE_BYTES: usize = 2 * 1024 * 1024;
 
-const REJECTED_MARKERS: &[&str] = &["unverified", "draft", "estimate", "todo"];
+const REJECTED_MARKERS: &[&str] = &[
+    "unverified",
+    "draft",
+    "estimate",
+    "estimated",
+    "estimates",
+    "todo",
+    "unconfirmed",
+    "tbd",
+    "tbc",
+    "placeholder",
+];
+const REJECTED_PHRASES: &[&str] = &["not verified", "not confirmed", "not yet verified", "to do"];
 
 #[cfg(unix)]
 const UNIX_OPEN_FLAGS: Option<i32> = if cfg!(any(
@@ -257,7 +269,13 @@ fn open_regular_nofollow(
         .read(true)
         .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT)
         .open(path)
-        .map_err(|err| io_err("open", &err))
+        .map_err(|err| {
+            if fs::symlink_metadata(path).is_ok_and(|meta| meta.file_type().is_symlink()) {
+                format!("{label} must not be a symlink: {display}")
+            } else {
+                io_err("open", &err)
+            }
+        })
 }
 
 #[cfg(not(any(unix, windows)))]
@@ -280,65 +298,160 @@ fn open_regular_nofollow(
         .map_err(|err| io_err("open", &err))
 }
 
-/// Parse fact entries and isolate any marked `unverified`, `draft`, `estimate`, or `todo`.
+#[derive(Clone, Copy, Eq, PartialEq)]
+enum TableState {
+    None,
+    HeaderSeen,
+    Body,
+}
+
+/// Parse fact entries and isolate unverified/draft/estimate/todo/etc. entries.
 pub fn parse_fact_sheet(contents: &str) -> Result<FactSheet, String> {
     let mut entries: Vec<FactEntry> = Vec::new();
     let mut seen_ids = BTreeSet::new();
     let mut fence = FenceState::default();
-    let mut bullet_idx: Option<usize> = None;
+    let mut comment_start_line: Option<usize> = None;
+    let mut active_fact: Option<(usize, usize)> = None;
+    let mut saw_blank = false;
+    let mut rejected_heading: Option<(usize, String)> = None;
+    let mut table_state = TableState::None;
+    let mut table_rejected: Option<String> = None;
 
     for (idx, raw_line) in contents.lines().enumerate() {
         let line_no = idx + 1;
-        let trimmed = raw_line.trim();
-        if fence.step(raw_line) || fence.is_open() {
-            bullet_idx = None;
+        if fence.is_open() {
+            fence.step(raw_line);
             continue;
         }
+        let was_in_comment = comment_start_line.is_some();
+        let cleaned_line = strip_comment_from_line(raw_line, line_no, &mut comment_start_line);
+        if (was_in_comment || comment_start_line.is_some() || !raw_line.trim().is_empty())
+            && cleaned_line.trim().is_empty()
+        {
+            continue;
+        }
+        if fence.step(&cleaned_line) {
+            table_state = TableState::None;
+            table_rejected = None;
+            continue;
+        }
+        let trimmed = cleaned_line.trim();
         if trimmed.is_empty() {
+            saw_blank = true;
+            table_state = TableState::None;
+            table_rejected = None;
             continue;
         }
-        if let Some((id, text, source, is_bullet)) = extract_fact(trimmed) {
+        if let Some((level, title)) = parse_heading_line(trimmed) {
+            active_fact = None;
+            saw_blank = false;
+            table_state = TableState::None;
+            table_rejected = None;
+            if rejected_heading
+                .as_ref()
+                .is_some_and(|(lvl, _)| level <= *lvl)
+            {
+                rejected_heading = None;
+            }
+            if rejected_heading.is_none() {
+                if let Some(marker) = find_rejected_marker(title) {
+                    rejected_heading =
+                        Some((level, format!("heading on line {line_no} ({marker})")));
+                }
+            }
+            continue;
+        }
+        if trimmed.starts_with('|') {
+            active_fact = None;
+            saw_blank = false;
+            let cells = split_table_row(trimmed);
+            if is_separator_row(&cells) {
+                if table_state == TableState::HeaderSeen {
+                    table_state = TableState::Body;
+                }
+            } else if cells.len() >= 2 {
+                let id = strip_wrappers(&cells[0], true);
+                if is_fact_id(id) {
+                    if !seen_ids.insert(id.to_owned()) {
+                        return Err(format!("duplicate fact ID \"{id}\" on line {line_no}"));
+                    }
+                    let rest: Vec<String> = cells[2..]
+                        .iter()
+                        .filter(|c| !c.is_empty())
+                        .cloned()
+                        .collect();
+                    let reason = rejected_heading
+                        .as_ref()
+                        .map(|(_, r)| r.clone())
+                        .or_else(|| table_rejected.clone());
+                    entries.push(FactEntry {
+                        id: id.to_owned(),
+                        text: cells[1].clone(),
+                        source: (!rest.is_empty()).then(|| rest.join(" | ")),
+                        line: line_no,
+                        rejected_marker: reason,
+                    });
+                    table_state = TableState::Body;
+                } else if table_state != TableState::Body {
+                    table_state = TableState::HeaderSeen;
+                    if table_rejected.is_none() {
+                        if let Some(marker) = cells.iter().find_map(|c| find_rejected_marker(c)) {
+                            table_rejected =
+                                Some(format!("table header on line {line_no} ({marker})"));
+                        }
+                    }
+                }
+            }
+            continue;
+        }
+        table_state = TableState::None;
+        table_rejected = None;
+        if let Some((id, text, def_indent)) = extract_line_fact(&cleaned_line) {
             if !seen_ids.insert(id.clone()) {
-                return Err(format!(
-                    "duplicate fact ID \"{}\" on line {line_no}",
-                    escape_display_text(&id)
-                ));
+                return Err(format!("duplicate fact ID \"{id}\" on line {line_no}"));
             }
             entries.push(FactEntry {
                 id,
                 text,
-                source,
+                source: None,
                 line: line_no,
-                rejected_marker: None,
+                rejected_marker: rejected_heading.as_ref().map(|(_, r)| r.clone()),
             });
-            bullet_idx = is_bullet.then_some(entries.len() - 1);
-        } else if (raw_line.starts_with("  ") || raw_line.starts_with('\t'))
-            && !trimmed.starts_with('#')
-            && !trimmed.starts_with('|')
-        {
-            if let Some(entry_idx) = bullet_idx {
+            active_fact = Some((entries.len() - 1, def_indent));
+            saw_blank = false;
+        } else if let Some((entry_idx, active_indent)) = active_fact {
+            let indented = cleaned_line.starts_with(' ') || cleaned_line.starts_with('\t');
+            let sibling_list =
+                list_item_indent(&cleaned_line).is_some_and(|lvl| lvl <= active_indent);
+            if (saw_blank && !indented) || sibling_list {
+                active_fact = None;
+                saw_blank = false;
+            } else {
                 let text = &mut entries[entry_idx].text;
                 if !text.is_empty() {
                     text.push(' ');
                 }
                 text.push_str(trimmed);
+                saw_blank = false;
             }
-        } else {
-            bullet_idx = None;
         }
     }
 
+    if let Some(line) = comment_start_line {
+        return Err(format!("unclosed HTML comment starting on line {line}"));
+    }
     if entries.is_empty() {
         return Err("no fact definitions found (expected IDs like F1 or FACT-1)".to_owned());
     }
-
     let mut facts = BTreeMap::new();
     let mut rejected = Vec::new();
     for mut entry in entries {
-        let marker = find_rejected_marker(&entry.text)
-            .or_else(|| entry.source.as_deref().and_then(find_rejected_marker));
-        if let Some(found) = marker {
-            entry.rejected_marker = Some(found.to_owned());
+        if entry.rejected_marker.is_none() {
+            let marker = find_rejected_marker(&entry.text)
+                .or_else(|| entry.source.as_deref().and_then(find_rejected_marker));
+            entry.rejected_marker = marker.map(str::to_owned);
+        }
+        if entry.rejected_marker.is_some() {
             rejected.push(entry);
         } else {
             facts.insert(entry.id.clone(), entry);
@@ -347,31 +460,78 @@ pub fn parse_fact_sheet(contents: &str) -> Result<FactSheet, String> {
     Ok(FactSheet { facts, rejected })
 }
 
-fn extract_fact(trimmed: &str) -> Option<(String, String, Option<String>, bool)> {
-    if trimmed.starts_with('|') {
-        let cells = split_table_row(trimmed);
-        if cells.len() < 2 || is_separator_row(&cells) {
-            return None;
+fn strip_comment_from_line(
+    raw_line: &str,
+    line_no: usize,
+    comment_start_line: &mut Option<usize>,
+) -> String {
+    let mut out = String::with_capacity(raw_line.len());
+    let mut rest = raw_line;
+    loop {
+        if comment_start_line.is_some() {
+            let Some((_, after)) = rest.split_once("-->") else {
+                break;
+            };
+            *comment_start_line = None;
+            rest = after;
+        } else if let Some((before, after)) = rest.split_once("<!--") {
+            out.push_str(before);
+            if let Some((_, tail)) = after.split_once("-->") {
+                rest = tail;
+            } else {
+                *comment_start_line = Some(line_no);
+                break;
+            }
+        } else {
+            out.push_str(rest);
+            break;
         }
-        let id = strip_wrappers(&cells[0], true);
-        if !is_fact_id(id) {
-            return None;
-        }
-        let rest: Vec<String> = cells[2..]
-            .iter()
-            .filter(|c| !c.is_empty())
-            .cloned()
-            .collect();
-        let source = (!rest.is_empty()).then(|| rest.join(" | "));
-        return Some((id.to_owned(), cells[1].clone(), source, false));
     }
+    out
+}
 
-    let (rest, is_bullet) = ["- ", "* ", "+ "]
-        .into_iter()
-        .find_map(|prefix| trimmed.strip_prefix(prefix))
-        .map_or((trimmed, false), |tail| (tail.trim_start(), true));
+fn list_item_indent(line: &str) -> Option<usize> {
+    let indent = line
+        .bytes()
+        .take_while(|&b| b == b' ' || b == b'\t')
+        .count();
+    let rest = &line[indent..];
+    let is_unordered = rest
+        .strip_prefix(['-', '*', '+'])
+        .is_some_and(|tail| tail.starts_with([' ', '\t']));
+    let digit_len = rest.bytes().take_while(|b| b.is_ascii_digit()).count();
+    let is_ordered = (1..=9).contains(&digit_len)
+        && rest[digit_len..]
+            .strip_prefix(['.', ')'])
+            .is_some_and(|tail| tail.starts_with([' ', '\t']));
+    (is_unordered || is_ordered).then_some(indent)
+}
+
+fn parse_heading_line(trimmed: &str) -> Option<(usize, &str)> {
+    let level = trimmed.bytes().take_while(|&b| b == b'#').count();
+    let title = (1..=6)
+        .contains(&level)
+        .then(|| {
+            trimmed[level..]
+                .strip_prefix(' ')
+                .or_else(|| trimmed[level..].strip_prefix('\t'))
+        })??
+        .trim();
+    Some((level, title))
+}
+
+fn extract_line_fact(raw_line: &str) -> Option<(String, String, usize)> {
+    let indent = raw_line
+        .bytes()
+        .take_while(|&b| b == b' ' || b == b'\t')
+        .count();
+    let trimmed = raw_line[indent..].trim();
+    let rest = trimmed
+        .strip_prefix(['-', '*', '+'])
+        .filter(|tail| tail.starts_with([' ', '\t']))
+        .map_or(trimmed, str::trim_start);
     let (id, text) = parse_fact_prefix(rest)?;
-    Some((id.to_owned(), text.to_owned(), None, is_bullet))
+    Some((id.to_owned(), text.to_owned(), indent))
 }
 
 fn parse_fact_prefix(line: &str) -> Option<(&str, &str)> {
@@ -407,14 +567,29 @@ fn find_rejected_marker(text: &str) -> Option<&'static str> {
             cleaned.extend(ch.to_lowercase());
         }
     }
-    cleaned
-        .split(|ch: char| !ch.is_alphanumeric())
-        .find_map(|word| {
-            REJECTED_MARKERS
-                .iter()
-                .copied()
-                .find(|&marker| marker == word)
-        })
+    let joined = cleaned.replace('-', "");
+    if let Some(m) = joined
+        .split(|c: char| !c.is_alphanumeric())
+        .find_map(|w| REJECTED_MARKERS.iter().copied().find(|&m| m == w))
+    {
+        return Some(m);
+    }
+    let spaced = cleaned
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|w| !w.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ");
+    if let Some(m) = spaced
+        .split(' ')
+        .find_map(|w| REJECTED_MARKERS.iter().copied().find(|&m| m == w))
+    {
+        return Some(m);
+    }
+    let padded = format!(" {spaced} ");
+    REJECTED_PHRASES
+        .iter()
+        .copied()
+        .find(|p| padded.contains(&format!(" {p} ")))
 }
 
 /// Parse verified platform limits, refusing future dates and warning on stale ones.
@@ -670,13 +845,9 @@ pub(crate) fn strip_wrappers(text: &str, strip_brackets: bool) -> &str {
 
 pub(crate) fn is_fact_id(token: &str) -> bool {
     token
-        .strip_prefix('F')
+        .strip_prefix("FACT-")
+        .or_else(|| token.strip_prefix('F'))
         .is_some_and(|digits| parse_ascii_u32(digits).is_some())
-        || token.split_once('-').is_some_and(|(prefix, digits)| {
-            !prefix.is_empty()
-                && prefix.bytes().all(|b| b.is_ascii_uppercase())
-                && parse_ascii_u32(digits).is_some()
-        })
 }
 
 fn parse_ascii_u32(text: &str) -> Option<u32> {
@@ -869,6 +1040,11 @@ mod tests {
         let bad = temp.0.join("bad-\u{200B}.md");
         fs::write(&bad, [0xFF, 0x1B, 0x07, 0xFE]).expect("write bad utf8");
         let err = read_bounded_utf8_file(&bad, "--facts").unwrap_err();
+        #[cfg(unix)]
+        if UNIX_OPEN_FLAGS.is_none() {
+            assert!(err.contains("unsupported Unix platform"));
+            return;
+        }
         assert!(err.to_lowercase().contains("utf-8") && err.contains("<U+200B>"));
 
         let huge = temp.0.join("huge.md");
@@ -897,5 +1073,91 @@ mod tests {
             let msg = read_bounded_utf8_file(&path, "--facts").unwrap_err();
             assert!(msg.contains(needle), "expected {needle:?} in {msg:?}");
         }
+    }
+
+    #[test]
+    fn q1_continuation_lines_unindented_single_space_and_post_fence_reject_fact() {
+        let doc = "F1: 10,000 users\nunverified, check later\n\nF2: 50 teams\n estimate pending\n\n- [F3] 14s cold build\n```\nnote inside item\n```\ntodo verify\n\nF4: 20 plugins\n\nUnrelated paragraph prose.\n";
+        let sheet = parse_fact_sheet(doc).expect("parses");
+        let rejected: Vec<&str> = sheet.rejected.iter().map(|e| e.id.as_str()).collect();
+        assert_eq!(rejected, vec!["F1", "F2", "F3"]);
+        assert!(sheet.facts.contains_key("F4"));
+    }
+
+    #[test]
+    fn q2_marked_heading_and_table_header_reject_scoped_facts() {
+        let doc = "## Unverified\n- [F1] 10 users.\n### Sub details\n- [F2] 20 users.\n## Verified\n- [F3] 30 users.\n| ID | Unverified claim | Source |\n| --- | --- | --- |\n| F4 | 40 users | deck |\n";
+        let sheet = parse_fact_sheet(doc).expect("parses");
+        assert_eq!(sheet.facts.keys().collect::<Vec<_>>(), vec!["F3"]);
+        let rejected: Vec<&str> = sheet.rejected.iter().map(|e| e.id.as_str()).collect();
+        assert_eq!(rejected, vec!["F1", "F2", "F4"]);
+        assert!(sheet.rejected[0]
+            .rejected_marker
+            .as_deref()
+            .is_some_and(|m| m.contains("line 1")));
+    }
+
+    #[test]
+    fn q3_strips_html_comments_and_rejects_unclosed_comment() {
+        let doc = "<!-- - [F99] hidden -->\n<!--\n- [F98] multiline\n-->\n```\n<!-- ok in code -->\n```\n- [F1] 14s.\n";
+        let sheet = parse_fact_sheet(doc).expect("commented facts skipped");
+        assert_eq!(sheet.facts.keys().collect::<Vec<_>>(), vec!["F1"]);
+        assert!(parse_fact_sheet("<!-- unclosed\n- [F1] 14s.\n").is_err());
+    }
+
+    #[test]
+    fn q4_expanded_markers_and_hyphen_forms_reject_facts() {
+        let doc = "- [F1] estimated 10s\n- [F2] estimates 20s\n- [F3] unconfirmed 30s\n- [F4] TBD\n- [F5] tbc\n- [F6] placeholder metric\n- [F7] un-verified claim\n- [F8] to-do item\n- [F9] not-verified stat\n- [F10] not confirmed yet\n- [F11] not yet verified\n- [F12] to do check\n";
+        let sheet = parse_fact_sheet(doc).expect("parses");
+        assert!(sheet.facts.is_empty(), "leftover valid: {:?}", sheet.facts);
+        assert_eq!(sheet.rejected.len(), 12);
+    }
+
+    #[test]
+    fn q5_strict_fact_ids_reject_gpt_covid_and_sha_prefixes() {
+        let doc = "GPT-4: 100 tokens.\nCOVID-19: 5 cases.\nSHA-256: 64 hex.\n- [F0] zero.\n- [FACT-4] valid.\n";
+        let sheet = parse_fact_sheet(doc).expect("parses strict IDs");
+        let ids: Vec<&str> = sheet.facts.keys().map(String::as_str).collect();
+        assert_eq!(ids, vec!["F0", "FACT-4"]);
+    }
+
+    #[test]
+    fn ocr_regressions_table_body_sibling_list_comment_fence_and_comment_continuation() {
+        let tbl = "| ID | Claim | Source |\n| --- | --- | --- |\n| F1 | 10s | a |\n| GPT-4 | draft |\n| F2 | 20s | b |\n";
+        let tbl_sheet = parse_fact_sheet(tbl).expect("table body parses");
+        assert_eq!(tbl_sheet.facts.keys().collect::<Vec<_>>(), vec!["F1", "F2"]);
+        assert!(tbl_sheet.rejected.is_empty());
+
+        let sib = "- [F1] 10 users\n- Draft the announcement\n";
+        let sib_sheet = parse_fact_sheet(sib).expect("sibling list parses");
+        assert_eq!(sib_sheet.facts.keys().collect::<Vec<_>>(), vec!["F1"]);
+        assert!(sib_sheet.rejected.is_empty());
+
+        let fence_doc = "<!--\n-->```\n```\n<!--\nF1: hidden\n-->\nF2: visible\n";
+        let fence_sheet = parse_fact_sheet(fence_doc).expect("comment-fence parses");
+        assert_eq!(fence_sheet.facts.keys().collect::<Vec<_>>(), vec!["F2"]);
+        assert!(fence_sheet.rejected.is_empty());
+
+        let cont_doc = "F1: 10 users\n<!--\n\n-->\nunverified\n";
+        let cont_sheet = parse_fact_sheet(cont_doc).expect("comment continuation parses");
+        assert!(cont_sheet.facts.is_empty());
+        assert_eq!(cont_sheet.rejected.len(), 1);
+        assert_eq!(cont_sheet.rejected[0].id, "F1");
+
+        let plain_sub = "F1: 10 users\n  - unverified\n";
+        let plain_sub_sheet = parse_fact_sheet(plain_sub).expect("indented sub-bullet parses");
+        assert!(plain_sub_sheet.facts.is_empty());
+        assert_eq!(plain_sub_sheet.rejected[0].id, "F1");
+
+        let tab_sib = "- [F1] 10 users\n-\tDraft the announcement\n1)\tdraft task\n";
+        let tab_sib_sheet = parse_fact_sheet(tab_sib).expect("tab/paren sibling parses");
+        assert_eq!(tab_sib_sheet.facts.keys().collect::<Vec<_>>(), vec!["F1"]);
+        assert!(tab_sib_sheet.rejected.is_empty());
+
+        let fence_tbl = "| ID | Claim | Source |\n| --- | --- | --- |\n| F1 | 10s | a |\n```\ncode\n```\n| ID | Unverified claim | Source |\n| --- | --- | --- |\n| F2 | 20s | b |\n";
+        let fence_tbl_sheet = parse_fact_sheet(fence_tbl).expect("fence resets table state");
+        assert_eq!(fence_tbl_sheet.facts.keys().collect::<Vec<_>>(), vec!["F1"]);
+        assert_eq!(fence_tbl_sheet.rejected.len(), 1);
+        assert_eq!(fence_tbl_sheet.rejected[0].id, "F2");
     }
 }

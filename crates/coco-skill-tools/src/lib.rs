@@ -3,6 +3,7 @@
 
 pub mod publish_safety_check;
 pub mod run_budget;
+pub mod social_plan;
 pub mod wcag_contrast;
 
 const USAGE: &str = "\
@@ -10,12 +11,13 @@ usage: coco-skill-tools <subcommand> [args...]
 
 subcommands:
   wcag-contrast <fg> <bg> [--json]
-  run-budget [--project-root <dir>]";
+  run-budget [--project-root <dir>]
+  check-social-plan --facts <facts.md> --plan <plan.md> --limits <platform-limits.md> [--json]";
 
 /// Structured result produced by dispatching a CLI subcommand.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct CliOutput {
-    /// Process exit status code (`0` on success or allow, `2` on error or block).
+    /// Process exit status code (`0` on success or allow, `1` on validation violations, `2` on error or block).
     pub exit_code: u8,
     /// Text to write to standard output when non-empty.
     pub stdout: String,
@@ -70,6 +72,7 @@ pub fn dispatch(args: &[String], stdin: &[u8]) -> CliOutput {
             Err(stderr) => CliOutput::error(stderr),
         },
         "run-budget" => run_budget::run_cli(rest, stdin),
+        "check-social-plan" => social_plan::run_cli(rest),
         other => CliOutput::error(format!("unknown subcommand: {other}\n{USAGE}")),
     }
 }
@@ -104,6 +107,7 @@ mod tests {
         let help = run_cli(&owned_args(&["--help"])).unwrap();
         assert!(help.contains("wcag-contrast"));
         assert!(help.contains("run-budget"));
+        assert!(help.contains("check-social-plan"));
         assert!(run_cli(&owned_args(&["--version"]))
             .unwrap()
             .contains("coco-core"));

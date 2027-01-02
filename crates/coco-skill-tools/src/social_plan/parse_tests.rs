@@ -106,6 +106,20 @@ fn platform_limits_strip_bom_and_reject_lone_cr_and_unclosed_fence() {
         today,
     )
     .is_err());
+
+    let indented_code = "    | fake | 999 | 2026-12-01 | https://example.com/fake |\n| x | 280 | 2026-12-01 | https://developer.x.com/limits |\n";
+    let parsed_indented =
+        parse_platform_limits(indented_code, today).expect("ignores 4-space code");
+    assert_eq!(parsed_indented.limits.keys().collect::<Vec<_>>(), vec!["x"]);
+
+    let short_row =
+        "| x | 280 | 2026-12-01 | https://developer.x.com/limits |\n| y | 300 | 2026-12-01 |\n";
+    assert!(parse_platform_limits(short_row, today).is_err());
+
+    let dup_hdr = "| Platform | Max Chars | Char Limit | Verified Date | Source URL |\n| --- | --- | --- | --- | --- |\n| x | 280 | 500 | 2026-12-01 | https://developer.x.com/limits |\n";
+    assert!(parse_platform_limits(dup_hdr, today)
+        .unwrap_err()
+        .contains("duplicate platform-limits header"));
 }
 
 #[test]

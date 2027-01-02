@@ -249,22 +249,12 @@ fn open_regular_nofollow(
 
 #[cfg(not(any(unix, windows)))]
 fn open_regular_nofollow(
-    path: &Path,
-    label: &str,
-    display: &str,
-    io_err: &dyn Fn(&str, &dyn fmt::Display) -> String,
+    _path: &Path,
+    _label: &str,
+    _display: &str,
+    _io_err: &dyn Fn(&str, &dyn fmt::Display) -> String,
 ) -> Result<fs::File, String> {
-    if fs::symlink_metadata(path)
-        .map_err(|err| io_err("inspect", &err))?
-        .file_type()
-        .is_symlink()
-    {
-        return Err(format!("{label} must not be a symlink: {display}"));
-    }
-    OpenOptions::new()
-        .read(true)
-        .open(path)
-        .map_err(|err| io_err("open", &err))
+    Err("unsupported platform for atomic no-follow open".to_owned())
 }
 
 /// Strip an optional UTF-8 BOM and reject lone `\r` line endings.
@@ -299,28 +289,33 @@ pub fn parse_platform_limits(
 
     for (idx, raw_line) in contents.lines().enumerate() {
         let line_no = idx + 1;
-        let trimmed = raw_line.trim();
         let toggled = fence.step(raw_line);
         if toggled {
             fence_start_line = if fence.is_open() { Some(line_no) } else { None };
             columns = None;
             continue;
         }
-        if fence.is_open() || !trimmed.starts_with('|') {
+        let row = raw_line.trim_start_matches(' ');
+        if fence.is_open()
+            || raw_line.starts_with('\t')
+            || raw_line.len() - row.len() > 3
+            || !row.starts_with('|')
+        {
             columns = None;
             continue;
         }
-        let cells = split_table_row(trimmed);
+        let cells = split_table_row(row.trim_end());
         if is_separator_row(&cells) {
             continue;
         }
-        if let Some(detected) = detect_limit_header(&cells) {
+        if let Some(detected) = detect_limit_header(&cells, line_no)? {
             columns = Some(detected);
             continue;
         }
         let Some(cols) = columns.or_else(|| (cells.len() >= 4).then_some([0, 1, 2, 3])) else {
             continue;
         };
+        columns = Some(cols);
         let limit = parse_limit_row(&cells, cols, line_no, today)?;
         if parsed.limits.contains_key(&limit.platform) {
             return Err(format!(
@@ -352,23 +347,34 @@ pub fn parse_platform_limits(
     Ok(parsed)
 }
 
-fn detect_limit_header(cells: &[String]) -> Option<[usize; 4]> {
+fn detect_limit_header(cells: &[String], line: usize) -> Result<Option<[usize; 4]>, String> {
     let (mut platform, mut char_limit, mut verified_date, mut source_url) =
         (None, None, None, None);
+    let set = |slot: &mut Option<usize>, name: &str, idx: usize| -> Result<(), String> {
+        if slot.replace(idx).is_some() {
+            return Err(format!(
+                "duplicate platform-limits header column \"{name}\" on line {line}"
+            ));
+        }
+        Ok(())
+    };
     for (idx, cell) in cells.iter().enumerate() {
         match strip_wrappers(cell, false)
             .to_ascii_lowercase()
             .replace([' ', '-'], "_")
             .as_str()
         {
-            "platform" => platform = Some(idx),
-            "max_chars" | "char_limit" => char_limit = Some(idx),
-            "verified_date" => verified_date = Some(idx),
-            "source_url" => source_url = Some(idx),
+            "platform" => set(&mut platform, "platform", idx)?,
+            "max_chars" | "char_limit" => set(&mut char_limit, "char_limit", idx)?,
+            "verified_date" => set(&mut verified_date, "verified_date", idx)?,
+            "source_url" => set(&mut source_url, "source_url", idx)?,
             _ => {}
         }
     }
-    Some([platform?, char_limit?, verified_date?, source_url?])
+    Ok(match (platform, char_limit, verified_date, source_url) {
+        (Some(p), Some(c), Some(d), Some(u)) => Some([p, c, d, u]),
+        _ => None,
+    })
 }
 
 fn parse_limit_row(

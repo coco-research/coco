@@ -6,22 +6,41 @@ pub mod wcag_contrast;
 
 const USAGE: &str = "usage: coco-skill-tools <subcommand> [args...]\n\nsubcommands:\n  wcag-contrast <fg> <bg> [--json]\n  publish-safety-check [file|-] [--text <text>] [--blocklist <path>] [--no-default-blocklist] [--redacted]";
 
-/// Exit status and captured standard streams for a CLI subcommand invocation.
+/// Structured result produced by dispatching a CLI subcommand.
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub struct CliOutcome {
-    /// Process exit code (`0` clean/ok, `1` findings reported, `2` error).
-    pub code: u8,
-    /// Captured standard output text.
+pub struct CliOutput {
+    /// Process exit status code (`0` on success or allow, `1` on findings, `2` on error or block).
+    pub exit_code: u8,
+    /// Text to write to standard output when non-empty.
     pub stdout: String,
-    /// Captured standard error text.
+    /// Text to write to standard error when non-empty.
     pub stderr: String,
 }
 
-impl CliOutcome {
-    /// Construct a [`CliOutcome`] from an exit code and stream strings.
-    pub fn new(code: u8, stdout: impl Into<String>, stderr: impl Into<String>) -> Self {
+impl CliOutput {
+    /// Construct a successful output with stdout text.
+    pub fn ok(stdout: String) -> Self {
+        Self::with_exit_code(0, stdout, "")
+    }
+
+    /// Construct a successful output with no stdout or stderr text.
+    pub fn silent_ok() -> Self {
+        Self::with_exit_code(0, "", "")
+    }
+
+    /// Construct a failing or blocked output with exit code `2` and stderr text.
+    pub fn error(stderr: String) -> Self {
+        Self::with_exit_code(2, "", stderr)
+    }
+
+    /// Construct a [`CliOutput`] with an explicit exit code and stream strings.
+    pub fn with_exit_code(
+        exit_code: u8,
+        stdout: impl Into<String>,
+        stderr: impl Into<String>,
+    ) -> Self {
         Self {
-            code,
+            exit_code,
             stdout: stdout.into(),
             stderr: stderr.into(),
         }
@@ -29,7 +48,7 @@ impl CliOutcome {
 }
 
 /// Dispatch CLI arguments and return exact exit code (`0`, `1`, or `2`) and streams.
-pub fn run_cli_outcome(args: &[String]) -> CliOutcome {
+pub fn run_cli_output(args: &[String]) -> CliOutput {
     if let Some((_, rest)) = args
         .split_first()
         .filter(|(f, _)| f.as_str() == "publish-safety-check")
@@ -37,14 +56,14 @@ pub fn run_cli_outcome(args: &[String]) -> CliOutcome {
         return publish_safety_check::cli::run_cli(rest);
     }
     match run_cli(args) {
-        Ok(out) => CliOutcome::new(0, format!("{out}\n"), ""),
-        Err(err) => CliOutcome::new(2, "", format!("error: {err}\n")),
+        Ok(out) => CliOutput::ok(format!("{out}\n")),
+        Err(err) => CliOutput::error(format!("error: {err}\n")),
     }
 }
 
 /// Dispatch CLI arguments to the requested skill helper subcommand.
 ///
-/// For distinct finding exit codes (`0` clean, `1` findings, `2` error), use [`run_cli_outcome`].
+/// For distinct finding exit codes (`0` clean, `1` findings, `2` error), use [`run_cli_output`].
 pub fn run_cli(args: &[String]) -> Result<String, String> {
     let Some((first, rest)) = args.split_first() else {
         return Err(USAGE.to_owned());
@@ -60,9 +79,9 @@ pub fn run_cli(args: &[String]) -> Result<String, String> {
         "wcag-contrast" => wcag_contrast::run_cli(rest),
         "publish-safety-check" => {
             let out = publish_safety_check::cli::run_cli(rest);
-            if out.code == 0 {
+            if out.exit_code == 0 {
                 Ok(out.stdout.trim_end_matches('\n').to_owned())
-            } else if out.code == 1 {
+            } else if out.exit_code == 1 {
                 Err(out.stdout.trim_end_matches('\n').to_owned())
             } else {
                 Err(out.stderr.trim_end_matches('\n').to_owned())
@@ -94,16 +113,13 @@ mod tests {
         assert!(run_cli(&vec_s(&["--version"]))
             .unwrap()
             .contains("coco-core"));
-        let psc = run_cli_outcome(&vec_s(&[
+        let psc = run_cli_output(&vec_s(&[
             "publish-safety-check",
             "--no-default-blocklist",
             "--text",
             "Clean release notes.",
         ]));
-        assert_eq!(
-            psc,
-            CliOutcome::new(0, "0 hits. Nothing was changed.\n", "")
-        );
+        assert_eq!(psc, CliOutput::ok("0 hits. Nothing was changed.\n".into()));
         assert!(run_cli(&[]).is_err());
         assert!(run_cli(&vec_s(&["nope"])).is_err());
     }

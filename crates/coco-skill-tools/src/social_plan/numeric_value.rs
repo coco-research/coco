@@ -53,6 +53,21 @@ impl NumericValue {
         self.int_part.len()
     }
 
+    /// Return `true` when this value is strictly less than zero.
+    pub fn is_negative(&self) -> bool {
+        self.negative
+    }
+
+    /// Return the additive inverse of this value (`0` stays non-negative).
+    pub fn negated(&self) -> Self {
+        let is_zero = self.int_part == "0" && self.frac_part.is_empty();
+        Self {
+            negative: !self.negative && !is_zero,
+            int_part: self.int_part.clone(),
+            frac_part: self.frac_part.clone(),
+        }
+    }
+
     /// Multiply this exact decimal value by `10^zeros` without floating-point conversion.
     pub fn scale_by_zeros(&self, zeros: usize) -> Self {
         let mut combined =
@@ -160,12 +175,24 @@ pub fn classify_word_number(word: &str) -> Option<WordNumber> {
         "thousand" => WordNumber::Major(1_000),
         "million" => WordNumber::Major(1_000_000),
         "billion" => WordNumber::Major(1_000_000_000),
+        "trillion" => WordNumber::Major(1_000_000_000_000),
         "dozen" => WordNumber::Dozen,
         "half" => WordNumber::Half,
         "double" => WordNumber::Double,
         "triple" => WordNumber::Triple,
         _ => return None,
     })
+}
+
+/// Return the base-10 zero count for an allowed glued scale suffix.
+pub fn glued_scale_zeros(suffix: &str) -> Option<usize> {
+    match suffix {
+        "k" | "K" => Some(3),
+        "m" | "M" | "mn" | "MN" | "Mn" => Some(6),
+        "b" | "B" | "bn" | "BN" | "Bn" => Some(9),
+        "T" | "tn" | "TN" | "Tn" => Some(12),
+        _ => None,
+    }
 }
 
 #[cfg(test)]
@@ -263,5 +290,47 @@ mod tests {
         assert_eq!(classify_word_number("triple"), Some(WordNumber::Triple));
         assert_eq!(classify_word_number("forty-two"), None);
         assert_eq!(classify_word_number("second"), None);
+        assert_eq!(
+            classify_word_number("trillion"),
+            Some(WordNumber::Major(1_000_000_000_000))
+        );
+    }
+
+    #[test]
+    fn negates_and_reports_sign_and_glued_scale_zeros() {
+        let pos = NumericValue::from_parts(false, "12", "5").expect("12.5");
+        assert!(!pos.is_negative());
+        let neg = pos.negated();
+        assert!(neg.is_negative());
+        assert_eq!(neg.to_string(), "-12.5");
+        assert_eq!(neg.negated(), pos);
+        let zero = NumericValue::from_parts(false, "0", "00").expect("0");
+        assert!(!zero.is_negative());
+        assert!(!zero.negated().is_negative());
+        assert_eq!(zero.negated().to_string(), "0");
+
+        for (suffix, zeros) in [
+            ("k", 3),
+            ("K", 3),
+            ("m", 6),
+            ("M", 6),
+            ("mn", 6),
+            ("MN", 6),
+            ("Mn", 6),
+            ("b", 9),
+            ("B", 9),
+            ("bn", 9),
+            ("BN", 9),
+            ("Bn", 9),
+            ("T", 12),
+            ("tn", 12),
+            ("TN", 12),
+            ("Tn", 12),
+        ] {
+            assert_eq!(glued_scale_zeros(suffix), Some(zeros), "suffix {suffix}");
+        }
+        for rejected in ["s", "x", "G", "t", "ms", "km", "mb", "kB", "mN", ""] {
+            assert_eq!(glued_scale_zeros(rejected), None, "rejected {rejected}");
+        }
     }
 }

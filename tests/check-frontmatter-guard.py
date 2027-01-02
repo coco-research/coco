@@ -574,6 +574,27 @@ def main() -> int:
                 ("multiline",),
                 {},
             ),
+            (
+                "bundles_comment_with_paren_still_deduped",
+                {
+                    "scripts/installable-bundles.sh": (
+                        "DEFAULT_BUNDLES=(\n"
+                        "  brain # core (required)\n"
+                        "  gsd\n"
+                        ")\n"
+                    ),
+                    "skills/dup/SKILL.md": skill_doc("name: dup\ndescription: first\n"),
+                    "systems/gsd/skills/dup/SKILL.md": skill_doc("name: dup\ndescription: second\n"),
+                },
+                ("duplicate default skill name",),
+                {},
+            ),
+            (
+                "explicit_bool_tag_no_traceback",
+                {"skills/a/SKILL.md": skill_doc("name: a\ndescription: !!bool maybe\n")},
+                ("YAML parse error",),
+                {},
+            ),
         ]
         for label, files, terms, opts in fail_cases:
             root = make_fixture(base, label, files, **opts)

@@ -56,7 +56,7 @@ jobs:
           ROOT = pathlib.Path(os.environ.get('COCO_LINT_ROOT', '.'))
           MAX_FRONTMATTER_BYTES = 262_144
           CLOSING_FENCE_RE = re.compile(rb'(?:^|\r?\n)---(?:\r?\n|\Z)', re.M)
-          DEFAULT_BUNDLES_RE = re.compile(r'^DEFAULT_BUNDLES=\(([^)]*)\)', re.M)
+          DEFAULT_BUNDLES_START_RE = re.compile(r'^DEFAULT_BUNDLES=\(', re.M)
           SAFE_BUNDLE_RE = re.compile(r'^[A-Za-z0-9][A-Za-z0-9._-]*$')
 
           REQUIRED_FIELDS = ['name', 'description']
@@ -131,6 +131,39 @@ jobs:
                   globs.extend(paths)
               return globs
 
+          def extract_default_bundles_body(text):
+              match = DEFAULT_BUNDLES_START_RE.search(text)
+              if not match:
+                  return None
+              i, n, quote, start = match.end(), len(text), None, match.end()
+              while i < n:
+                  ch = text[i]
+                  if quote is None:
+                      if ch == '#':
+                          nl = text.find('\n', i)
+                          if nl == -1:
+                              return None
+                          i = nl + 1
+                          continue
+                      if ch == '\\':
+                          i += 2
+                          continue
+                      if ch in ("'", '"'):
+                          quote = ch
+                      elif ch == ')':
+                          return text[start:i]
+                  elif quote == "'":
+                      if ch == "'":
+                          quote = None
+                  else:
+                      if ch == '\\':
+                          i += 2
+                          continue
+                      if ch == '"':
+                          quote = None
+                  i += 1
+              return None
+
           def load_default_bundles():
               bundles_path = ROOT / 'scripts' / 'installable-bundles.sh'
               try:
@@ -138,12 +171,12 @@ jobs:
               except (OSError, UnicodeDecodeError) as exc:
                   print(f'ERROR: scripts/installable-bundles.sh unreadable: {exc}')
                   sys.exit(1)
-              match = DEFAULT_BUNDLES_RE.search(text)
-              if not match:
+              body = extract_default_bundles_body(text)
+              if body is None:
                   print('ERROR: scripts/installable-bundles.sh missing DEFAULT_BUNDLES=(...)')
                   sys.exit(1)
               try:
-                  tokens = shlex.split(match.group(1), comments=True)
+                  tokens = shlex.split(body, comments=True)
               except ValueError as exc:
                   print(f'ERROR: scripts/installable-bundles.sh invalid DEFAULT_BUNDLES: {exc}')
                   sys.exit(1)
@@ -239,7 +272,14 @@ jobs:
                       nodes[key] = val_node
                   data = loader.construct_document(root)
                   return data, nodes, parse_errors
-              except (yaml.YAMLError, ValueError, OverflowError) as exc:
+              except (
+                  yaml.YAMLError,
+                  ValueError,
+                  OverflowError,
+                  KeyError,
+                  IndexError,
+                  AttributeError,
+              ) as exc:
                   return None, None, [f'YAML parse error: {exc}']
               finally:
                   if loader is not None:

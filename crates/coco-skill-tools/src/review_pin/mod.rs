@@ -456,11 +456,12 @@ mod tests {
             "GIT_NO_LAZY_FETCH",
             "GIT_CONFIG_NOSYSTEM",
             "GIT_CONFIG_GLOBAL",
+            "GIT_ATTR_NOSYSTEM",
         ];
         assert!(env
             .iter()
             .all(|(k, _)| SAFE_ENV_KEYS.contains(k) || ex.contains(k)));
-        for (k, v) in ex.into_iter().zip(["0", "1", "1", "/dev/null"]) {
+        for (k, v) in ex.into_iter().zip(["0", "1", "1", "/dev/null", "1"]) {
             assert!(env.iter().any(|(ek, ev)| *ek == k && ev == v));
         }
         let cmd = git_command(Path::new("/tmp/r"), &["diff"]);
@@ -471,7 +472,9 @@ mod tests {
         let flags = [
             "--no-optional-locks",
             "--literal-pathspecs",
+            "--no-replace-objects",
             "core.quotepath=false",
+            "core.attributesFile=/dev/null",
             "diff.external=",
             "diff.textconv=",
             "diff.noprefix=false",
@@ -802,5 +805,188 @@ mod tests {
             &hostile_global_cfg,
             Some(&hostile_hooks),
         );
+    }
+
+    fn make_branch_with_edit(repo: &Path, path: &str, before: &str, after: &str) {
+        init_repo(repo);
+        if let Some(parent) = Path::new(path).parent() {
+            fs::create_dir_all(repo.join(parent)).unwrap();
+        }
+        fs::write(repo.join(path), before).unwrap();
+        g(repo, &["add", path], None);
+        gc(repo, &["commit", "-m", "seed target"]);
+        g(repo, &["switch", "-c", "feat"], None);
+        fs::write(repo.join(path), after).unwrap();
+        g(repo, &["add", path], None);
+        gc(repo, &["commit", "-m", "edit target"]);
+    }
+
+    #[test]
+    fn compute_pin_ignores_diff_ignore_submodules_config() {
+        let td = TempDir::new("submod");
+        init_repo(&td.0);
+        let base = g(&td.0, &["rev-parse", "main"], None);
+        let entry1 = format!("160000 commit {}\tsub\0", "1".repeat(40));
+        let entry2 = format!("160000 commit {}\tsub\0", "2".repeat(40));
+        let tree1 = g(&td.0, &["mktree", "-z"], Some(entry1.as_bytes()));
+        let tree2 = g(&td.0, &["mktree", "-z"], Some(entry2.as_bytes()));
+        let c1 = gc(&td.0, &["commit-tree", &tree1, "-p", &base, "-m", "sub1"]);
+        let c2 = gc(&td.0, &["commit-tree", &tree2, "-p", &c1, "-m", "sub2"]);
+        g(&td.0, &["update-ref", "refs/heads/main", &c1], None);
+        g(&td.0, &["update-ref", "refs/heads/feat", &c2], None);
+
+        let expected = compute_pin(&td.0, "main", "feat").unwrap();
+        assert_ne!(expected.diff_sha256, EMPTY_DIFF_SHA256);
+        assert_eq!(expected.file_count, 1);
+
+        g(&td.0, &["config", "diff.ignoreSubmodules", "all"], None);
+        let actual = compute_pin(&td.0, "main", "feat").unwrap();
+        assert_eq!(actual, expected);
+    }
+
+    #[test]
+    fn compute_pin_ignores_git_replace_refs() {
+        let td = TempDir::new("replace");
+        make_branch_with_edit(&td.0, "note.txt", "one\n", "two\n");
+        let expected = compute_pin(&td.0, "main", "HEAD").unwrap();
+        assert_ne!(expected.diff_sha256, EMPTY_DIFF_SHA256);
+
+        let main_sha = g(&td.0, &["rev-parse", "main"], None);
+        let head_sha = g(&td.0, &["rev-parse", "HEAD"], None);
+        g(&td.0, &["replace", &head_sha, &main_sha], None);
+        let actual = compute_pin(&td.0, "main", "HEAD").unwrap();
+        assert_eq!(actual, expected);
+    }
+
+    #[test]
+    fn compute_pin_ignores_user_attributes_file() {
+        let td = TempDir::new("user-attrs");
+        let repo = td.0.join("repo");
+        fs::create_dir_all(&repo).unwrap();
+        make_branch_with_edit(&repo, "notes.txt", "alpha\nbeta\n", "alpha\ngamma\n");
+
+        let clean_home = td.0.join("clean-home");
+        fs::create_dir_all(&clean_home).unwrap();
+        let default_out = td.0.join("default.json");
+        run_pin_in_child_env(
+            &repo,
+            &default_out,
+            &clean_home,
+            Path::new("/dev/null"),
+            None,
+        );
+        let default_json = fs::read_to_string(&default_out).unwrap();
+
+        let attr_home = td.0.join("attr-home");
+        let attr_dir = attr_home.join(".config").join("git");
+        fs::create_dir_all(&attr_dir).unwrap();
+        fs::write(attr_dir.join("attributes"), "*.txt binary\n*.txt -diff\n").unwrap();
+        let attr_out = td.0.join("attrs.json");
+        run_pin_in_child_env(&repo, &attr_out, &attr_home, Path::new("/dev/null"), None);
+        let attr_json = fs::read_to_string(&attr_out).unwrap();
+
+        assert_eq!(
+            json_field(&attr_json, "diff_sha256"),
+            json_field(&default_json, "diff_sha256")
+        );
+        assert_eq!(attr_json, default_json);
+    }
+
+    #[test]
+    fn compute_pin_from_subdirectory_matches_repo_root() {
+        let td = TempDir::new("subdir");
+        make_branch_with_edit(&td.0, "sub/keep.txt", "a\n", "b\n");
+        let root_pin = compute_pin(&td.0, "main", "HEAD").unwrap();
+        let sub_dir = td.0.join("sub");
+        let sub_pin = compute_pin(&sub_dir, "main", "HEAD").unwrap();
+
+        assert_eq!(sub_pin, root_pin);
+        assert_ne!(sub_pin.file_sha256["sub/keep.txt"], EMPTY_DIFF_SHA256);
+
+        let root_diff = diff_full_index(&td.0, &root_pin.base_sha, &root_pin.head_sha).unwrap();
+        let sub_diff = diff_full_index(&sub_dir, &root_pin.base_sha, &root_pin.head_sha).unwrap();
+        assert_eq!(sub_diff, root_diff);
+    }
+
+    #[test]
+    fn public_oid_apis_reject_non_hex_and_option_injection() {
+        let td = TempDir::new("oid-guard");
+        make_branch_with_edit(&td.0, "item.txt", "old\n", "new\n");
+        let base = rev_parse_commit(&td.0, "main").unwrap();
+        let head = rev_parse_commit(&td.0, "HEAD").unwrap();
+        let out_file = td.0.join("should-not-exist");
+        let opt = format!("--output={}", out_file.display());
+        let non_hex = "z".repeat(40);
+        let huge = "a".repeat(100_000);
+
+        assert!(diff_full_index(&td.0, &opt, &head).is_err());
+        assert!(
+            !out_file.exists(),
+            "diff_full_index created injected output"
+        );
+        assert!(diff_full_index(&td.0, &base, &opt).is_err());
+        assert!(
+            !out_file.exists(),
+            "diff_full_index created injected output"
+        );
+
+        for bad in [
+            "",
+            "main",
+            "HEAD",
+            &base[..12],
+            non_hex.as_str(),
+            huge.as_str(),
+        ] {
+            assert!(diff_full_index(&td.0, bad, &head).is_err(), "diff {bad:?}");
+            assert!(diff_full_index(&td.0, &base, bad).is_err(), "diff {bad:?}");
+            assert!(merge_base(&td.0, bad, &head).is_err(), "mb {bad:?}");
+            assert!(merge_base(&td.0, &base, bad).is_err(), "mb {bad:?}");
+        }
+        for bad_ref in ["", "   ", "-flag", " -flag", "--output=/tmp/x"] {
+            assert!(rev_parse_commit(&td.0, bad_ref).is_err(), "ref {bad_ref:?}");
+        }
+        let upper_base = base.to_ascii_uppercase();
+        let upper_head = head.to_ascii_uppercase();
+        assert_eq!(merge_base(&td.0, &upper_base, &upper_head).unwrap(), base);
+        assert!(!diff_full_index(&td.0, &upper_base, &upper_head)
+            .unwrap()
+            .is_empty());
+    }
+
+    #[test]
+    fn patch_id_stable_rejects_non_empty_unparseable_diff() {
+        let td = TempDir::new("bad-patch-id");
+        init_repo(&td.0);
+        assert!(patch_id_stable(&td.0, b"").unwrap().is_empty());
+        let err = patch_id_stable(&td.0, b"not a valid diff payload\n").unwrap_err();
+        assert!(err.contains("no id"), "unexpected error: {err}");
+    }
+
+    #[test]
+    fn compute_pin_refuses_git_info_attributes() {
+        let td = TempDir::new("info-attrs");
+        make_branch_with_edit(&td.0, "sub/file.txt", "before\n", "after\n");
+        let base = rev_parse_commit(&td.0, "main").unwrap();
+        let head = rev_parse_commit(&td.0, "HEAD").unwrap();
+        let info_dir = td.0.join(".git").join("info");
+        fs::create_dir_all(&info_dir).unwrap();
+        let attrs = info_dir.join("attributes");
+        fs::write(&attrs, "*.txt binary\n").unwrap();
+
+        let err = compute_pin(&td.0, "main", "HEAD").unwrap_err();
+        assert!(err.contains(".git/info/attributes"), "got: {err}");
+        let sub_err = compute_pin(&td.0.join("sub"), "main", "HEAD").unwrap_err();
+        assert!(sub_err.contains(".git/info/attributes"), "got: {sub_err}");
+        let diff_err = diff_full_index(&td.0, &base, &head).unwrap_err();
+        assert!(diff_err.contains(".git/info/attributes"), "got: {diff_err}");
+
+        #[cfg(unix)]
+        {
+            fs::remove_file(&attrs).unwrap();
+            std::os::unix::fs::symlink(td.0.join("missing-target"), &attrs).unwrap();
+            let sym_err = compute_pin(&td.0, "main", "HEAD").unwrap_err();
+            assert!(sym_err.contains(".git/info/attributes"), "got: {sym_err}");
+        }
     }
 }

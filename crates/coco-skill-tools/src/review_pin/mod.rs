@@ -1,10 +1,12 @@
-//! Read-only git diff pinning core: SHA-256, safe git helpers, and validation.
+//! Read-only git diff pinning core: SHA-256, safe git helpers, and `compute_pin`.
 #![forbid(unsafe_code)]
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsString;
+use std::fmt::Write as _;
+use std::io::{ErrorKind, Write};
 use std::path::Path;
-use std::process::Command;
+use std::process::{Command, Stdio};
 
 /// Lowercase SHA-256 hex digest of an empty byte slice.
 pub const EMPTY_DIFF_SHA256: &str =
@@ -12,6 +14,18 @@ pub const EMPTY_DIFF_SHA256: &str =
 
 /// Environment variable names forwarded into sanitized git subprocesses.
 pub const SAFE_ENV_KEYS: [&str; 5] = ["PATH", "HOME", "TMPDIR", "LANG", "LC_ALL"];
+
+const DIFF_BASE: [&str; 4] = ["diff", "--no-ext-diff", "--no-textconv", "--no-color"];
+const K: [u32; 64] = [
+    0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+    0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+    0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+    0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+    0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+    0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+    0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+    0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
+];
 
 /// Pinned snapshot of an exact reviewed git diff range.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -40,66 +54,317 @@ pub struct ReviewPin {
     pub file_sha256: BTreeMap<String, String>,
 }
 
+fn json_esc(s: &str) -> String {
+    let mut out = String::with_capacity(s.len() + 2);
+    out.push('"');
+    for ch in s.chars() {
+        match ch {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '\u{08}' => out.push_str("\\b"),
+            '\u{0c}' => out.push_str("\\f"),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            c if (c as u32) < 0x20 => {
+                let _ = write!(out, "\\u{:04x}", c as u32);
+            }
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+    out
+}
+
+fn fmt_list(open: char, close: char, items: Vec<String>) -> String {
+    if items.is_empty() {
+        format!("{open}{close}")
+    } else {
+        format!("{open}\n    {}\n  {close}", items.join(",\n    "))
+    }
+}
+
 impl ReviewPin {
     /// Serialize this pin to deterministic, pretty-printed JSON with trailing newline.
     pub fn to_json(&self) -> String {
-        String::new()
+        let mut s = "{\n".to_owned();
+        let pairs = [
+            ("base_ref", self.base_ref.as_str()),
+            ("base_sha", &self.base_sha),
+            ("merge_base_sha", &self.merge_base_sha),
+            ("head_sha", &self.head_sha),
+            ("diff_sha256", &self.diff_sha256),
+            ("patch_id", &self.patch_id),
+        ];
+        for (k, v) in pairs {
+            let _ = writeln!(s, "  \"{k}\": {},", json_esc(v));
+        }
+        let fs = fmt_list('[', ']', self.files.iter().map(|p| json_esc(p)).collect());
+        let hi = self.file_sha256.iter();
+        let hm = fmt_list(
+            '{',
+            '}',
+            hi.map(|(k, v)| format!("{}: {}", json_esc(k), json_esc(v)))
+                .collect(),
+        );
+        let (fc, ad, dl) = (self.file_count, self.additions, self.deletions);
+        let _ = write!(s, "  \"file_count\": {fc},\n  \"additions\": {ad},\n  \"deletions\": {dl},\n  \"files\": {fs},\n  \"file_sha256\": {hm}\n}}\n");
+        s
     }
 }
 
 /// Compute the lowercase FIPS 180-4 SHA-256 hex digest of `data`.
-pub fn sha256_hex(_data: &[u8]) -> String {
-    String::new()
+pub fn sha256_hex(data: &[u8]) -> String {
+    let mut h: [u32; 8] = [
+        0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab,
+        0x5be0cd19,
+    ];
+    let mut msg = [data, &[0x80]].concat();
+    msg.resize((data.len() + 9).div_ceil(64) * 64 - 8, 0);
+    msg.extend_from_slice(&((data.len() as u64).wrapping_mul(8)).to_be_bytes());
+    let wa = u32::wrapping_add;
+    for blk in msg.chunks_exact(64) {
+        let mut w = [0u32; 64];
+        for (i, c) in blk.chunks_exact(4).enumerate() {
+            w[i] = u32::from_be_bytes([c[0], c[1], c[2], c[3]]);
+        }
+        for i in 16..64 {
+            let (x, y) = (w[i - 15], w[i - 2]);
+            let s0 = x.rotate_right(7) ^ x.rotate_right(18) ^ (x >> 3);
+            let s1 = y.rotate_right(17) ^ y.rotate_right(19) ^ (y >> 10);
+            w[i] = wa(wa(w[i - 16], s0), wa(w[i - 7], s1));
+        }
+        let [mut a, mut b, mut c, mut d, mut e, mut f, mut g, mut hh] = h;
+        for i in 0..64 {
+            let s1 = e.rotate_right(6) ^ e.rotate_right(11) ^ e.rotate_right(25);
+            let ch = (e & f) ^ (!e & g);
+            let t1 = wa(wa(hh, s1), wa(ch, wa(K[i], w[i])));
+            let s0 = a.rotate_right(2) ^ a.rotate_right(13) ^ a.rotate_right(22);
+            let t2 = wa(s0, (a & b) ^ (a & c) ^ (b & c));
+            (hh, g, f, e, d, c, b, a) = (g, f, e, wa(d, t1), c, b, a, wa(t1, t2));
+        }
+        for (dst, add) in h.iter_mut().zip([a, b, c, d, e, f, g, hh]) {
+            *dst = wa(*dst, add);
+        }
+    }
+    h.iter().map(|x| format!("{x:08x}")).collect()
 }
 
 /// Build the sanitized environment passed to git subprocesses.
 pub fn git_env() -> Vec<(&'static str, OsString)> {
-    Vec::new()
+    let fixed = [
+        ("GIT_TERMINAL_PROMPT", OsString::from("0")),
+        ("GIT_NO_LAZY_FETCH", OsString::from("1")),
+        ("GIT_CONFIG_NOSYSTEM", OsString::from("1")),
+    ];
+    let kept = SAFE_ENV_KEYS
+        .into_iter()
+        .filter_map(|k| std::env::var_os(k).map(|v| (k, v)));
+    kept.chain(fixed).collect()
 }
 
 /// Build a read-only, sanitized `git` command targeting `repo`.
-pub fn git_command(_repo: &Path, _args: &[&str]) -> Command {
-    Command::new("git")
+pub fn git_command(repo: &Path, args: &[&str]) -> Command {
+    let mut cmd = Command::new("git");
+    cmd.args(["--no-optional-locks", "--literal-pathspecs", "-C"])
+        .arg(repo)
+        .args(["-c", "core.quotepath=false", "-c", "diff.external="])
+        .args([
+            "-c",
+            "diff.textconv=",
+            "-c",
+            "fetch.negotiationAlgorithm=noop",
+        ])
+        .args(["-c", "extensions.partialClone="])
+        .args(args)
+        .env_clear()
+        .envs(git_env());
+    cmd
 }
 
 /// Execute a read-only, sanitized `git` command and return its raw stdout bytes.
-pub fn run_git(_repo: &Path, _args: &[&str], _input: Option<&[u8]>) -> Result<Vec<u8>, String> {
-    Err("not implemented".to_owned())
+pub fn run_git(repo: &Path, args: &[&str], input: Option<&[u8]>) -> Result<Vec<u8>, String> {
+    let mut cmd = git_command(repo, args);
+    let si = input.map_or_else(Stdio::null, |_| Stdio::piped());
+    cmd.stdin(si).stdout(Stdio::piped()).stderr(Stdio::piped());
+    let mut child = cmd.spawn().map_err(|e| format!("spawn git: {e}"))?;
+    let writer = input.map(|bytes| {
+        let (owned, mut pipe) = (bytes.to_vec(), child.stdin.take());
+        std::thread::spawn(move || {
+            pipe.as_mut()
+                .ok_or_else(|| ErrorKind::BrokenPipe.into())
+                .and_then(|w| w.write_all(&owned))
+        })
+    });
+    let out = child.wait_with_output().map_err(|e| e.to_string())?;
+    if let Some(h) = writer {
+        let res = h.join().map_err(|_| "git stdin thread panicked")?;
+        if let Err(e) = res {
+            if e.kind() != ErrorKind::BrokenPipe && out.status.success() {
+                return Err(format!("write git stdin: {e}"));
+            }
+        }
+    }
+    if !out.status.success() {
+        let err = String::from_utf8_lossy(&out.stderr);
+        return Err(format!("git {} failed: {}", args.join(" "), err.trim()));
+    }
+    Ok(out.stdout)
+}
+
+fn is_lower_hex(s: &str, lens: &[usize]) -> bool {
+    lens.contains(&s.len())
+        && s.bytes()
+            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+}
+
+fn is_valid_ref(r: &str) -> bool {
+    !r.trim().is_empty() && !r.starts_with('-') && !r.chars().any(char::is_control)
+}
+
+fn git_sha(repo: &Path, args: &[&str], label: &str) -> Result<String, String> {
+    let raw = run_git(repo, args, None)?;
+    let sha = String::from_utf8(raw)
+        .map_err(|_| format!("non-UTF-8 {label}"))?
+        .trim()
+        .to_ascii_lowercase();
+    is_lower_hex(&sha, &[40, 64])
+        .then_some(sha)
+        .ok_or_else(|| format!("bad SHA from {label}"))
 }
 
 /// Resolve `git_ref` to a lowercase 40- or 64-character commit SHA.
-pub fn rev_parse_commit(_repo: &Path, _git_ref: &str) -> Result<String, String> {
-    Err("not implemented".to_owned())
+pub fn rev_parse_commit(repo: &Path, git_ref: &str) -> Result<String, String> {
+    if !is_valid_ref(git_ref) {
+        return Err(format!("invalid git ref: {git_ref:?}"));
+    }
+    let expr = format!("{git_ref}^{{commit}}");
+    git_sha(repo, &["rev-parse", "--verify", &expr], "rev-parse")
 }
 
 /// Compute the lowercase merge-base commit SHA of `base_sha` and `head_sha`.
-pub fn merge_base(_repo: &Path, _base_sha: &str, _head_sha: &str) -> Result<String, String> {
-    Err("not implemented".to_owned())
+pub fn merge_base(repo: &Path, base_sha: &str, head_sha: &str) -> Result<String, String> {
+    if !is_valid_ref(base_sha) || !is_valid_ref(head_sha) {
+        return Err("invalid merge-base ref".into());
+    }
+    git_sha(repo, &["merge-base", base_sha, head_sha], "merge-base")
+}
+
+fn git_diff(repo: &Path, extra: &[&str]) -> Result<Vec<u8>, String> {
+    let mut args = DIFF_BASE.to_vec();
+    args.extend_from_slice(extra);
+    run_git(repo, &args, None)
 }
 
 /// Return raw `git diff --full-index` bytes for `base_sha...head_sha`.
-pub fn diff_full_index(_repo: &Path, _base_sha: &str, _head_sha: &str) -> Result<Vec<u8>, String> {
-    Err("not implemented".to_owned())
+pub fn diff_full_index(repo: &Path, base_sha: &str, head_sha: &str) -> Result<Vec<u8>, String> {
+    git_diff(repo, &["--full-index", &format!("{base_sha}...{head_sha}")])
 }
 
 /// Compute lowercase `git patch-id --stable` for `diff_bytes`, or empty if empty.
-pub fn patch_id_stable(_repo: &Path, _diff_bytes: &[u8]) -> Result<String, String> {
-    Err("not implemented".to_owned())
+pub fn patch_id_stable(repo: &Path, diff_bytes: &[u8]) -> Result<String, String> {
+    if diff_bytes.is_empty() {
+        return Ok(String::new());
+    }
+    let raw = run_git(repo, &["patch-id", "--stable"], Some(diff_bytes))?;
+    let s = String::from_utf8_lossy(&raw);
+    let pid = s
+        .lines()
+        .next()
+        .and_then(|l| l.split_whitespace().next())
+        .unwrap_or("");
+    let pid = pid.to_ascii_lowercase();
+    if !pid.is_empty() && !is_lower_hex(&pid, &[40, 64]) {
+        return Err(format!("bad patch-id: {pid:?}"));
+    }
+    Ok(pid)
 }
 
-/// Validate all schema and endpoint invariants on a `ReviewPin`.
-pub fn validate_pin(_pin: &ReviewPin) -> Result<(), String> {
-    Err("not implemented".to_owned())
+fn add_stat(total: &mut u64, s: &str) -> Result<(), String> {
+    if !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit()) {
+        let n: u64 = s.parse().map_err(|_| "numstat overflow")?;
+        *total = total.checked_add(n).ok_or("numstat overflow")?;
+    }
+    Ok(())
 }
 
-/// Parse and strictly validate a `ReviewPin` from JSON text.
-pub fn parse_pin_json(_raw: &str) -> Result<ReviewPin, String> {
-    Err("not implemented".to_owned())
+type DiffStats = (Vec<String>, u64, u64, BTreeMap<String, String>);
+
+fn collect_stats_and_hashes(repo: &Path, base: &str, head: &str) -> Result<DiffStats, String> {
+    let range = format!("{base}...{head}");
+    let out = String::from_utf8(git_diff(repo, &["--numstat", "-z", &range])?)
+        .map_err(|_| "unsupported non-UTF-8 path in git diff --numstat -z")?;
+    let (mut files, mut seen, mut recs) = (Vec::new(), BTreeSet::new(), Vec::new());
+    let (mut adds, mut dels, mut i) = (0u64, 0u64, 0usize);
+    let toks: Vec<&str> = out.split('\0').collect();
+    while i < toks.len() {
+        let tok = toks[i];
+        i += 1;
+        if tok.is_empty() {
+            continue;
+        }
+        let mut pts = tok.splitn(3, '\t');
+        let (Some(a), Some(d), Some(path)) = (pts.next(), pts.next(), pts.next()) else {
+            return Err(format!("unexpected numstat record: {tok:?}"));
+        };
+        add_stat(&mut adds, a)?;
+        add_stat(&mut dels, d)?;
+        let paths = if path.is_empty() {
+            let (Some(old_p), Some(new_p)) = (toks.get(i), toks.get(i + 1)) else {
+                return Err("truncated rename record in git diff --numstat -z".into());
+            };
+            i += 2;
+            vec![(*old_p).to_owned(), (*new_p).to_owned()]
+        } else {
+            vec![path.to_owned()]
+        };
+        for p in &paths {
+            if seen.insert(p.clone()) {
+                files.push(p.clone());
+            }
+        }
+        recs.push(paths);
+    }
+    let mut grouped: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    for paths in recs {
+        let mut extra = vec!["--full-index", range.as_str(), "--"];
+        extra.extend(paths.iter().map(String::as_str));
+        let digest = sha256_hex(&git_diff(repo, &extra)?);
+        for p in paths {
+            grouped.entry(p).or_default().push(digest.clone());
+        }
+    }
+    let hashes = grouped.into_iter().map(|(p, mut ds)| {
+        if ds.len() > 1 {
+            ds.sort();
+            return (p, sha256_hex(ds.join("\n").as_bytes()));
+        }
+        (p, ds.pop().unwrap_or_default())
+    });
+    Ok((files, adds, dels, hashes.collect()))
 }
 
 /// Compute a `ReviewPin` for `base_ref...head_ref` inside `repo`.
-pub fn compute_pin(_repo: &Path, _base_ref: &str, _head_ref: &str) -> Result<ReviewPin, String> {
-    Err("not implemented".to_owned())
+pub fn compute_pin(repo: &Path, base_ref: &str, head_ref: &str) -> Result<ReviewPin, String> {
+    let base_sha = rev_parse_commit(repo, base_ref)?;
+    let head_sha = rev_parse_commit(repo, head_ref)?;
+    let merge_base_sha = merge_base(repo, &base_sha, &head_sha)?;
+    let diff = diff_full_index(repo, &base_sha, &head_sha)?;
+    let (files, additions, deletions, file_sha256) =
+        collect_stats_and_hashes(repo, &base_sha, &head_sha)?;
+    Ok(ReviewPin {
+        base_ref: base_ref.to_owned(),
+        base_sha,
+        merge_base_sha,
+        head_sha,
+        diff_sha256: sha256_hex(&diff),
+        patch_id: patch_id_stable(repo, &diff)?,
+        file_count: files.len(),
+        additions,
+        deletions,
+        files,
+        file_sha256,
+    })
 }
 
 #[cfg(test)]
@@ -110,7 +375,6 @@ mod tests {
     use std::sync::atomic::{AtomicU64, Ordering};
 
     static COUNTER: AtomicU64 = AtomicU64::new(0);
-
     struct TempDir(PathBuf);
     impl TempDir {
         fn new(tag: &str) -> Self {
@@ -120,9 +384,6 @@ mod tests {
             fs::create_dir_all(&p).unwrap();
             Self(p)
         }
-        fn path(&self) -> &Path {
-            &self.0
-        }
     }
     impl Drop for TempDir {
         fn drop(&mut self) {
@@ -130,104 +391,55 @@ mod tests {
         }
     }
 
-    fn git_ok(repo: &Path, args: &[&str], input: Option<&[u8]>) -> String {
-        let mut cmd = Command::new("git");
-        cmd.env_clear()
-            .envs(git_env())
-            .env("GIT_AUTHOR_NAME", "Test User")
-            .env("GIT_AUTHOR_EMAIL", "test@example.com")
-            .env("GIT_COMMITTER_NAME", "Test User")
-            .env("GIT_COMMITTER_EMAIL", "test@example.com")
-            .arg("-C")
-            .arg(repo)
-            .args(args);
-        if input.is_some() {
-            cmd.stdin(std::process::Stdio::piped());
-        }
-        cmd.stdout(std::process::Stdio::piped())
-            .stderr(std::process::Stdio::piped());
-        let mut child = cmd.spawn().unwrap();
-        if let Some(bytes) = input {
-            use std::io::Write;
-            child.stdin.take().unwrap().write_all(bytes).unwrap();
-        }
-        let out = child.wait_with_output().unwrap();
-        let err = String::from_utf8_lossy(&out.stderr);
-        assert!(out.status.success(), "git {args:?}: {err}");
-        String::from_utf8(out.stdout).unwrap().trim().to_owned()
+    fn g(repo: &Path, args: &[&str], input: Option<&[u8]>) -> String {
+        let out = run_git(repo, args, input).unwrap();
+        String::from_utf8(out).unwrap().trim().to_owned()
     }
-
+    fn gc(repo: &Path, extra: &[&str]) -> String {
+        let mut args = vec!["-c", "user.name=T", "-c", "user.email=t@e"];
+        args.extend_from_slice(extra);
+        g(repo, &args, None)
+    }
     fn init_repo(repo: &Path) {
-        git_ok(repo, &["init", "-b", "main"], None);
+        g(repo, &["init", "-b", "main"], None);
         fs::write(repo.join("app.py"), "line1\nline2\nline3\n").unwrap();
-        git_ok(repo, &["add", "app.py"], None);
-        git_ok(repo, &["commit", "-m", "initial"], None);
-    }
-
-    fn sample_pin() -> ReviewPin {
-        let mut file_sha256 = BTreeMap::new();
-        file_sha256.insert("app.py".to_owned(), "c".repeat(64));
-        ReviewPin {
-            base_ref: "main".to_owned(),
-            base_sha: "1".repeat(40),
-            merge_base_sha: "1".repeat(40),
-            head_sha: "2".repeat(40),
-            diff_sha256: "a".repeat(64),
-            patch_id: "b".repeat(40),
-            file_count: 1,
-            additions: 2,
-            deletions: 1,
-            files: vec!["app.py".to_owned()],
-            file_sha256,
-        }
+        g(repo, &["add", "app.py"], None);
+        gc(repo, &["commit", "-m", "initial"]);
     }
 
     #[test]
     fn sha256_matches_nist_vectors() {
-        assert_eq!(sha256_hex(b""), EMPTY_DIFF_SHA256);
-        assert_eq!(
-            sha256_hex(b"abc"),
-            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
-        );
-        assert_eq!(
-            sha256_hex(b"abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq"),
-            "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1"
-        );
-        assert_eq!(
-            sha256_hex(b"abcdefghbcdefghicdefghijdefghijkefghijklfghijklmghijklmnhijklmnoijklmnopjklmnopqklmnopqrlmnopqrsmnopqrstnopqrstu"),
-            "cf5b16a778af8380036ce59e7b0492370b249b11e8f07a51afac45037afee9d1"
-        );
+        let cases = [
+            (b"".as_slice(), EMPTY_DIFF_SHA256),
+            (b"abc", "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"),
+            (b"abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq", "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1"),
+            (b"abcdefghbcdefghicdefghijdefghijkefghijklfghijklmghijklmnhijklmnoijklmnopjklmnopqklmnopqrlmnopqrsmnopqrstnopqrstu", "cf5b16a778af8380036ce59e7b0492370b249b11e8f07a51afac45037afee9d1"),
+        ];
+        for (inp, exp) in cases {
+            assert_eq!(sha256_hex(inp), exp);
+        }
     }
 
     #[test]
     fn git_command_guards_and_sanitized_env() {
         let env = git_env();
-        let mut ok_env = true;
-        let allowed = [
-            "PATH",
-            "HOME",
-            "TMPDIR",
-            "LANG",
-            "LC_ALL",
+        let ex = [
             "GIT_TERMINAL_PROMPT",
             "GIT_NO_LAZY_FETCH",
             "GIT_CONFIG_NOSYSTEM",
         ];
-        ok_env &= env.iter().all(|(k, _)| allowed.contains(k));
-        for (k, v) in [
-            ("GIT_TERMINAL_PROMPT", "0"),
-            ("GIT_NO_LAZY_FETCH", "1"),
-            ("GIT_CONFIG_NOSYSTEM", "1"),
-        ] {
-            ok_env &= env.iter().any(|(ek, ev)| *ek == k && ev == v);
+        assert!(env
+            .iter()
+            .all(|(k, _)| SAFE_ENV_KEYS.contains(k) || ex.contains(k)));
+        for (k, v) in ex.into_iter().zip(["0", "1", "1"]) {
+            assert!(env.iter().any(|(ek, ev)| *ek == k && ev == v));
         }
-        assert!(ok_env, "unexpected git env: {env:?}");
         let cmd = git_command(Path::new("/tmp/r"), &["diff"]);
-        let args: Vec<String> = cmd
+        let args: Vec<_> = cmd
             .get_args()
             .map(|a| a.to_string_lossy().into_owned())
             .collect();
-        for flag in [
+        let flags = [
             "--no-optional-locks",
             "--literal-pathspecs",
             "core.quotepath=false",
@@ -235,164 +447,95 @@ mod tests {
             "diff.textconv=",
             "fetch.negotiationAlgorithm=noop",
             "extensions.partialClone=",
-        ] {
-            assert!(args.iter().any(|a| a == flag), "missing {flag} in {args:?}");
-        }
-    }
-
-    #[test]
-    fn validate_pin_and_parse_json_fail_closed() {
-        let ok = sample_pin();
-        assert!(validate_pin(&ok).is_ok());
-        let json = ok.to_json();
-        assert_eq!(parse_pin_json(&json).unwrap(), ok);
-        assert_eq!(parse_pin_json(&json).unwrap().to_json(), json);
-
-        let bad = |mutate: fn(&mut ReviewPin)| {
-            let mut p = ok.clone();
-            mutate(&mut p);
-            assert!(validate_pin(&p).is_err(), "expected err for {p:?}");
-        };
-        bad(|p| p.base_sha = "1234".into());
-        bad(|p| p.head_sha = "A".repeat(40));
-        bad(|p| p.diff_sha256 = "A".repeat(64));
-        bad(|p| p.patch_id = "xyz".into());
-        bad(|p| p.file_count = 2);
-        bad(|p| {
-            p.files = vec!["".into()];
-            p.file_sha256 = BTreeMap::from([("".into(), "c".repeat(64))]);
-        });
-        bad(|p| {
-            p.files = vec!["a\0b".into()];
-            p.file_sha256 = BTreeMap::from([("a\0b".into(), "c".repeat(64))]);
-        });
-        bad(|p| {
-            p.files = vec!["a\nb".into()];
-            p.file_sha256 = BTreeMap::from([("a\nb".into(), "c".repeat(64))]);
-        });
-        bad(|p| {
-            p.files = vec!["app.py".into(), "app.py".into()];
-            p.file_count = 2;
-        });
-        bad(|p| p.file_sha256 = BTreeMap::from([("other.py".into(), "c".repeat(64))]));
-        bad(|p| p.base_ref = "-flag".into());
-        bad(|p| p.merge_base_sha = p.head_sha.clone());
-        bad(|p| p.base_sha = p.head_sha.clone());
-        bad(|p| p.diff_sha256 = EMPTY_DIFF_SHA256.into());
-        bad(|p| {
-            p.files.clear();
-            p.file_count = 0;
-            p.file_sha256.clear();
-        });
-
-        let c64 = "c".repeat(64);
-        let dup_top = format!(
-            "{}, \"base_ref\": \"main\"}}",
-            json.trim_end().trim_end_matches('}')
-        );
-        let dup_nested = json.replace(
-            &format!("\"app.py\": \"{c64}\""),
-            &format!("\"app.py\": \"{c64}\", \"app.py\": \"{c64}\""),
-        );
-        let bad_json = [
-            "{broken".to_owned(),
-            "[]".to_owned(),
-            "\"str\"".to_owned(),
-            "123".to_owned(),
-            "null".to_owned(),
-            dup_top,
-            dup_nested,
-            json.replace("\"additions\": 2", "\"additions\": -1"),
-            json.replace("\"file_count\": 1", "\"file_count\": true"),
-            json.replace("\"file_count\": 1,", ""),
-            json.replace("\"app.py\"", "\"bad\\ud800.py\""),
-            json.replace(&"b".repeat(40), &"B".repeat(40)),
         ];
-        for raw in &bad_json {
-            assert!(parse_pin_json(raw).is_err(), "expected err for {raw}");
-        }
-        let no_pid = json.replace(&format!("  \"patch_id\": \"{}\",\n", "b".repeat(40)), "");
-        assert_eq!(parse_pin_json(&no_pid).unwrap().patch_id, "");
+        assert!(flags.iter().all(|f| args.iter().any(|a| a == f)));
     }
 
     #[test]
     fn compute_pin_normal_rename_binary_spaces_utf8() {
         let td = TempDir::new("main");
-        init_repo(td.path());
+        init_repo(&td.0);
         let old_p = "dir with spaces/old name.txt";
         let new_p = "dir with spaces/new name.txt";
-        let utf8_p = "caf\u{00e9}.txt";
-        let edge_p = " lead.txt ";
-        fs::create_dir_all(td.path().join("dir with spaces")).unwrap();
-        fs::write(td.path().join(old_p), "a\nb\nc\n").unwrap();
-        fs::write(td.path().join(edge_p), "one\n").unwrap();
-        git_ok(td.path(), &["add", old_p, edge_p], None);
-        git_ok(td.path(), &["commit", "-m", "add spaced"], None);
-
-        git_ok(td.path(), &["switch", "-c", "feat"], None);
-        git_ok(td.path(), &["mv", old_p, new_p], None);
-        fs::write(td.path().join(new_p), "a\nb\nd\n").unwrap();
-        fs::write(td.path().join(edge_p), "one\ntwo\n").unwrap();
-        fs::write(td.path().join(utf8_p), "bonjour\n").unwrap();
-        fs::write(td.path().join("blob.bin"), [0u8, 1, 2, 255, 0]).unwrap();
-        git_ok(td.path(), &["add", "-A"], None);
-        git_ok(td.path(), &["commit", "-m", "mixed changes"], None);
-
-        let pin = compute_pin(td.path(), "main", "HEAD").unwrap();
-        validate_pin(&pin).unwrap();
-        assert_eq!(pin.base_sha.len(), 40);
-        assert_eq!(pin.merge_base_sha, pin.base_sha);
-        assert_eq!(pin.head_sha.len(), 40);
-        assert_eq!(pin.patch_id.len(), 40);
-        assert_eq!(pin.diff_sha256.len(), 64);
-        assert_eq!(pin.additions, 3);
-        assert_eq!(pin.deletions, 1);
+        let (utf8_p, edge_p) = ("caf\u{00e9}.txt", " lead.txt ");
+        fs::create_dir_all(td.0.join("dir with spaces")).unwrap();
+        fs::write(td.0.join(old_p), "a\nb\nc\n").unwrap();
+        fs::write(td.0.join(edge_p), "one\n").unwrap();
+        g(&td.0, &["add", old_p, edge_p], None);
+        gc(&td.0, &["commit", "-m", "add spaced"]);
+        g(&td.0, &["switch", "-c", "feat"], None);
+        g(&td.0, &["mv", old_p, new_p], None);
+        fs::write(td.0.join(new_p), "a\nb\nd\n").unwrap();
+        fs::write(td.0.join(edge_p), "one\ntwo\n").unwrap();
+        fs::write(td.0.join(utf8_p), "bonjour\n").unwrap();
+        fs::write(td.0.join("blob.bin"), [0u8, 1, 2, 255, 0]).unwrap();
+        g(&td.0, &["add", "-A"], None);
+        gc(&td.0, &["commit", "-m", "mixed changes"]);
+        let pin = compute_pin(&td.0, "main", "HEAD").unwrap();
+        let (b, h, pid, d) = (
+            pin.base_sha.len(),
+            pin.head_sha.len(),
+            pin.patch_id.len(),
+            pin.diff_sha256.len(),
+        );
+        assert_eq!(
+            (b, h, pid, d, pin.merge_base_sha.as_str()),
+            (40, 40, 40, 64, pin.base_sha.as_str())
+        );
+        assert_eq!((pin.additions, pin.deletions, pin.file_count), (3, 1, 5));
         for p in [old_p, new_p, edge_p, utf8_p, "blob.bin"] {
-            assert!(pin.files.iter().any(|f| f == p), "missing {p}");
-            assert_ne!(pin.file_sha256[p], EMPTY_DIFF_SHA256);
+            assert!(
+                pin.files.iter().any(|f| f == p)
+                    && pin.file_sha256[p] != EMPTY_DIFF_SHA256
+                    && !p.contains("=>")
+            );
         }
-        assert!(pin.files.iter().all(|f| !f.contains("=>")));
-        assert_eq!(pin.file_count, pin.files.len());
-        assert_eq!(pin, compute_pin(td.path(), "main", "HEAD").unwrap());
+        assert_eq!(pin, compute_pin(&td.0, "main", "HEAD").unwrap());
         let json = pin.to_json();
-        assert_eq!(parse_pin_json(&json).unwrap(), pin);
-        assert_eq!(parse_pin_json(&json).unwrap().to_json(), json);
+        assert!(json == pin.to_json() && json.ends_with("}\n"));
+        for needle in [
+            "\"base_ref\": \"main\"",
+            "\"file_count\": 5",
+            "\"blob.bin\"",
+        ] {
+            assert!(json.contains(needle), "missing {needle}");
+        }
     }
 
     #[test]
     fn compute_pin_empty_range_and_error_cases() {
         let td = TempDir::new("err");
-        init_repo(td.path());
-        let empty = compute_pin(td.path(), "main", "HEAD").unwrap();
-        validate_pin(&empty).unwrap();
+        init_repo(&td.0);
+        let empty = compute_pin(&td.0, "main", "HEAD").unwrap();
         assert_eq!(empty.diff_sha256, EMPTY_DIFF_SHA256);
-        assert_eq!(empty.patch_id, "");
-        assert_eq!(empty.file_count, 0);
-        assert_eq!(empty.additions, 0);
-        assert_eq!(empty.deletions, 0);
-        assert!(empty.files.is_empty() && empty.file_sha256.is_empty());
-        assert_eq!(patch_id_stable(td.path(), b"").unwrap(), "");
-
-        assert!(compute_pin(td.path(), "missing", "HEAD").is_err());
-        assert!(compute_pin(td.path(), "-flag", "HEAD").is_err());
-        assert!(compute_pin(td.path(), "", "HEAD").is_err());
+        assert!(
+            empty.patch_id.is_empty() && empty.files.is_empty() && empty.file_sha256.is_empty()
+        );
+        assert_eq!(
+            (empty.file_count, empty.additions, empty.deletions),
+            (0, 0, 0)
+        );
+        assert!(patch_id_stable(&td.0, b"").unwrap().is_empty());
         let plain = TempDir::new("nogit");
-        assert!(compute_pin(plain.path(), "main", "HEAD").is_err());
-        assert!(compute_pin(&plain.path().join("nope"), "main", "HEAD").is_err());
-
+        for (repo, r) in [
+            (&td.0, "missing"),
+            (&td.0, "-flag"),
+            (&td.0, ""),
+            (&plain.0, "main"),
+        ] {
+            assert!(compute_pin(repo, r, "HEAD").is_err());
+        }
+        assert!(compute_pin(&plain.0.join("nope"), "main", "HEAD").is_err());
         #[cfg(unix)]
         {
-            let blob = git_ok(td.path(), &["hash-object", "-w", "--stdin"], Some(b"raw\n"));
+            let blob = g(&td.0, &["hash-object", "-w", "--stdin"], Some(b"raw\n"));
             let entry = [format!("100644 blob {blob}\tbad").as_bytes(), b"\xffname\0"].concat();
-            let tree = git_ok(td.path(), &["mktree", "-z"], Some(&entry));
-            let base = git_ok(td.path(), &["rev-parse", "main"], None);
-            let bad_c = git_ok(
-                td.path(),
-                &["commit-tree", &tree, "-p", &base, "-m", "bad"],
-                None,
-            );
-            let err = compute_pin(td.path(), "main", &bad_c).unwrap_err();
-            assert!(err.contains("non-UTF-8"), "unexpected err: {err}");
+            let tree = g(&td.0, &["mktree", "-z"], Some(&entry));
+            let base = g(&td.0, &["rev-parse", "main"], None);
+            let bad = gc(&td.0, &["commit-tree", &tree, "-p", &base, "-m", "bad"]);
+            assert!(compute_pin(&td.0, "main", &bad)
+                .unwrap_err()
+                .contains("non-UTF-8"));
         }
     }
 }

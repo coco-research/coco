@@ -17,6 +17,9 @@ use crate::CliOutput;
 /// Maximum permitted `max_minutes` value (24 hours).
 pub const MAX_MINUTES: u64 = 1_440;
 
+/// Minimum permitted `repeat_limit` value (1 would block the very first call).
+pub const MIN_REPEAT_LIMIT: u64 = 2;
+
 /// Default consecutive identical call limit when `repeat_limit` is omitted.
 pub const DEFAULT_REPEAT_LIMIT: u64 = 3;
 
@@ -27,6 +30,12 @@ const LOCK_RELATIVE_PATH: &str = ".coco/run-budget.lock";
 const COUNTER_RELATIVE_PATH: &str = ".coco/run-budget.counter";
 const RESET_INSTRUCTION: &str = "remove .coco/run-budget.counter to reset the run budget counter";
 const SUBAGENT_TOOL_NAMES: &[&str] = &["Task", "Agent"];
+const KNOWN_CONFIG_KEYS: &[&str] = &[
+    "max_minutes",
+    "max_tool_calls",
+    "max_subagents",
+    "repeat_limit",
+];
 const TEMP_FILE_ATTEMPTS: usize = 16;
 
 static TEMP_FILE_SEQUENCE: AtomicU64 = AtomicU64::new(0);
@@ -424,6 +433,14 @@ pub fn parse_budget_config(bytes: &[u8]) -> Result<BudgetConfig, String> {
         .as_object()
         .ok_or_else(|| format!("invalid {CONFIG_RELATIVE_PATH}: root must be a JSON object"))?;
 
+    for key in object.keys() {
+        if !KNOWN_CONFIG_KEYS.contains(&key.as_str()) {
+            return Err(format!(
+                "invalid {CONFIG_RELATIVE_PATH}: unknown setting \"{key}\""
+            ));
+        }
+    }
+
     let max_minutes = read_optional_u64(object, "max_minutes", CONFIG_RELATIVE_PATH)?;
     if let Some(minutes) = max_minutes {
         if minutes > MAX_MINUTES {
@@ -436,9 +453,9 @@ pub fn parse_budget_config(bytes: &[u8]) -> Result<BudgetConfig, String> {
     let max_subagents = read_optional_u64(object, "max_subagents", CONFIG_RELATIVE_PATH)?;
     let repeat_limit = read_optional_u64(object, "repeat_limit", CONFIG_RELATIVE_PATH)?
         .unwrap_or(DEFAULT_REPEAT_LIMIT);
-    if repeat_limit == 0 {
+    if repeat_limit < MIN_REPEAT_LIMIT {
         return Err(format!(
-            "invalid {CONFIG_RELATIVE_PATH}: repeat_limit must be at least 1"
+            "invalid {CONFIG_RELATIVE_PATH}: repeat_limit must be at least {MIN_REPEAT_LIMIT}"
         ));
     }
 
@@ -855,6 +872,8 @@ mod tests {
             br#"{"max_tool_calls":1.0}"#,
             br#"{"max_subagents":"2"}"#,
             br#"{"repeat_limit":0}"#,
+            br#"{"repeat_limit":1}"#,
+            br#"{"max_tool_call":5}"#,
             br#"{"max_tool_calls":null}"#,
             br#"{bad json"#,
         ];
@@ -865,6 +884,20 @@ mod tests {
                 String::from_utf8_lossy(raw)
             );
         }
+
+        let unknown_err =
+            parse_budget_config(br#"{"max_tool_call":5}"#).expect_err("unknown key must fail");
+        assert!(
+            unknown_err.contains("max_tool_call"),
+            "error should name unknown key: {unknown_err}"
+        );
+
+        let repeat_one_err =
+            parse_budget_config(br#"{"repeat_limit":1}"#).expect_err("repeat_limit 1 must fail");
+        assert!(
+            repeat_one_err.contains("at least 2"),
+            "error should state minimum 2: {repeat_one_err}"
+        );
     }
 
     #[test]

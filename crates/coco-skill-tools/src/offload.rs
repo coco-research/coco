@@ -7,9 +7,9 @@ use std::io::{self, BufRead, BufReader, BufWriter, ErrorKind, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitStatus, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::Mutex;
+use std::sync::{Arc, Condvar, Mutex};
 use std::thread;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use crate::CliOutput;
 
@@ -31,13 +31,30 @@ const HEAD_TAIL_LINES: usize = 10;
 const IO_CHUNK_BYTES: usize = 64 * 1024;
 const MAX_PENDING_LINE_BYTES: usize = 1024 * 1024;
 const MAX_SUMMARY_LINE_CAPTURE_BYTES: usize = 1024;
-const MAX_SUMMARY_LINE_CHARS: usize = 200;
+const MAX_SUMMARY_LINE_BYTES: usize = 200;
+const MAX_OUT_LINE_BYTES: usize = 400;
+const MAX_OUT_LINES: usize = 200;
+const MAX_OUT_BYTES: usize = 65_536;
+const TRUNCATED_SUFFIX: &str = "... [truncated]";
+const POST_EXIT_DRAIN_TIMEOUT: Duration = Duration::from_secs(2);
+const BACKGROUND_WRITER_WARNING: &str =
+    "a background program is still writing, output after this point is not saved";
 const MAX_CREATE_ATTEMPTS: u64 = 1024;
 
 const RUN_USAGE: &str =
     "usage: coco-skill-tools run [--out-dir <dir>] [--summary-lines <N>] -- <cmd> [args...]";
+const RUN_HELP: &str = concat!(
+    "usage: coco-skill-tools run [--out-dir <dir>] [--summary-lines <N>] -- <cmd> [args...]\n",
+    "Creates <out-dir>/.gitignore containing '*' if missing so saved logs are not committed;\n",
+    "existing .gitignore files are left untouched and symlinked .gitignore files are refused.\n",
+);
 const OUT_USAGE: &str =
     "usage: coco-skill-tools out [--out-dir <dir>] <grep [-i] <id> <pat> | lines <id> <from> <to> | list | clean>";
+const OUT_HELP: &str = concat!(
+    "usage: coco-skill-tools out [--out-dir <dir>] <grep [-i] <id> <pat> | lines <id> <from> <to> | list | clean>\n",
+    "Output from grep and lines is capped at 200 lines and 64 KiB, with long lines truncated\n",
+    "and terminal control characters escaped as <U+XXXX>.\n",
+);
 
 static ID_SEQUENCE: AtomicU64 = AtomicU64::new(0);
 
@@ -62,7 +79,7 @@ pub fn run_command(args: &[String]) -> CliOutput {
     };
 
     if parsed.show_help {
-        return CliOutput::ok(format!("{RUN_USAGE}\n"));
+        return CliOutput::ok(RUN_HELP.to_owned());
     }
 
     if let Err(message) = ensure_out_dir_for_write(&parsed.out_dir) {
@@ -111,39 +128,68 @@ pub fn run_command(args: &[String]) -> CliOutput {
 
     let child_stdout = child.stdout.take();
     let child_stderr = child.stderr.take();
-    let recorder = Mutex::new(LogRecorder::new(writer));
-    let mut stream_error: Option<String> = None;
-
-    thread::scope(|scope| {
-        let stdout_handle = child_stdout.map(|pipe| scope.spawn(|| pump_stream(pipe, &recorder)));
-        let stderr_handle = child_stderr.map(|pipe| scope.spawn(|| pump_stream(pipe, &recorder)));
-
-        if let Some(handle) = stdout_handle {
-            if let Err(error) = handle
-                .join()
-                .unwrap_or_else(|_| Err("stdout reader thread panicked".to_owned()))
-            {
-                stream_error = Some(error);
-            }
-        }
-        if let Some(handle) = stderr_handle {
-            if let Err(error) = handle
-                .join()
-                .unwrap_or_else(|_| Err("stderr reader thread panicked".to_owned()))
-            {
-                if stream_error.is_none() {
-                    stream_error = Some(error);
-                }
-            }
-        }
+    let active_readers = usize::from(child_stdout.is_some()) + usize::from(child_stderr.is_some());
+    let shared = Arc::new(CaptureShared {
+        state: Mutex::new(CaptureState {
+            recorder: LogRecorder::new(writer),
+            active_readers,
+            finalized: false,
+            stream_error: None,
+        }),
+        done_cv: Condvar::new(),
     });
 
-    let wait_result = child.wait();
-    let recorder = recorder
-        .into_inner()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let mut reader_handles = Vec::with_capacity(active_readers);
+    if let Some(pipe) = child_stdout {
+        let shared_ref = Arc::clone(&shared);
+        reader_handles.push(thread::spawn(move || {
+            run_reader_thread(pipe, &shared_ref);
+        }));
+    }
+    if let Some(pipe) = child_stderr {
+        let shared_ref = Arc::clone(&shared);
+        reader_handles.push(thread::spawn(move || {
+            run_reader_thread(pipe, &shared_ref);
+        }));
+    }
 
-    let metrics = match recorder.finish() {
+    let wait_result = child.wait();
+    let deadline = Instant::now() + POST_EXIT_DRAIN_TIMEOUT;
+    let (background_still_writing, stream_error, finish_result) = {
+        let mut guard = shared
+            .state
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        while guard.active_readers > 0 {
+            let now = Instant::now();
+            if now >= deadline {
+                break;
+            }
+            let remaining = deadline.duration_since(now);
+            let (next_guard, timeout_result) = shared
+                .done_cv
+                .wait_timeout(guard, remaining)
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
+            guard = next_guard;
+            if timeout_result.timed_out() && guard.active_readers > 0 {
+                break;
+            }
+        }
+
+        let background_still_writing = guard.active_readers > 0;
+        guard.finalized = true;
+        let stream_error = guard.stream_error.take();
+        let finish_result = guard.recorder.finish(background_still_writing);
+        (background_still_writing, stream_error, finish_result)
+    };
+
+    if !background_still_writing {
+        for handle in reader_handles {
+            let _ = handle.join();
+        }
+    }
+
+    let metrics = match finish_result {
         Ok(metrics) => metrics,
         Err(error) => {
             return CliOutput::error(format!(
@@ -191,7 +237,7 @@ pub fn out_command(args: &[String]) -> CliOutput {
     };
 
     match parsed.action {
-        OutAction::Help => CliOutput::ok(format!("{OUT_USAGE}\n")),
+        OutAction::Help => CliOutput::ok(OUT_HELP.to_owned()),
         OutAction::Grep {
             id,
             pattern,
@@ -458,7 +504,7 @@ fn ensure_out_dir_for_write(out_dir: &Path) -> Result<(), String> {
                     out_dir.display()
                 ));
             }
-            Ok(())
+            ensure_out_dir_gitignore(out_dir)
         }
         Err(error) if error.kind() == ErrorKind::NotFound => {
             fs::create_dir_all(out_dir).map_err(|create_err| {
@@ -479,11 +525,69 @@ fn ensure_out_dir_for_write(out_dir: &Path) -> Result<(), String> {
                     out_dir.display()
                 ));
             }
-            set_private_dir_mode(out_dir)
+            set_private_dir_mode(out_dir)?;
+            ensure_out_dir_gitignore(out_dir)
         }
         Err(error) => Err(format!(
             "failed to inspect output directory '{}': {error}",
             out_dir.display()
+        )),
+    }
+}
+
+fn ensure_out_dir_gitignore(out_dir: &Path) -> Result<(), String> {
+    let gitignore_path = out_dir.join(".gitignore");
+    match fs::symlink_metadata(&gitignore_path) {
+        Ok(metadata) => {
+            if metadata.file_type().is_symlink() {
+                return Err(format!(
+                    "refusing symlinked .gitignore file '{}'",
+                    gitignore_path.display()
+                ));
+            }
+            return Ok(());
+        }
+        Err(error) if error.kind() == ErrorKind::NotFound => {}
+        Err(error) => {
+            return Err(format!(
+                "failed to inspect .gitignore file '{}': {error}",
+                gitignore_path.display()
+            ));
+        }
+    }
+
+    match OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&gitignore_path)
+    {
+        Ok(mut file) => file
+            .write_all(b"*\n")
+            .and_then(|()| file.flush())
+            .map_err(|error| {
+                format!(
+                    "failed to write .gitignore file '{}': {error}",
+                    gitignore_path.display()
+                )
+            }),
+        Err(error) if error.kind() == ErrorKind::AlreadyExists => {
+            let metadata = fs::symlink_metadata(&gitignore_path).map_err(|meta_err| {
+                format!(
+                    "failed to inspect .gitignore file '{}': {meta_err}",
+                    gitignore_path.display()
+                )
+            })?;
+            if metadata.file_type().is_symlink() {
+                return Err(format!(
+                    "refusing symlinked .gitignore file '{}'",
+                    gitignore_path.display()
+                ));
+            }
+            Ok(())
+        }
+        Err(error) => Err(format!(
+            "failed to create .gitignore file '{}': {error}",
+            gitignore_path.display()
         )),
     }
 }
@@ -570,7 +674,50 @@ fn create_unique_log_file(out_dir: &Path) -> Result<(String, PathBuf, File), Str
     ))
 }
 
-fn pump_stream<R: Read>(mut reader: R, recorder: &Mutex<LogRecorder>) -> Result<(), String> {
+struct CaptureShared {
+    state: Mutex<CaptureState>,
+    done_cv: Condvar,
+}
+
+struct CaptureState {
+    recorder: LogRecorder,
+    active_readers: usize,
+    finalized: bool,
+    stream_error: Option<String>,
+}
+
+struct ReaderDoneGuard<'a> {
+    shared: &'a CaptureShared,
+}
+
+impl Drop for ReaderDoneGuard<'_> {
+    fn drop(&mut self) {
+        let mut guard = self
+            .shared
+            .state
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        guard.active_readers = guard.active_readers.saturating_sub(1);
+        if guard.active_readers == 0 {
+            self.shared.done_cv.notify_all();
+        }
+    }
+}
+
+fn run_reader_thread<R: Read>(reader: R, shared: &CaptureShared) {
+    let _done_guard = ReaderDoneGuard { shared };
+    if let Err(error) = pump_stream(reader, shared) {
+        let mut guard = shared
+            .state
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        if !guard.finalized && guard.stream_error.is_none() {
+            guard.stream_error = Some(error);
+        }
+    }
+}
+
+fn pump_stream<R: Read>(mut reader: R, shared: &CaptureShared) -> Result<(), String> {
     let mut chunk = [0u8; IO_CHUNK_BYTES];
     let mut pending = Vec::new();
 
@@ -586,27 +733,37 @@ fn pump_stream<R: Read>(mut reader: R, recorder: &Mutex<LogRecorder>) -> Result<
         pending.extend_from_slice(&chunk[..bytes_read]);
 
         if let Some(last_newline) = pending.iter().rposition(|&byte| byte == b'\n') {
-            flush_recorder_bytes(recorder, &pending[..=last_newline])?;
+            if !flush_recorder_bytes(shared, &pending[..=last_newline])? {
+                return Ok(());
+            }
             pending.drain(..=last_newline);
         } else if pending.len() >= MAX_PENDING_LINE_BYTES {
-            flush_recorder_bytes(recorder, &pending)?;
+            if !flush_recorder_bytes(shared, &pending)? {
+                return Ok(());
+            }
             pending.clear();
         }
     }
 
     if !pending.is_empty() {
-        flush_recorder_bytes(recorder, &pending)?;
+        let _ = flush_recorder_bytes(shared, &pending)?;
     }
 
     Ok(())
 }
 
-fn flush_recorder_bytes(recorder: &Mutex<LogRecorder>, bytes: &[u8]) -> Result<(), String> {
-    let mut guard = recorder
+fn flush_recorder_bytes(shared: &CaptureShared, bytes: &[u8]) -> Result<bool, String> {
+    let mut guard = shared
+        .state
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner());
+    if guard.finalized {
+        return Ok(false);
+    }
     guard
+        .recorder
         .record_bytes(bytes)
+        .map(|()| true)
         .map_err(|error| format!("failed writing captured output: {error}"))
 }
 
@@ -649,12 +806,13 @@ struct CapturedMetrics {
     total_bytes: u64,
     total_lines: u64,
     error_fail_warn_count: u64,
+    background_still_writing: bool,
     head: Vec<String>,
     tail: VecDeque<String>,
 }
 
 struct LogRecorder {
-    writer: BufWriter<File>,
+    writer: Option<BufWriter<File>>,
     total_bytes: u64,
     total_lines: u64,
     error_fail_warn_count: u64,
@@ -669,7 +827,7 @@ struct LogRecorder {
 impl LogRecorder {
     fn new(writer: BufWriter<File>) -> Self {
         Self {
-            writer,
+            writer: Some(writer),
             total_bytes: 0,
             total_lines: 0,
             error_fail_warn_count: 0,
@@ -683,7 +841,10 @@ impl LogRecorder {
     }
 
     fn record_bytes(&mut self, bytes: &[u8]) -> io::Result<()> {
-        self.writer.write_all(bytes)?;
+        let Some(writer) = self.writer.as_mut() else {
+            return Ok(());
+        };
+        writer.write_all(bytes)?;
         self.total_bytes = self.total_bytes.saturating_add(bytes.len() as u64);
 
         for &byte in bytes {
@@ -721,21 +882,58 @@ impl LogRecorder {
         self.in_line = false;
     }
 
-    fn finish(mut self) -> io::Result<CapturedMetrics> {
+    fn finish(&mut self, background_still_writing: bool) -> io::Result<CapturedMetrics> {
         if self.in_line {
             self.finish_line();
         }
-        self.writer.flush()?;
-        self.writer.get_ref().sync_all()?;
+        if let Some(mut writer) = self.writer.take() {
+            writer.flush()?;
+            writer.get_ref().sync_all()?;
+        }
 
         Ok(CapturedMetrics {
             total_bytes: self.total_bytes,
             total_lines: self.total_lines,
             error_fail_warn_count: self.error_fail_warn_count,
-            head: self.head,
-            tail: self.tail,
+            background_still_writing,
+            head: std::mem::take(&mut self.head),
+            tail: std::mem::take(&mut self.tail),
         })
     }
+}
+
+fn sanitize_and_truncate(
+    text: &str,
+    max_bytes: usize,
+    force_truncated: bool,
+    suffix: &str,
+) -> String {
+    let mut out = String::with_capacity(text.len().min(max_bytes));
+    let mut truncated = false;
+
+    for ch in text.chars() {
+        let code = ch as u32;
+        if code <= 0x1F || (0x7F..=0x9F).contains(&code) {
+            let escaped = format!("<U+{code:04X}>");
+            if out.len().saturating_add(escaped.len()) > max_bytes {
+                truncated = true;
+                break;
+            }
+            out.push_str(&escaped);
+        } else {
+            let ch_len = ch.len_utf8();
+            if out.len().saturating_add(ch_len) > max_bytes {
+                truncated = true;
+                break;
+            }
+            out.push(ch);
+        }
+    }
+
+    if force_truncated || truncated {
+        out.push_str(suffix);
+    }
+    out
 }
 
 fn format_summary_line(raw_bytes: &[u8], capture_truncated: bool) -> String {
@@ -745,12 +943,12 @@ fn format_summary_line(raw_bytes: &[u8], capture_truncated: bool) -> String {
         raw_bytes.strip_suffix(b"\r").unwrap_or(raw_bytes)
     };
     let lossy = String::from_utf8_lossy(trimmed);
-    let mut chars = lossy.chars();
-    let mut shortened: String = chars.by_ref().take(MAX_SUMMARY_LINE_CHARS).collect();
-    if capture_truncated || chars.next().is_some() {
-        shortened.push_str("...");
-    }
-    shortened
+    sanitize_and_truncate(&lossy, MAX_SUMMARY_LINE_BYTES, capture_truncated, "...")
+}
+
+fn format_out_line(raw_bytes: &[u8]) -> String {
+    let lossy = String::from_utf8_lossy(strip_line_ending(raw_bytes));
+    sanitize_and_truncate(&lossy, MAX_OUT_LINE_BYTES, false, TRUNCATED_SUFFIX)
 }
 
 fn exit_status_code(status: ExitStatus) -> u8 {
@@ -815,6 +1013,9 @@ fn render_summary_with_printed_bytes(
     let metadata_count = metadata.len().min(max_lines);
     for line in metadata.iter().take(metadata_count) {
         lines.push(line.clone());
+    }
+    if metrics.background_still_writing && lines.len() < max_lines {
+        lines.push(BACKGROUND_WRITER_WARNING.to_owned());
     }
 
     let mut body_budget = max_lines.saturating_sub(lines.len());
@@ -1073,6 +1274,52 @@ fn open_verified_log_by_id(out_dir: &Path, id: &str) -> Result<(BufReader<File>,
     Ok((reader, file_len))
 }
 
+struct OutCapBuffer {
+    output: String,
+    emitted_lines: usize,
+    remaining_items: u64,
+    capped: bool,
+}
+
+impl OutCapBuffer {
+    fn new() -> Self {
+        Self {
+            output: String::new(),
+            emitted_lines: 0,
+            remaining_items: 0,
+            capped: false,
+        }
+    }
+
+    fn push_entry(&mut self, line_no: u64, raw_bytes: &[u8]) {
+        if self.capped {
+            self.remaining_items = self.remaining_items.saturating_add(1);
+            return;
+        }
+        if self.emitted_lines >= MAX_OUT_LINES {
+            self.capped = true;
+            self.remaining_items = self.remaining_items.saturating_add(1);
+            return;
+        }
+        let formatted = format!("{line_no}: {}\n", format_out_line(raw_bytes));
+        if self.output.len().saturating_add(formatted.len()) > MAX_OUT_BYTES {
+            self.capped = true;
+            self.remaining_items = self.remaining_items.saturating_add(1);
+            return;
+        }
+        self.output.push_str(&formatted);
+        self.emitted_lines += 1;
+    }
+
+    fn finish_with_footer(mut self, footer: impl FnOnce(u64) -> String) -> String {
+        if self.remaining_items > 0 {
+            self.output.push_str(&footer(self.remaining_items));
+            self.output.push('\n');
+        }
+        self.output
+    }
+}
+
 fn run_out_grep(out_dir: &Path, id: &str, pattern: &str, ignore_case: bool) -> CliOutput {
     let (mut reader, _) = match open_verified_log_by_id(out_dir, id) {
         Ok(opened) => opened,
@@ -1087,7 +1334,7 @@ fn run_out_grep(out_dir: &Path, id: &str, pattern: &str, ignore_case: bool) -> C
 
     let mut line_buf = Vec::new();
     let mut line_no = 0u64;
-    let mut output = String::new();
+    let mut buffer = OutCapBuffer::new();
 
     loop {
         line_buf.clear();
@@ -1108,9 +1355,13 @@ fn run_out_grep(out_dir: &Path, id: &str, pattern: &str, ignore_case: bool) -> C
             text.contains(pattern)
         };
         if matched {
-            output.push_str(&format!("{line_no}: {text}\n"));
+            buffer.push_entry(line_no, &line_buf);
         }
     }
+
+    let output = buffer.finish_with_footer(|remaining| {
+        format!("{remaining} more matches, narrow the pattern or use out lines")
+    });
 
     if output.is_empty() {
         CliOutput::silent_ok()
@@ -1127,7 +1378,7 @@ fn run_out_lines(out_dir: &Path, id: &str, from: u64, to: u64) -> CliOutput {
 
     let mut line_buf = Vec::new();
     let mut line_no = 0u64;
-    let mut output = String::new();
+    let mut buffer = OutCapBuffer::new();
 
     loop {
         line_buf.clear();
@@ -1142,8 +1393,7 @@ fn run_out_lines(out_dir: &Path, id: &str, from: u64, to: u64) -> CliOutput {
         }
         line_no = line_no.saturating_add(1);
         if line_no >= from && line_no <= to {
-            let text = String::from_utf8_lossy(strip_line_ending(&line_buf));
-            output.push_str(&format!("{line_no}: {text}\n"));
+            buffer.push_entry(line_no, &line_buf);
         }
         if line_no == to {
             break;
@@ -1159,6 +1409,10 @@ fn run_out_lines(out_dir: &Path, id: &str, from: u64, to: u64) -> CliOutput {
             ),
         };
     }
+
+    let output = buffer.finish_with_footer(|remaining| {
+        format!("{remaining} more lines in range, request a smaller range with out lines")
+    });
 
     CliOutput::ok(output)
 }
@@ -1375,6 +1629,7 @@ mod tests {
                 total_bytes: total_lines * 8,
                 total_lines,
                 error_fail_warn_count: 0,
+                background_still_writing: false,
                 head,
                 tail,
             };

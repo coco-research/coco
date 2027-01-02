@@ -79,12 +79,20 @@ pub fn parse_social_plan(contents: &str) -> Result<SocialPlan, String> {
         let trimmed = raw_line.trim();
         let is_fence_edge = fence.step(raw_line);
 
-        if !is_fence_edge && !fence.is_open() {
-            if let Some((level, title)) = parse_heading(trimmed) {
+        if !is_fence_edge
+            && !fence.is_open()
+            && !raw_line.starts_with("    ")
+            && !raw_line.starts_with('\t')
+        {
+            if let Some((level, title)) = parse_heading(raw_line.trim_start_matches(' ').trim_end())
+            {
                 let lower = title.to_ascii_lowercase();
                 let in_thread = thread_ctx
                     .as_ref()
                     .is_some_and(|(parent, _)| level > *parent);
+                if !in_thread {
+                    thread_ctx = None;
+                }
                 let is_part = level >= 2
                     && (starts_kw(&lower, "thread part")
                         || (in_thread && starts_kw(&lower, "part")));
@@ -96,11 +104,6 @@ pub fn parse_social_plan(contents: &str) -> Result<SocialPlan, String> {
                     flush_post(&mut active, &mut posts);
                     if is_thread {
                         thread_ctx = Some((level, None));
-                    } else if thread_ctx
-                        .as_ref()
-                        .is_some_and(|(parent, _)| level <= *parent)
-                    {
-                        thread_ctx = None;
                     }
                     let inherited = is_part
                         .then(|| thread_ctx.as_ref().and_then(|(_, plat)| plat.clone()))
@@ -276,22 +279,21 @@ fn extract_needs_source_gaps(body: &str) -> Vec<String> {
 fn extract_inline_citations(body: &str, post: &mut ActivePost) {
     let mut rest = body;
     while let Some((_, after_open)) = rest.split_once('[') {
-        let next_open = after_open.find('[');
-        let Some(close_pos) = after_open.find(']') else {
+        let Some(delim_pos) = after_open.find(['[', ']']) else {
             break;
         };
-        if let Some(open_pos) = next_open.filter(|&pos| pos < close_pos) {
-            rest = &after_open[open_pos..];
+        if after_open.as_bytes()[delim_pos] == b'[' {
+            rest = &after_open[delim_pos..];
             continue;
         }
-        let inner = &after_open[..close_pos];
+        let inner = &after_open[..delim_pos];
         let tokens: Vec<&str> = split_tokens(inner).collect();
         if !tokens.is_empty() && tokens.iter().all(|tok| is_fact_id(tok)) {
             for tok in tokens {
                 post.push_citation(tok);
             }
         }
-        rest = &after_open[close_pos + 1..];
+        rest = &after_open[delim_pos + 1..];
     }
 }
 
@@ -492,12 +494,39 @@ Sources: F1
     fn citation_dedup_scales_cleanly_for_many_distinct_ids() {
         let ids: Vec<String> = (1..=5_000).map(|num| format!("F{num}")).collect();
         let sources_line = format!("Sources: {}, F1, F5000", ids.join(", "));
+        let many_brackets = format!("{}[F1]", "[".repeat(20_000));
         let plan = parse_social_plan(&format!(
-            "## Post 1: Scale\nPlatform: x\n{sources_line}\n\nBody.\n"
+            "## Post 1: Scale\nPlatform: x\n{sources_line}\n\n{many_brackets}\n"
         ))
         .expect("large citation list parses");
         assert_eq!(plan.posts[0].cited_fact_ids.len(), 5_000);
         assert_eq!(plan.posts[0].cited_fact_ids[0], "F1");
         assert_eq!(plan.posts[0].cited_fact_ids[4_999], "F5000");
+
+        let indented_and_thread = "\
+### Thread: Launch
+Platform: x
+
+#### Part 1: Intro
+Sources: F1
+
+    ## Post 99
+    ## Notes
+
+First part.
+
+### Notes
+Sibling note closes thread context.
+
+#### Part 2: Not a thread part
+Still inside Notes, not a new post.
+";
+        let parsed =
+            parse_social_plan(indented_and_thread).expect("indented code & sibling heading");
+        assert_eq!(parsed.posts.len(), 1);
+        assert!(parsed.posts[0].body.contains("    ## Post 99"));
+        assert!(parsed.posts[0]
+            .body
+            .contains("#### Part 2: Not a thread part"));
     }
 }

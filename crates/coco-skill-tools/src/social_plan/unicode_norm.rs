@@ -1,5 +1,7 @@
-//! Unicode invisibles, phrase normalization, mixed-script detection, and non-ASCII numerics.
+//! Unicode invisibles, phrase normalization, mixed-script, styled-letter, and look-alike detection.
 #![forbid(unsafe_code)]
+
+use std::collections::BTreeSet;
 
 /// Broad Unicode script bucket used to detect mixed-script confusable words (P5).
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
@@ -32,6 +34,43 @@ pub enum Script {
 pub struct MixedScriptWord {
     pub word: String,
     pub scripts: Vec<Script>,
+}
+
+/// Word containing Cyrillic or Greek look-alike letters that folds to a number word or scale suffix.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct LookalikeNumberWord {
+    pub word: String,
+    pub folded: String,
+}
+
+/// Return `true` for math-styled Latin, fullwidth Latin, and enclosed/circled/squared Latin letters.
+///
+/// Excludes mathematical digits (`U+1D7CE..=U+1D7FF`), mathematical Greek, unassigned holes, and
+/// honest unit symbols (`U+2126` Ohm, `U+212A` Kelvin, `U+212B` Angstrom).
+pub fn is_styled_letter(ch: char) -> bool {
+    let cp = ch as u32;
+    ((0x1D400..=0x1D6A5).contains(&cp) && ch.is_alphabetic())
+        || matches!(
+            cp,
+            0x2102
+                | 0x210A..=0x2113
+                | 0x2115
+                | 0x2119..=0x211D
+                | 0x2124
+                | 0x2128
+                | 0x212C..=0x212D
+                | 0x212F..=0x2131
+                | 0x2133..=0x2134
+                | 0x2139
+                | 0x2145..=0x2149
+                | 0xFF21..=0xFF3A
+                | 0xFF41..=0xFF5A
+                | 0x249C..=0x24E9
+                | 0x1F110..=0x1F12C
+                | 0x1F130..=0x1F149
+                | 0x1F150..=0x1F169
+                | 0x1F170..=0x1F189
+        )
 }
 
 /// Exact 99 Unicode code points with `Numeric_Value` outside categories `Nd`/`Nl`/`No`.
@@ -129,6 +168,161 @@ pub fn find_mixed_script_words(text: &str) -> Vec<MixedScriptWord> {
     }
     flush_script_word(&mut current, &mut scripts, &mut mixed);
     mixed
+}
+
+/// Detect unique words containing at least one styled Latin letter, preserving encounter order.
+pub fn find_styled_letter_words(text: &str) -> Vec<String> {
+    if text.is_ascii() {
+        return Vec::new();
+    }
+    let cleaned = strip_invisible_and_markdown(text);
+    let mut found = Vec::new();
+    let mut seen = BTreeSet::new();
+    let mut current = String::new();
+    let mut has_styled = false;
+
+    for ch in cleaned.chars() {
+        if ch.is_alphanumeric() || is_styled_letter(ch) {
+            current.push(ch);
+            has_styled |= is_styled_letter(ch);
+        } else if !current.is_empty() && is_combining_mark(ch) {
+            current.push(ch);
+        } else if !current.is_empty() {
+            flush_styled_word(&mut current, &mut has_styled, &mut seen, &mut found);
+        }
+    }
+    flush_styled_word(&mut current, &mut has_styled, &mut seen, &mut found);
+    found
+}
+
+fn flush_styled_word(
+    current: &mut String,
+    has_styled: &mut bool,
+    seen: &mut BTreeSet<String>,
+    found: &mut Vec<String>,
+) {
+    if *has_styled {
+        let word = std::mem::take(current);
+        if !seen.contains(&word) {
+            seen.insert(word.clone());
+            found.push(word);
+        }
+    } else {
+        current.clear();
+    }
+    *has_styled = false;
+}
+
+/// Detect unique words using Cyrillic or Greek look-alike letters to spell number words or glued scales.
+pub fn find_lookalike_number_words(text: &str) -> Vec<LookalikeNumberWord> {
+    if text.is_ascii() {
+        return Vec::new();
+    }
+    let cleaned = strip_invisible_and_markdown(text);
+    let mut found = Vec::new();
+    let mut seen = BTreeSet::new();
+    let mut current = String::new();
+
+    for ch in cleaned.chars() {
+        if ch.is_alphanumeric() || (!current.is_empty() && is_combining_mark(ch)) {
+            current.push(ch);
+        } else if !current.is_empty() {
+            flush_lookalike_word(&mut current, &mut seen, &mut found);
+        }
+    }
+    flush_lookalike_word(&mut current, &mut seen, &mut found);
+    found
+}
+
+fn flush_lookalike_word(
+    current: &mut String,
+    seen: &mut BTreeSet<String>,
+    found: &mut Vec<LookalikeNumberWord>,
+) {
+    if current.is_ascii() {
+        current.clear();
+        return;
+    }
+    let word = std::mem::take(current);
+    let mut folded = String::with_capacity(word.len());
+    let mut saw_lookalike = false;
+
+    for ch in word.chars() {
+        if ch.is_ascii_alphabetic() {
+            folded.push(ch.to_ascii_lowercase());
+        } else if ch.is_ascii_digit() {
+            folded.push(ch);
+        } else if let Some(mapped) = fold_lookalike_letter(ch) {
+            folded.push(mapped);
+            saw_lookalike = true;
+        } else {
+            return;
+        }
+    }
+
+    if !saw_lookalike || !matches_lookalike_target(&folded) || seen.contains(&word) {
+        return;
+    }
+    seen.insert(word.clone());
+    found.push(LookalikeNumberWord { word, folded });
+}
+
+fn fold_lookalike_letter(ch: char) -> Option<char> {
+    Some(match ch as u32 {
+        // Cyrillic and Greek homoglyphs mapped to ASCII lowercase.
+        0x0410 | 0x0430 | 0x0391 | 0x03B1 => 'a',
+        0x0412 | 0x0392 => 'b',
+        0x0421 | 0x0441 | 0x03F9 | 0x03F2 => 'c',
+        0x0501 => 'd',
+        0x0415 | 0x0435 | 0x0395 | 0x03B5 => 'e',
+        0x041D | 0x04BB | 0x0397 => 'h',
+        0x0406 | 0x0456 | 0x0399 | 0x03B9 => 'i',
+        0x0408 | 0x0458 | 0x03F3 => 'j',
+        0x041A | 0x043A | 0x039A | 0x03BA => 'k',
+        0x04C0 | 0x04CF => 'l',
+        0x041C | 0x039C => 'm',
+        0x039D => 'n',
+        0x041E | 0x043E | 0x039F | 0x03BF => 'o',
+        0x0420 | 0x0440 | 0x03A1 | 0x03C1 => 'p',
+        0x051B => 'q',
+        0x0405 | 0x0455 => 's',
+        0x0422 | 0x03A4 => 't',
+        0x03C5 => 'u',
+        0x0475 | 0x03BD => 'v',
+        0x051D => 'w',
+        0x0425 | 0x0445 | 0x03A7 | 0x03C7 => 'x',
+        0x04AE | 0x0443 | 0x03A5 => 'y',
+        0x0396 => 'z',
+        _ => return None,
+    })
+}
+
+const LOOKALIKE_NUMBER_WORDS: &str = "\
+zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen \
+fifteen sixteen seventeen eighteen nineteen twenty thirty forty fifty sixty seventy eighty \
+ninety hundred hundreds thousand thousands million millions billion billions trillion trillions \
+dozen dozens half double triple twice thrice third thirds quarter quarters minus negative";
+
+fn matches_lookalike_target(folded: &str) -> bool {
+    let digit_len = folded.bytes().take_while(u8::is_ascii_digit).count();
+    if digit_len > 0 {
+        return matches!(
+            &folded[digit_len..],
+            "k" | "m" | "mn" | "b" | "bn" | "t" | "tn" | "fold"
+        );
+    }
+    if !folded.bytes().all(|b| b.is_ascii_lowercase()) {
+        return false;
+    }
+    if let Some(prefix) = folded.strip_suffix("fold") {
+        if !prefix.is_empty()
+            && (matches!(prefix, "multi" | "many")
+                || LOOKALIKE_NUMBER_WORDS.split(' ').any(|w| w == prefix))
+        {
+            return true;
+        }
+    }
+    LOOKALIKE_NUMBER_WORDS.split(' ').any(|w| w == folded)
 }
 
 fn flush_script_word(
@@ -420,5 +614,73 @@ mod tests {
         let k_omega = find_mixed_script_words("k\u{03A9}");
         assert_eq!(k_omega.len(), 1);
         assert_eq!(k_omega[0].scripts, vec![Script::Latin, Script::Greek]);
+    }
+
+    #[test]
+    fn detects_styled_letters_across_math_fullwidth_enclosed_and_holes() {
+        let math_bold = "\u{1D41F}\u{1D422}\u{1D41F}\u{1D42D}\u{1D432}";
+        let fullwidth = "\u{FF46}\u{FF49}\u{FF46}\u{FF54}\u{FF59}";
+        let circled = "\u{24D5}\u{24D8}\u{24D5}\u{24E3}\u{24E8}";
+        let squared = "\u{1F135}\u{1F138}\u{1F135}\u{1F143}\u{1F148}";
+        let planck = "\u{210E}ell\u{210E}";
+        let text = format!("{math_bold} {math_bold} {fullwidth} {circled} {squared} {planck}");
+        assert_eq!(
+            find_styled_letter_words(&text),
+            vec![math_bold, fullwidth, circled, squared, planck]
+        );
+        assert!(is_styled_letter('\u{210E}'));
+        assert!(!is_styled_letter('\u{1D7D9}'));
+        assert!(!is_styled_letter('\u{1D6A8}'));
+        assert!(find_styled_letter_words("\u{1D7D9}\u{1D7DA}").is_empty());
+        assert!(!is_styled_letter('\u{2126}'));
+        assert!(!is_styled_letter('\u{212A}'));
+        assert!(!is_styled_letter('\u{212B}'));
+    }
+
+    #[test]
+    fn detects_lookalike_number_words_and_keeps_honest_russian_greek_and_u1_clean() {
+        let cyr_six = "\u{0455}\u{0456}\u{0445}";
+        let grk_ten = "\u{03A4}\u{0395}\u{039D}";
+        let text =
+            format!("{cyr_six} {cyr_six} {grk_ten} 10\u{043A} $5\u{041C} 10\u{043A}5 \u{043A}");
+        let pairs: Vec<_> = find_lookalike_number_words(&text)
+            .into_iter()
+            .map(|h| (h.word, h.folded))
+            .collect();
+        let expected = [
+            (cyr_six, "six"),
+            (grk_ten, "ten"),
+            ("10\u{043A}", "10k"),
+            ("5\u{041C}", "5m"),
+        ]
+        .map(|(w, f)| (w.to_owned(), f.to_owned()));
+        assert_eq!(pairs, expected);
+
+        let russian = "Мы запустили новую версию вчера к вечеру и собрали 10 отзывов.";
+        let greek = "Κυκλοφορήσαμε τη νέα έκδοση χθες και συλλέξαμε 10 σχόλια από όλους.";
+        for honest in [
+            russian,
+            greek,
+            "300\u{212A}",
+            "\u{212B}ngstrom",
+            "10\u{00B5}s",
+            "Hawai\u{02BB}i",
+            "chapter\u{2163}",
+            "k\u{03A9}",
+        ] {
+            assert!(
+                find_styled_letter_words(honest).is_empty(),
+                "styled: {honest:?}"
+            );
+            assert!(
+                find_lookalike_number_words(honest).is_empty(),
+                "lookalike: {honest:?}"
+            );
+        }
+        let fold_hit =
+            find_lookalike_number_words("t\u{0435}nfold \u{043E}n\u{0435} manif\u{043E}ld");
+        assert_eq!(fold_hit.len(), 2);
+        assert_eq!(fold_hit[0].folded, "tenfold");
+        assert_eq!(fold_hit[1].folded, "one");
     }
 }

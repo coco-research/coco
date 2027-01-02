@@ -94,9 +94,9 @@ for jname, job in jobs.items():
             ref = step["uses"]
             assert sha_re.match(ref), f"action not pinned to 40-char SHA: {ref!r}"
             if ref.startswith("actions/checkout@"):
-                assert step.get("with", {}).get("persist-credentials") is False, (
-                    "actions/checkout must set persist-credentials: false"
-                )
+                cw = step.get("with", {})
+                assert cw.get("persist-credentials") is False, "actions/checkout must set persist-credentials: false"
+                assert cw.get("ref") == "${{ inputs.tag_name || inputs.tag }}", "actions/checkout must pin ref to release tag"
         if "run" in step:
             if jname in write_jobs:
                 release_runs.append(step["run"])

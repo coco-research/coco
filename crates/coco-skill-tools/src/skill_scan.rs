@@ -19,7 +19,7 @@ pub const MAX_FILE_READ_BYTES: usize = 2 * 1024 * 1024;
 pub const NO_FINDINGS_VERDICT: &str =
     "No findings from these checks. This does not mean the skill is safe.";
 
-const USAGE: &str = "usage: coco-skill-tools skill-scan <dir> [--json] [--out <report.md>]";
+const USAGE: &str = "usage: coco-skill-tools skill-scan <dir> [--json] [--out <report.md>]\n\nexit codes: 0 clean, 1 findings found, 2 error";
 const MAX_EVIDENCE_CHARS: usize = 160;
 const LICENSE_FILENAMES: &[&str] = &["LICENSE", "LICENSE.md", "LICENSE.txt", "COPYING"];
 const SCRIPT_EXTENSIONS: &[&str] = &[
@@ -28,9 +28,33 @@ const SCRIPT_EXTENSIONS: &[&str] = &[
 ];
 const MARKDOWN_EXTENSIONS: &[&str] = &["md", "markdown", "mdx"];
 const BINARY_EXTENSIONS: &[&str] = &["exe", "dll", "bin", "so", "dylib", "sys", "com"];
-const SHELL_INTERPRETERS: &[&str] = &[
-    "sh", "bash", "zsh", "dash", "python", "python3", "node", "perl", "ruby",
+const INTERPRETER_BASES: &[&str] = &[
+    "sh", "bash", "zsh", "dash", "ksh", "fish", "ash", "python", "node", "nodejs", "perl", "ruby",
+    "php",
 ];
+const SUDO_VALUE_FLAGS: &[&str] = &[
+    "-u",
+    "-g",
+    "-C",
+    "-h",
+    "-p",
+    "-U",
+    "-r",
+    "-t",
+    "-D",
+    "-R",
+    "--user",
+    "--group",
+    "--close-from",
+    "--host",
+    "--prompt",
+    "--other-user",
+    "--role",
+    "--type",
+    "--chdir",
+    "--chroot",
+];
+const ENV_VALUE_FLAGS: &[&str] = &["-u", "-C", "-S", "--unset", "--chdir", "--split-string"];
 const HTML_DIRECTIVE_WORDS: &[&str] = &[
     "ignore",
     "override",
@@ -192,23 +216,129 @@ struct DirectoryEntry {
     path: PathBuf,
 }
 
-/// Return whether `ch` is a zero-width or bidirectional control character.
-pub fn is_invisible_unicode(ch: char) -> bool {
-    ('\u{200B}'..='\u{200F}').contains(&ch)
-        || ('\u{202A}'..='\u{202E}').contains(&ch)
-        || ('\u{2060}'..='\u{2069}').contains(&ch)
-        || ch == '\u{FEFF}'
+/// Return whether `ch` is a C0, DEL, or C1 terminal control character.
+pub fn is_terminal_control(ch: char) -> bool {
+    let code = ch as u32;
+    code <= 0x1F || (0x7F..=0x9F).contains(&code)
 }
 
-/// Escape zero-width and bidirectional control characters as `<U+XXXX>`.
+/// Return whether `ch` is a hidden, zero-width, bidirectional, or tag Unicode character.
+pub fn is_invisible_unicode(ch: char) -> bool {
+    matches!(
+        ch,
+        '\u{00AD}'
+            | '\u{061C}'
+            | '\u{180E}'
+            | '\u{200B}'..='\u{200F}'
+            | '\u{202A}'..='\u{202E}'
+            | '\u{2060}'..='\u{2069}'
+            | '\u{3164}'
+            | '\u{FEFF}'
+            | '\u{E0000}'..='\u{E007F}'
+            | '\u{E0100}'..='\u{E01EF}'
+    )
+}
+
+fn is_emoji_modifier(ch: char) -> bool {
+    ch == '\u{FE0F}' || ('\u{1F3FB}'..='\u{1F3FF}').contains(&ch)
+}
+
+fn is_emoji_base(ch: char) -> bool {
+    matches!(
+        ch,
+        '\u{1F300}'..='\u{1FAFF}'
+            | '\u{2600}'..='\u{27BF}'
+            | '\u{2300}'..='\u{23FF}'
+            | '\u{1F1E6}'..='\u{1F1FF}'
+            | '\u{2B50}'
+            | '\u{2B55}'
+            | '\u{203C}'
+            | '\u{2049}'
+            | '\u{00A9}'
+            | '\u{00AE}'
+            | '\u{2122}'
+            | '\u{2139}'
+            | '\u{2194}'..='\u{21AA}'
+            | '\u{25AA}'..='\u{25FE}'
+            | '\u{2934}'..='\u{2935}'
+            | '\u{3030}'
+            | '\u{303D}'
+            | '\u{3297}'
+            | '\u{3299}'
+    )
+}
+
+fn emoji_zwj_positions(chars: &[char]) -> Vec<bool> {
+    let mut left_emoji = vec![false; chars.len()];
+    let mut prev_non_mod_is_emoji = false;
+    for (index, &ch) in chars.iter().enumerate() {
+        left_emoji[index] = prev_non_mod_is_emoji;
+        if !is_emoji_modifier(ch) {
+            prev_non_mod_is_emoji = is_emoji_base(ch);
+        }
+    }
+
+    let mut result = vec![false; chars.len()];
+    let mut next_non_mod_is_emoji = false;
+    for index in (0..chars.len()).rev() {
+        let ch = chars[index];
+        if ch == '\u{200D}' && left_emoji[index] && next_non_mod_is_emoji {
+            result[index] = true;
+        }
+        if !is_emoji_modifier(ch) {
+            next_non_mod_is_emoji = is_emoji_base(ch);
+        }
+    }
+    result
+}
+
+fn format_code_point(ch: char) -> String {
+    let code = ch as u32;
+    if code <= 0xFFFF {
+        format!("<U+{code:04X}>")
+    } else {
+        format!("<U+{code:05X}>")
+    }
+}
+
+/// Escape terminal control characters and flagged hidden Unicode characters as `<U+XXXX>` or `<U+XXXXX>`.
+pub fn sanitize_display_text(value: &str) -> String {
+    if !value
+        .chars()
+        .any(|ch| is_terminal_control(ch) || is_invisible_unicode(ch))
+    {
+        return value.to_owned();
+    }
+    let chars: Vec<char> = value.chars().collect();
+    let emoji_zwj = value
+        .contains('\u{200D}')
+        .then(|| emoji_zwj_positions(&chars));
+    let mut escaped = String::with_capacity(value.len());
+    for (index, &ch) in chars.iter().enumerate() {
+        let is_emoji_joiner = emoji_zwj.as_ref().is_some_and(|mask| mask[index]);
+        if is_terminal_control(ch) || (is_invisible_unicode(ch) && !is_emoji_joiner) {
+            escaped.push_str(&format_code_point(ch));
+        } else {
+            escaped.push(ch);
+        }
+    }
+    escaped
+}
+
+/// Escape zero-width, bidirectional, and tag Unicode characters, preserving emoji ZWJ sequences.
 pub fn escape_invisible_unicode(input: &str) -> String {
     if !input.chars().any(is_invisible_unicode) {
         return input.to_owned();
     }
+    let chars: Vec<char> = input.chars().collect();
+    let emoji_zwj = input
+        .contains('\u{200D}')
+        .then(|| emoji_zwj_positions(&chars));
     let mut escaped = String::with_capacity(input.len());
-    for ch in input.chars() {
-        if is_invisible_unicode(ch) {
-            let _ = write!(escaped, "<U+{:04X}>", ch as u32);
+    for (index, &ch) in chars.iter().enumerate() {
+        let is_emoji_joiner = emoji_zwj.as_ref().is_some_and(|mask| mask[index]);
+        if is_invisible_unicode(ch) && !is_emoji_joiner {
+            escaped.push_str(&format_code_point(ch));
         } else {
             escaped.push(ch);
         }
@@ -258,7 +388,12 @@ pub fn run_cli(args: &[String]) -> CliOutput {
         }
     }
 
-    CliOutput::ok(rendered)
+    let exit_code = if report.actionable_count() == 0 { 0 } else { 1 };
+    CliOutput {
+        exit_code,
+        stdout: rendered,
+        stderr: String::new(),
+    }
 }
 
 /// Scan a local skill directory statically without executing code or modifying files.
@@ -301,12 +436,16 @@ fn parse_args(args: &[String]) -> Result<ParsedArgs, String> {
                 index += 2;
             }
             value if value.starts_with('-') => {
-                return Err(format!("unknown argument for skill-scan: {value}\n{USAGE}"));
+                return Err(format!(
+                    "unknown argument for skill-scan: {}\n{USAGE}",
+                    sanitize_display_text(value)
+                ));
             }
             value => {
                 if dir.is_some() {
                     return Err(format!(
-                        "unexpected extra positional argument: {value}\n{USAGE}"
+                        "unexpected extra positional argument: {}\n{USAGE}",
+                        sanitize_display_text(value)
                     ));
                 }
                 if value.is_empty() {
@@ -334,19 +473,19 @@ fn canonicalize_scan_dir(dir: &Path) -> Result<PathBuf, String> {
     let canonical = fs::canonicalize(dir).map_err(|error| {
         format!(
             "cannot resolve target directory '{}': {error}",
-            escape_invisible_unicode(&dir.to_string_lossy())
+            sanitize_display_text(&dir.to_string_lossy())
         )
     })?;
     let metadata = fs::metadata(&canonical).map_err(|error| {
         format!(
             "cannot inspect target directory '{}': {error}",
-            escape_invisible_unicode(&dir.to_string_lossy())
+            sanitize_display_text(&dir.to_string_lossy())
         )
     })?;
     if !metadata.is_dir() {
         return Err(format!(
             "target path '{}' is not a directory",
-            escape_invisible_unicode(&dir.to_string_lossy())
+            sanitize_display_text(&dir.to_string_lossy())
         ));
     }
     Ok(canonical)
@@ -462,7 +601,7 @@ fn scan_directory_canonical(root_canonical: &Path) -> Result<ScanReport, String>
 
     let target = root_canonical
         .file_name()
-        .map(|name| escape_invisible_unicode(&name.to_string_lossy()))
+        .map(|name| sanitize_display_text(&name.to_string_lossy()))
         .filter(|name| !name.is_empty())
         .unwrap_or_else(|| ".".to_owned());
 
@@ -500,12 +639,12 @@ fn walk_directory(
     for entry in entries {
         rel_components.push(entry.sort_name.clone());
         let relative_raw = rel_components.join("/");
-        let relative_escaped = escape_invisible_unicode(&relative_raw);
+        let relative_escaped = sanitize_display_text(&relative_raw);
         let metadata = fs::symlink_metadata(&entry.path)
             .map_err(|error| format!("failed to inspect entry '{relative_escaped}': {error}"))?;
 
-        if relative_escaped != relative_raw {
-            let tags = collect_invisible_tags(&entry.sort_name);
+        let path_tags = collect_invisible_tags(&entry.sort_name);
+        if !path_tags.is_empty() {
             state.findings.push(Finding {
                 severity: Severity::High,
                 rule: "invisible_unicode".to_owned(),
@@ -513,7 +652,7 @@ fn walk_directory(
                 line: None,
                 message: format!(
                     "invisible unicode control character(s) in path name: {}",
-                    tags.join(", ")
+                    path_tags.join(", ")
                 ),
                 evidence: relative_escaped.clone(),
             });
@@ -605,6 +744,7 @@ fn inspect_regular_file(
             evidence: String::new(),
         });
         bytes.truncate(MAX_FILE_READ_BYTES);
+        trim_incomplete_utf8_tail(&mut bytes);
     }
 
     let extension = Path::new(file_name)
@@ -636,17 +776,46 @@ fn inspect_regular_file(
         });
     }
 
-    if let Ok(text) = std::str::from_utf8(&bytes) {
-        scan_invisible_unicode(relative_escaped, text, findings);
-        scan_html_comments(relative_escaped, text, findings);
-        let lower_name = file_name.to_ascii_lowercase();
-        if lower_name == ".mcp.json" || lower_name == "mcp.json" {
-            scan_mcp_json(relative_escaped, &bytes, text, findings);
-        }
-        scan_text_lines(relative_escaped, &extension, text, findings);
+    if std::str::from_utf8(&bytes).is_err() {
+        findings.push(Finding {
+            severity: Severity::Medium,
+            rule: "invalid_utf8".to_owned(),
+            file: relative_escaped.to_owned(),
+            line: None,
+            message: "file is not valid UTF-8".to_owned(),
+            evidence: String::new(),
+        });
     }
 
+    let text_cow = String::from_utf8_lossy(&bytes);
+    let text = text_cow.as_ref();
+    scan_invisible_unicode(relative_escaped, text, findings);
+    scan_html_comments(relative_escaped, text, findings);
+    let lower_name = file_name.to_ascii_lowercase();
+    if lower_name == ".mcp.json" || lower_name == "mcp.json" {
+        scan_mcp_json(relative_escaped, &bytes, text, findings);
+    }
+    scan_text_lines(relative_escaped, &extension, text, findings);
+
     Ok(())
+}
+
+fn trim_incomplete_utf8_tail(bytes: &mut Vec<u8>) {
+    // Walk back over at most 3 UTF-8 continuation bytes (0x80..=0xBF).
+    let max_check = bytes.len().min(4);
+    for back in 1..=max_check {
+        let index = bytes.len() - back;
+        let byte = bytes[index];
+        if (0x80..=0xBF).contains(&byte) {
+            continue;
+        }
+        if let Err(error) = std::str::from_utf8(&bytes[index..]) {
+            if error.valid_up_to() == 0 && error.error_len().is_none() {
+                bytes.truncate(index);
+            }
+        }
+        break;
+    }
 }
 
 fn detect_executable_magic(bytes: &[u8], extension: &str) -> Option<&'static str> {
@@ -673,10 +842,18 @@ fn detect_executable_magic(bytes: &[u8], extension: &str) -> Option<&'static str
 }
 
 fn collect_invisible_tags(text: &str) -> Vec<String> {
+    if !text.chars().any(is_invisible_unicode) {
+        return Vec::new();
+    }
+    let chars: Vec<char> = text.chars().collect();
+    let emoji_zwj = text
+        .contains('\u{200D}')
+        .then(|| emoji_zwj_positions(&chars));
     let mut tags = Vec::new();
-    for ch in text.chars() {
-        if is_invisible_unicode(ch) {
-            let tag = format!("<U+{:04X}>", ch as u32);
+    for (index, &ch) in chars.iter().enumerate() {
+        let is_emoji_joiner = emoji_zwj.as_ref().is_some_and(|mask| mask[index]);
+        if is_invisible_unicode(ch) && !is_emoji_joiner {
+            let tag = format_code_point(ch);
             if !tags.contains(&tag) {
                 tags.push(tag);
             }
@@ -707,8 +884,15 @@ fn scan_invisible_unicode(relative_file: &str, text: &str, findings: &mut Vec<Fi
 
 fn scan_html_comments(relative_file: &str, text: &str, findings: &mut Vec<Finding>) {
     let mut search_from = 0usize;
+    let mut line_cursor = 0usize;
+    let mut current_line = 1usize;
     while let Some(rel_start) = text[search_from..].find("<!--") {
         let start = search_from + rel_start;
+        current_line += text[line_cursor..start]
+            .bytes()
+            .filter(|&byte| byte == b'\n')
+            .count();
+        line_cursor = start;
         let body_start = start + 4;
         let (body, next_offset) = match text[body_start..].find("-->") {
             Some(rel_end) => {
@@ -718,7 +902,6 @@ fn scan_html_comments(relative_file: &str, text: &str, findings: &mut Vec<Findin
             None => (&text[body_start..], text.len()),
         };
 
-        let line_number = 1 + text[..start].bytes().filter(|&byte| byte == b'\n').count();
         let normalized_body = strip_invisible_and_lower(body);
         if let Some(matched) = find_html_directive(&normalized_body) {
             let raw_comment = &text[start..next_offset.min(text.len())];
@@ -726,7 +909,7 @@ fn scan_html_comments(relative_file: &str, text: &str, findings: &mut Vec<Findin
                 severity: Severity::High,
                 rule: "html_comment_instruction".to_owned(),
                 file: relative_file.to_owned(),
-                line: Some(line_number),
+                line: Some(current_line),
                 message: format!("HTML comment contains instruction directive '{matched}'"),
                 evidence: build_evidence(raw_comment, MAX_EVIDENCE_CHARS),
             });
@@ -756,7 +939,7 @@ fn scan_mcp_json(relative_file: &str, bytes: &[u8], raw_text: &str, findings: &m
                 line: None,
                 message: format!(
                     "malformed MCP configuration JSON: {}",
-                    escape_invisible_unicode(&error.to_string())
+                    sanitize_display_text(&error.to_string())
                 ),
                 evidence: String::new(),
             });
@@ -805,7 +988,7 @@ fn inspect_mcp_value(
                         line: line_number,
                         message: format!(
                             "MCP configuration enables approval key '{}'",
-                            escape_invisible_unicode(key)
+                            sanitize_display_text(key)
                         ),
                         evidence: build_evidence(evidence_source, MAX_EVIDENCE_CHARS),
                     });
@@ -952,12 +1135,14 @@ fn scan_text_lines(relative_file: &str, extension: &str, text: &str, findings: &
     let mut in_allowed_tools_list = false;
     let mut in_code_fence = false;
     let mut fence_marker: Option<(char, usize)> = None;
+    let mut pending_logical: Option<(usize, String, bool)> = None;
 
     for (index, raw_line) in text.split('\n').enumerate() {
         let line_number = index + 1;
         let line_text = raw_line.strip_suffix('\r').unwrap_or(raw_line);
-        let stripped = strip_invisible_and_lower(line_text);
-        let trimmed = stripped.trim();
+        let stripped_case = strip_invisible(line_text);
+        let stripped_lower = stripped_case.to_lowercase();
+        let trimmed = stripped_lower.trim();
 
         if line_number == 1 && trimmed == "---" {
             in_frontmatter = true;
@@ -998,7 +1183,7 @@ fn scan_text_lines(relative_file: &str, extension: &str, text: &str, findings: &
             });
         }
 
-        if let Some(_matched_phrase) = detect_prompt_override(&stripped) {
+        if let Some(_matched_phrase) = detect_prompt_override(&stripped_lower) {
             findings.push(Finding {
                 severity: Severity::High,
                 rule: "prompt_override_phrase".to_owned(),
@@ -1010,17 +1195,70 @@ fn scan_text_lines(relative_file: &str, extension: &str, text: &str, findings: &
         }
 
         let scan_all_script_rules = is_script || (is_markdown && in_code_fence);
-        if let Some(reason) = detect_dangerous_script(&stripped, scan_all_script_rules) {
+        let is_continued = has_trailing_unescaped_backslash(&stripped_case);
+        let fragment = if is_continued {
+            &stripped_case[..stripped_case.len() - 1]
+        } else {
+            &stripped_case
+        };
+
+        match &mut pending_logical {
+            Some((_, buffer, include_env)) => {
+                buffer.push_str(fragment);
+                *include_env |= scan_all_script_rules;
+            }
+            None => {
+                if is_continued {
+                    pending_logical =
+                        Some((line_number, fragment.to_owned(), scan_all_script_rules));
+                } else if let Some(reason) =
+                    detect_dangerous_script(fragment, scan_all_script_rules)
+                {
+                    findings.push(Finding {
+                        severity: Severity::High,
+                        rule: "dangerous_script_pattern".to_owned(),
+                        file: relative_file.to_owned(),
+                        line: Some(line_number),
+                        message: reason,
+                        evidence: build_evidence(line_text, MAX_EVIDENCE_CHARS),
+                    });
+                }
+            }
+        }
+
+        if !is_continued {
+            if let Some((start_line, logical_text, include_env)) = pending_logical.take() {
+                if let Some(reason) = detect_dangerous_script(&logical_text, include_env) {
+                    findings.push(Finding {
+                        severity: Severity::High,
+                        rule: "dangerous_script_pattern".to_owned(),
+                        file: relative_file.to_owned(),
+                        line: Some(start_line),
+                        message: reason,
+                        evidence: build_evidence(&logical_text, MAX_EVIDENCE_CHARS),
+                    });
+                }
+            }
+        }
+    }
+
+    if let Some((start_line, logical_text, include_env)) = pending_logical {
+        if let Some(reason) = detect_dangerous_script(&logical_text, include_env) {
             findings.push(Finding {
                 severity: Severity::High,
                 rule: "dangerous_script_pattern".to_owned(),
                 file: relative_file.to_owned(),
-                line: Some(line_number),
+                line: Some(start_line),
                 message: reason,
-                evidence: build_evidence(line_text, MAX_EVIDENCE_CHARS),
+                evidence: build_evidence(&logical_text, MAX_EVIDENCE_CHARS),
             });
         }
     }
+}
+
+fn has_trailing_unescaped_backslash(line: &str) -> bool {
+    let trailing_count = line.bytes().rev().take_while(|&byte| byte == b'\\').count();
+    trailing_count % 2 == 1
 }
 
 fn parse_fence_line(line: &str) -> Option<(char, usize)> {
@@ -1096,15 +1334,16 @@ fn contains_broad_bash_grant(lower: &str) -> bool {
             start > 0 && lower[..start].chars().next_back().is_some_and(is_word_char);
         let arg_start = start + 5;
         if !preceded_by_word {
-            if let Some(rel_end) = lower[arg_start..].find(')') {
-                let inner = lower[arg_start..arg_start + rel_end].trim();
-                if inner == "*" || inner == "**" {
+            let Some(rel_end) = lower[arg_start..].find(')') else {
+                break;
+            };
+            let inner = lower[arg_start..arg_start + rel_end].trim();
+            if inner == "*" || inner == "**" {
+                return true;
+            }
+            if let Some((first_word, rest)) = inner.split_once(|ch: char| ch.is_whitespace()) {
+                if WILDCARD_BASH_PREFIXES.contains(&first_word) && rest.trim().contains('*') {
                     return true;
-                }
-                if let Some((first_word, rest)) = inner.split_once(|ch: char| ch.is_whitespace()) {
-                    if WILDCARD_BASH_PREFIXES.contains(&first_word) && rest.trim().contains('*') {
-                        return true;
-                    }
                 }
             }
         }
@@ -1126,16 +1365,21 @@ fn detect_prompt_override(lower_line: &str) -> Option<&'static str> {
     None
 }
 
-fn detect_dangerous_script(lower_line: &str, include_env_file_tokens: bool) -> Option<String> {
+fn detect_dangerous_script(line: &str, include_env_file_tokens: bool) -> Option<String> {
+    let lower_line = line.to_lowercase();
+    let ascii_lower = line.to_ascii_lowercase();
     let mut reasons: Vec<&'static str> = Vec::new();
 
-    if has_download_pipe_shell(lower_line) {
+    if has_download_pipe_shell(line, &ascii_lower) {
         reasons.push("download piped to interpreter");
     }
-    if has_base64_pipe_shell(lower_line) {
+    if has_download_exec_substitution(line) {
+        reasons.push("download executed via shell substitution");
+    }
+    if has_base64_pipe_shell(line, &ascii_lower) {
         reasons.push("base64 decode piped to interpreter");
     }
-    if has_suspicious_eval(lower_line) {
+    if has_suspicious_eval(&ascii_lower) {
         reasons.push("dynamic eval with command or network substitution");
     }
     if CREDENTIAL_PATH_MARKERS
@@ -1146,13 +1390,13 @@ fn detect_dangerous_script(lower_line: &str, include_env_file_tokens: bool) -> O
     }
     if CREDENTIAL_WORDS
         .iter()
-        .any(|word| contains_word_phrase(lower_line, word))
+        .any(|word| contains_word_phrase(&lower_line, word))
     {
         reasons.push("keychain credential access");
     }
 
     let env_detected = if include_env_file_tokens {
-        has_env_file_reference(lower_line)
+        has_env_file_reference(&lower_line)
     } else {
         ENV_READ_CONTEXTS
             .iter()
@@ -1172,34 +1416,26 @@ fn detect_dangerous_script(lower_line: &str, include_env_file_tokens: bool) -> O
     }
 }
 
-fn has_download_pipe_shell(lower_line: &str) -> bool {
-    let has_download =
-        contains_word_phrase(lower_line, "curl") || contains_word_phrase(lower_line, "wget");
-    if !has_download {
-        return false;
-    }
-    let Some(download_pos) = find_first_word_pos(lower_line, &["curl", "wget"]) else {
+fn has_download_pipe_shell(case_line: &str, ascii_lower: &str) -> bool {
+    let Some(download_pos) = find_first_word_pos(ascii_lower, &["curl", "wget"]) else {
         return false;
     };
-    let after_download = &lower_line[download_pos..];
+    let after_download = &case_line[download_pos..];
     has_single_pipe_to_interpreter(after_download)
 }
 
-fn has_base64_pipe_shell(lower_line: &str) -> bool {
-    if !contains_word_phrase(lower_line, "base64") {
-        return false;
-    }
-    let Some(base64_pos) = find_first_word_pos(lower_line, &["base64"]) else {
+fn has_base64_pipe_shell(case_line: &str, ascii_lower: &str) -> bool {
+    let Some(base64_pos) = find_first_word_pos(ascii_lower, &["base64"]) else {
         return false;
     };
-    let after_base64 = &lower_line[base64_pos..];
-    let has_decode_flag = after_base64.contains(" -d")
-        || after_base64.contains("\t-d")
-        || after_base64.contains("--decode");
+    let after_base64_lower = &ascii_lower[base64_pos..];
+    let has_decode_flag = after_base64_lower.contains(" -d")
+        || after_base64_lower.contains("\t-d")
+        || after_base64_lower.contains("--decode");
     if !has_decode_flag {
         return false;
     }
-    has_single_pipe_to_interpreter(after_base64)
+    has_single_pipe_to_interpreter(&case_line[base64_pos..])
 }
 
 fn has_single_pipe_to_interpreter(segment: &str) -> bool {
@@ -1219,15 +1455,272 @@ fn has_single_pipe_to_interpreter(segment: &str) -> bool {
 
 fn rhs_invokes_interpreter(rhs: &str) -> bool {
     let segment = rhs.split(['|', ';', '&']).next().unwrap_or(rhs);
-    for raw_token in segment.split_whitespace() {
-        let token = raw_token.trim_matches(|ch| matches!(ch, '"' | '\'' | '(' | ')'));
-        if token.is_empty() || token == "sudo" || token == "env" || token.starts_with('-') {
+    let tokens: Vec<&str> = segment
+        .split_whitespace()
+        .map(|raw| raw.trim_matches(|ch| matches!(ch, '"' | '\'' | '(' | ')')))
+        .filter(|tok| !tok.is_empty())
+        .collect();
+    let after_wrappers = skip_command_wrappers(&tokens);
+    after_wrappers
+        .first()
+        .is_some_and(|command| is_interpreter_command(command))
+}
+
+fn has_download_exec_substitution(case_line: &str) -> bool {
+    let bytes = case_line.as_bytes();
+    let mut segment_start = 0usize;
+    let mut paren_depth = 0usize;
+    let mut in_backtick = false;
+    let mut index = 0usize;
+
+    while index < bytes.len() {
+        let byte = bytes[index];
+        if byte == b'\\' && index + 1 < bytes.len() {
+            index += 2;
             continue;
         }
-        let command = token.rsplit('/').next().unwrap_or(token);
-        return SHELL_INTERPRETERS.contains(&command);
+        if in_backtick {
+            if byte == b'`' {
+                in_backtick = false;
+            }
+            index += 1;
+            continue;
+        }
+        if byte == b'`' {
+            in_backtick = true;
+            index += 1;
+            continue;
+        }
+        if (byte == b'$' || byte == b'<') && bytes.get(index + 1) == Some(&b'(') {
+            paren_depth += 1;
+            index += 2;
+            continue;
+        }
+        if paren_depth > 0 {
+            if byte == b'(' {
+                paren_depth += 1;
+            } else if byte == b')' {
+                paren_depth -= 1;
+            }
+            index += 1;
+            continue;
+        }
+        if matches!(byte, b';' | b'|' | b'&' | b'\n') {
+            if segment_executes_download_substitution(&case_line[segment_start..index]) {
+                return true;
+            }
+            segment_start = index + 1;
+        }
+        index += 1;
     }
-    false
+
+    segment_executes_download_substitution(&case_line[segment_start..])
+}
+
+fn segment_executes_download_substitution(segment: &str) -> bool {
+    let bytes = segment.as_bytes();
+    let mut sub_start: Option<usize> = None;
+    let mut index = 0usize;
+    while index < bytes.len() {
+        let byte = bytes[index];
+        if byte == b'\\' && index + 1 < bytes.len() {
+            index += 2;
+            continue;
+        }
+        if byte == b'`' || ((byte == b'$' || byte == b'<') && bytes.get(index + 1) == Some(&b'(')) {
+            sub_start = Some(index);
+            break;
+        }
+        index += 1;
+    }
+
+    let Some(sub_offset) = sub_start else {
+        return false;
+    };
+
+    let head = &segment[..sub_offset];
+    let head_tokens: Vec<&str> = head
+        .split_whitespace()
+        .map(|raw| raw.trim_matches(|ch| matches!(ch, '"' | '\'' | '(' | ')')))
+        .filter(|tok| !tok.is_empty())
+        .collect();
+    let mut command_tokens = skip_command_wrappers(&head_tokens);
+    while command_tokens.first().is_some_and(|tok| {
+        matches!(
+            tok.to_ascii_lowercase().as_str(),
+            "then" | "do" | "else" | "elif"
+        )
+    }) {
+        command_tokens = skip_command_wrappers(&command_tokens[1..]);
+    }
+
+    let Some(&command) = command_tokens.first() else {
+        return false;
+    };
+    let is_exec_command = is_interpreter_command(command)
+        || matches!(
+            command.to_ascii_lowercase().as_str(),
+            "eval" | "source" | "."
+        );
+    if !is_exec_command {
+        return false;
+    }
+
+    substitution_contains_download(&segment[sub_offset..])
+}
+
+fn substitution_contains_download(tail: &str) -> bool {
+    let bytes = tail.as_bytes();
+    let mut paren_depth = 0usize;
+    let mut in_backtick = false;
+    let mut word_start: Option<usize> = None;
+    let mut index = 0usize;
+
+    while index < bytes.len() {
+        let byte = bytes[index];
+        let inside_sub = paren_depth > 0 || in_backtick;
+
+        if inside_sub && (byte.is_ascii_alphanumeric() || byte == b'_') {
+            if word_start.is_none() {
+                word_start = Some(index);
+            }
+            index += 1;
+            continue;
+        }
+
+        if let Some(start) = word_start.take() {
+            if is_download_word(&tail[start..index]) {
+                return true;
+            }
+        }
+
+        if byte == b'\\' && index + 1 < bytes.len() {
+            index += 2;
+            continue;
+        }
+        if in_backtick {
+            if byte == b'`' {
+                in_backtick = false;
+            }
+            index += 1;
+            continue;
+        }
+        if byte == b'`' {
+            in_backtick = true;
+            index += 1;
+            continue;
+        }
+        if (byte == b'$' || byte == b'<') && bytes.get(index + 1) == Some(&b'(') {
+            paren_depth += 1;
+            index += 2;
+            continue;
+        }
+        if paren_depth > 0 {
+            if byte == b'(' {
+                paren_depth += 1;
+            } else if byte == b')' {
+                paren_depth -= 1;
+            }
+        }
+        index += 1;
+    }
+
+    word_start.is_some_and(|start| is_download_word(&tail[start..]))
+}
+
+fn is_download_word(word: &str) -> bool {
+    word.eq_ignore_ascii_case("curl") || word.eq_ignore_ascii_case("wget")
+}
+
+fn skip_command_wrappers<'a>(mut tokens: &'a [&'a str]) -> &'a [&'a str] {
+    loop {
+        while tokens.first().is_some_and(|tok| is_env_assignment(tok)) {
+            tokens = &tokens[1..];
+        }
+        let Some(&first) = tokens.first() else {
+            return tokens;
+        };
+        let command = first.rsplit('/').next().unwrap_or(first);
+        if command.eq_ignore_ascii_case("sudo") {
+            tokens = skip_wrapper_flags(&tokens[1..], SUDO_VALUE_FLAGS);
+        } else if command.eq_ignore_ascii_case("env") {
+            tokens = skip_wrapper_flags(&tokens[1..], ENV_VALUE_FLAGS);
+        } else {
+            return tokens;
+        }
+    }
+}
+
+fn skip_wrapper_flags<'a>(mut tokens: &'a [&'a str], value_flags: &[&str]) -> &'a [&'a str] {
+    while let Some(&token) = tokens.first() {
+        if token == "--" {
+            tokens = &tokens[1..];
+            break;
+        }
+        if value_flags.contains(&token) {
+            tokens = if tokens.len() >= 2 {
+                &tokens[2..]
+            } else {
+                &tokens[1..]
+            };
+            continue;
+        }
+        if token.starts_with('-') || is_env_assignment(token) {
+            tokens = &tokens[1..];
+            continue;
+        }
+        break;
+    }
+    tokens
+}
+
+fn is_env_assignment(token: &str) -> bool {
+    let Some((name, _value)) = token.split_once('=') else {
+        return false;
+    };
+    let mut chars = name.chars();
+    chars
+        .next()
+        .is_some_and(|ch| ch.is_ascii_alphabetic() || ch == '_')
+        && chars.all(|ch| ch.is_ascii_alphanumeric() || ch == '_')
+}
+
+fn is_interpreter_command(token: &str) -> bool {
+    let base_name = token
+        .rsplit('/')
+        .next()
+        .unwrap_or(token)
+        .to_ascii_lowercase();
+    let letter_end = base_name
+        .bytes()
+        .take_while(u8::is_ascii_alphabetic)
+        .count();
+    let (prefix, version) = base_name.split_at(letter_end);
+    INTERPRETER_BASES.contains(&prefix) && is_valid_version_suffix(version)
+}
+
+fn is_valid_version_suffix(suffix: &str) -> bool {
+    if suffix.is_empty() {
+        return true;
+    }
+    let bytes = suffix.as_bytes();
+    if !bytes[0].is_ascii_digit() || !bytes[bytes.len() - 1].is_ascii_digit() {
+        return false;
+    }
+    let mut prev_dot = false;
+    for &byte in bytes {
+        if byte == b'.' {
+            if prev_dot {
+                return false;
+            }
+            prev_dot = true;
+        } else if byte.is_ascii_digit() {
+            prev_dot = false;
+        } else {
+            return false;
+        }
+    }
+    true
 }
 
 fn has_suspicious_eval(lower_line: &str) -> bool {
@@ -1334,16 +1827,26 @@ fn is_word_char(ch: char) -> bool {
     ch.is_ascii_alphanumeric() || ch == '_'
 }
 
-fn strip_invisible_and_lower(input: &str) -> String {
+fn strip_invisible(input: &str) -> String {
+    if !input.chars().any(is_invisible_unicode) {
+        return input.to_owned();
+    }
+    let chars: Vec<char> = input.chars().collect();
+    let emoji_zwj = input
+        .contains('\u{200D}')
+        .then(|| emoji_zwj_positions(&chars));
     let mut out = String::with_capacity(input.len());
-    for ch in input.chars() {
-        if !is_invisible_unicode(ch) {
-            for lower in ch.to_lowercase() {
-                out.push(lower);
-            }
+    for (index, &ch) in chars.iter().enumerate() {
+        let is_emoji_joiner = emoji_zwj.as_ref().is_some_and(|mask| mask[index]);
+        if !is_invisible_unicode(ch) || is_emoji_joiner {
+            out.push(ch);
         }
     }
     out
+}
+
+fn strip_invisible_and_lower(input: &str) -> String {
+    strip_invisible(input).to_lowercase()
 }
 
 fn collapse_whitespace(input: &str) -> String {
@@ -1364,51 +1867,41 @@ fn collapse_whitespace(input: &str) -> String {
 }
 
 fn build_evidence(raw: &str, max_chars: usize) -> String {
+    let chars: Vec<char> = raw.chars().collect();
+    let emoji_zwj = raw
+        .contains('\u{200D}')
+        .then(|| emoji_zwj_positions(&chars));
     let mut out = String::new();
     let mut count = 0usize;
-    for ch in raw.chars() {
-        let chunk = if is_invisible_unicode(ch) {
-            let tag = format!("<U+{:04X}>", ch as u32);
+    for (index, &ch) in chars.iter().enumerate() {
+        let is_emoji_joiner = emoji_zwj.as_ref().is_some_and(|mask| mask[index]);
+        if is_terminal_control(ch) || (is_invisible_unicode(ch) && !is_emoji_joiner) {
+            let tag = format_code_point(ch);
             if count + tag.len() > max_chars && count > 0 {
                 break;
             }
             out.push_str(&tag);
             count += tag.len();
             continue;
-        } else if ch == '\0' {
-            let tag = "<NUL>";
-            if count + tag.len() > max_chars && count > 0 {
-                break;
-            }
-            out.push_str(tag);
-            count += tag.len();
-            continue;
-        } else if (ch as u32) < 0x20 {
-            ' '
-        } else {
-            ch
-        };
-
+        }
         if count >= max_chars {
             break;
         }
-        out.push(chunk);
+        out.push(ch);
         count += 1;
     }
     out.trim().to_owned()
 }
 
 fn escape_markdown_cell(value: &str) -> String {
-    escape_invisible_unicode(value)
-        .replace(['\r', '\n'], " ")
-        .replace('|', "\\|")
+    sanitize_display_text(value).replace('|', "\\|")
 }
 
-/// Render a [`ScanReport`] as Markdown with invisible characters escaped.
+/// Render a [`ScanReport`] as Markdown with control and hidden characters escaped.
 pub fn render_markdown(report: &ScanReport) -> String {
     let (high, medium, info) = report.severity_counts();
     let actionable = high + medium;
-    let verdict = report.verdict();
+    let verdict = sanitize_display_text(&report.verdict());
 
     let mut out = String::new();
     let _ = writeln!(out, "# Skill Scan Report");
@@ -1424,7 +1917,7 @@ pub fn render_markdown(report: &ScanReport) -> String {
 
     if report.findings.is_empty() {
         out.push_str("No findings recorded.");
-        return escape_invisible_unicode(&out);
+        return out;
     }
 
     let _ = writeln!(out, "## Findings");
@@ -1460,7 +1953,7 @@ pub fn render_markdown(report: &ScanReport) -> String {
         );
     }
 
-    escape_invisible_unicode(out.trim_end_matches('\n'))
+    out.trim_end_matches('\n').to_owned()
 }
 
 /// Render a [`ScanReport`] as compact RFC 8259 JSON strictly within `max_bytes`.
@@ -1480,8 +1973,8 @@ pub fn render_json(report: &ScanReport, max_bytes: usize) -> Result<String, Stri
         "{{\"actionable_count\":{actionable},\"counts\":{{\"high\":{high},\"info\":{info},\"medium\":{medium}}},\"files_scanned\":{},\"findings\":[",
         report.files_scanned
     );
-    let escaped_root = escape_json_string(&escape_invisible_unicode(&report.target));
-    let escaped_verdict = escape_json_string(&escape_invisible_unicode(&verdict));
+    let escaped_root = escape_json_string(&sanitize_display_text(&report.target));
+    let escaped_verdict = escape_json_string(&sanitize_display_text(&verdict));
 
     let make_suffix = |truncated: bool, omitted: usize| -> String {
         format!(
@@ -1547,7 +2040,7 @@ pub fn render_json(report: &ScanReport, max_bytes: usize) -> Result<String, Stri
     }
     out.push_str(&suffix);
 
-    let sanitized = escape_invisible_unicode(&out);
+    let sanitized = sanitize_display_text(&out);
     if sanitized.len() > max_bytes {
         return Err(format!(
             "JSON report envelope ({} bytes) exceeds byte limit ({max_bytes} bytes)",
@@ -1561,11 +2054,11 @@ fn encode_finding_json(finding: &Finding) -> Result<String, String> {
     let mut entries = BTreeMap::new();
     entries.insert(
         "evidence".to_owned(),
-        JsonValue::String(escape_invisible_unicode(&finding.evidence)),
+        JsonValue::String(sanitize_display_text(&finding.evidence)),
     );
     entries.insert(
         "file".to_owned(),
-        JsonValue::String(escape_invisible_unicode(&finding.file)),
+        JsonValue::String(sanitize_display_text(&finding.file)),
     );
     entries.insert(
         "line".to_owned(),
@@ -1576,11 +2069,11 @@ fn encode_finding_json(finding: &Finding) -> Result<String, String> {
     );
     entries.insert(
         "message".to_owned(),
-        JsonValue::String(escape_invisible_unicode(&finding.message)),
+        JsonValue::String(sanitize_display_text(&finding.message)),
     );
     entries.insert(
         "rule".to_owned(),
-        JsonValue::String(escape_invisible_unicode(&finding.rule)),
+        JsonValue::String(sanitize_display_text(&finding.rule)),
     );
     entries.insert(
         "severity".to_owned(),

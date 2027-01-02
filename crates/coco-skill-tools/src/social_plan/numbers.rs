@@ -7,7 +7,7 @@ use super::numbers_lex::{
     mask_inline_citations, tokenize, Token, TokenKind, MAX_SCALED_INT_DIGITS,
 };
 pub use super::numeric_value::NumericValue;
-use super::numeric_value::{classify_word_number, WordNumber};
+use super::numeric_value::{classify_spaced_scale, classify_word_number, WordNumber};
 pub use super::unicode_norm::{
     find_lookalike_number_words, find_mixed_script_words, find_styled_letter_words, is_invisible,
     is_non_ascii_numeric, is_styled_letter, normalize_phrase_text, strip_invisible_and_markdown,
@@ -20,6 +20,8 @@ pub struct NumericClaim {
     pub value: NumericValue,
     pub raw: String,
     pub from_word: bool,
+    pub unit: Option<String>,
+    pub unit_raw: Option<String>,
 }
 
 /// Non-ASCII Unicode numeric character rejected under P1.
@@ -29,12 +31,13 @@ pub struct NonAsciiNumeric {
     pub code_point: u32,
 }
 
-/// Result of scanning text for P1 non-ASCII numerics, P2 word numbers, P6 signed values, and N2 obfuscation.
+/// Result of scanning text for P1 non-ASCII numerics, P2 word numbers, P6 signed values, and N2/N6 obfuscation.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct NumberScan {
     pub values: Vec<NumericClaim>,
     pub non_ascii_numerics: Vec<NonAsciiNumeric>,
     pub overflow_phrases: Vec<String>,
+    pub ambiguous_dot_thousands: Vec<String>,
     pub styled_words: Vec<String>,
     pub lookalike_numbers: Vec<LookalikeNumberWord>,
 }
@@ -56,9 +59,230 @@ pub fn scan_numbers(text: &str) -> NumberScan {
 
     let masked = mask_inline_citations(text);
     let cleaned = strip_invisible_and_markdown(&masked);
-    let tokens = tokenize(&cleaned);
+    let tokens = expand_glued_word_tokens(tokenize(&cleaned));
     fold_tokens(&tokens, &mut scan);
     scan
+}
+
+const GLUED_NUMBER_WORDS: &str = "\
+one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen \
+sixteen seventeen eighteen nineteen twenty thirty forty fifty sixty seventy eighty ninety \
+hundred thousand million billion trillion lakh lakhs crore crores dozen half";
+
+const UNIT_STOPWORDS: &str = "\
+in on at by for of to from with and or across per the an is was are were as than that this out \
+into over under after before during while when where who which up down off more less most all \
+both each every some any no not but yet so if then also still just only even now today \
+yesterday here there faster slower better worse higher lower bigger smaller cheaper longer \
+shorter times fold uses used";
+
+fn push_claim(
+    scan: &mut NumberScan,
+    value: NumericValue,
+    raw: String,
+    from_word: bool,
+    next_tok: Option<&Token>,
+) {
+    let (unit, unit_raw) = match extract_unit(&raw, next_tok) {
+        Some((norm, orig)) => (Some(norm), Some(orig)),
+        None => (None, None),
+    };
+    scan.values.push(NumericClaim {
+        value,
+        raw,
+        from_word,
+        unit,
+        unit_raw,
+    });
+}
+
+fn extract_unit(raw: &str, next: Option<&Token>) -> Option<(String, String)> {
+    let mut trimmed = raw.trim_start();
+    let lower_prefix = trimmed.to_ascii_lowercase();
+    if lower_prefix.starts_with("minus ") {
+        trimmed = &trimmed[6..];
+    } else if lower_prefix.starts_with("negative ") {
+        trimmed = &trimmed[9..];
+    }
+    trimmed = trimmed.trim_start_matches(['-', '\u{2212}', '\u{FF0D}']);
+    if let Some(first) = trimmed.chars().next() {
+        match first {
+            '$' => return Some(("dollar".to_owned(), "$".to_owned())),
+            '\u{20AC}' => return Some(("euro".to_owned(), "\u{20AC}".to_owned())),
+            '\u{00A3}' => return Some(("pound".to_owned(), "\u{00A3}".to_owned())),
+            _ => {}
+        }
+    }
+    match next {
+        Some(Token {
+            kind: TokenKind::Percent,
+            ..
+        }) => Some(("percent".to_owned(), "%".to_owned())),
+        Some(Token {
+            kind:
+                TokenKind::Word {
+                    lower,
+                    negative: false,
+                },
+            raw: wraw,
+        }) => normalize_unit(lower, wraw).map(|norm| (norm, wraw.clone())),
+        _ => None,
+    }
+}
+
+fn normalize_unit(lower: &str, raw: &str) -> Option<String> {
+    if matches!(
+        raw,
+        "KB" | "Kb"
+            | "KiB"
+            | "Kib"
+            | "MB"
+            | "Mb"
+            | "MiB"
+            | "Mib"
+            | "GB"
+            | "Gb"
+            | "GiB"
+            | "Gib"
+            | "TB"
+            | "Tb"
+            | "TiB"
+            | "Tib"
+    ) {
+        return Some(raw.to_owned());
+    }
+    let mapped = match lower {
+        "%" | "percent" | "pct" => Some("percent"),
+        "s" | "sec" | "secs" | "second" | "seconds" => Some("second"),
+        "ms" | "msec" | "millisecond" | "milliseconds" => Some("millisecond"),
+        "min" | "mins" | "minute" | "minutes" => Some("minute"),
+        "hr" | "hrs" | "hour" | "hours" => Some("hour"),
+        "$" | "usd" | "dollar" | "dollars" => Some("dollar"),
+        "eur" | "euro" | "euros" => Some("euro"),
+        "gbp" | "pound" | "pounds" => Some("pound"),
+        "b" | "byte" | "bytes" => Some("byte"),
+        "kb" | "kib" | "mb" | "mib" | "gb" | "gib" | "tb" | "tib" => Some(lower),
+        "m" | "meter" | "meters" | "metre" | "metres" => Some("metre"),
+        "bps" | "bp" => Some("bps"),
+        _ => None,
+    };
+    if let Some(unit) = mapped {
+        return Some(unit.to_owned());
+    }
+    if lower.len() < 2
+        || !lower.is_ascii()
+        || !lower.bytes().all(|b| b.is_ascii_lowercase())
+        || classify_word_number(lower).is_some()
+        || classify_spaced_scale(lower).is_some()
+        || UNIT_STOPWORDS.split(' ').any(|w| w == lower)
+    {
+        return None;
+    }
+    if lower.len() > 3 && lower.ends_with('s') && !lower.ends_with("ss") {
+        Some(lower[..lower.len() - 1].to_owned())
+    } else {
+        Some(lower.to_owned())
+    }
+}
+
+fn word_scale_after_number(word: &str) -> Option<WordNumber> {
+    classify_word_number(word).or_else(|| classify_spaced_scale(word).map(WordNumber::Major))
+}
+
+fn has_dot_thousands(raw: &str) -> bool {
+    let trimmed =
+        raw.trim_start_matches(['-', '\u{2212}', '\u{FF0D}', '$', '\u{20AC}', '\u{00A3}']);
+    let Some((int_part, rest)) = trimmed.split_once('.') else {
+        return false;
+    };
+    if !(1..=3).contains(&int_part.len())
+        || int_part.starts_with('0')
+        || !int_part.bytes().all(|b| b.is_ascii_digit())
+    {
+        return false;
+    }
+    let mut groups = 0usize;
+    let mut first_all_zero = false;
+    let mut tail = rest;
+    loop {
+        let digit_len = tail.bytes().take_while(u8::is_ascii_digit).count();
+        if digit_len != 3 {
+            break;
+        }
+        if groups == 0 && &tail[..3] == "000" {
+            first_all_zero = true;
+        }
+        groups += 1;
+        match tail[3..].strip_prefix('.') {
+            Some(next) => tail = next,
+            None => break,
+        }
+    }
+    groups >= 2 || (groups == 1 && first_all_zero)
+}
+
+fn split_glued_number_words(word: &str) -> Option<Vec<&'static str>> {
+    let len = word.len();
+    if !(6..=256).contains(&len) || !word.bytes().all(|b| b.is_ascii_lowercase()) {
+        return None;
+    }
+    let mut dp: Vec<Option<(usize, &'static str)>> = vec![None; len + 1];
+    dp[0] = Some((0, ""));
+    for end in 1..=len {
+        let mut best: Option<(usize, &'static str)> = None;
+        for cand in GLUED_NUMBER_WORDS.split(' ') {
+            if cand.len() <= end && word[end - cand.len()..end] == *cand {
+                if let Some((count, _)) = dp[end - cand.len()] {
+                    let next = (count + 1, cand);
+                    if best.is_none_or(|cur| next.0 < cur.0) {
+                        best = Some(next);
+                    }
+                }
+            }
+        }
+        dp[end] = best;
+    }
+    let (count, _) = dp[len]?;
+    if count < 2 {
+        return None;
+    }
+    let mut parts = Vec::with_capacity(count);
+    let mut pos = len;
+    while pos > 0 {
+        let (_, part) = dp[pos]?;
+        parts.push(part);
+        pos -= part.len();
+    }
+    parts.reverse();
+    Some(parts)
+}
+
+fn expand_glued_word_tokens(tokens: Vec<Token>) -> Vec<Token> {
+    let mut out = Vec::with_capacity(tokens.len());
+    for token in tokens {
+        if let TokenKind::Word {
+            ref lower,
+            negative,
+        } = token.kind
+        {
+            if classify_word_number(lower).is_none() {
+                if let Some(parts) = split_glued_number_words(lower) {
+                    for (i, part) in parts.into_iter().enumerate() {
+                        out.push(Token {
+                            kind: TokenKind::Word {
+                                lower: part.to_owned(),
+                                negative: negative && i == 0,
+                            },
+                            raw: part.to_owned(),
+                        });
+                    }
+                    continue;
+                }
+            }
+        }
+        out.push(token);
+    }
+    out
 }
 
 #[derive(Default)]
@@ -107,7 +331,7 @@ impl PhraseAcc {
         }
     }
 
-    fn flush(&mut self, scan: &mut NumberScan) {
+    fn flush(&mut self, scan: &mut NumberScan, next_tok: Option<&Token>) {
         if !self.active {
             return;
         }
@@ -117,29 +341,33 @@ impl PhraseAcc {
         } else if !self.pending_one || self.negative {
             let current = if self.pending_one { 1 } else { self.current };
             match self.total.checked_add(current) {
-                Some(sum) => scan.values.push(NumericClaim {
-                    value: NumericValue::from_u128(sum, self.negative),
+                Some(sum) => push_claim(
+                    scan,
+                    NumericValue::from_u128(sum, self.negative),
                     raw,
-                    from_word: true,
-                }),
+                    true,
+                    next_tok,
+                ),
                 None => scan.overflow_phrases.push(raw),
             }
         }
         *self = Self::default();
     }
 
-    fn emit_standalone(&mut self, value: NumericValue, raw: &str, scan: &mut NumberScan) {
-        self.flush(scan);
-        scan.values.push(NumericClaim {
-            value,
-            raw: raw.to_owned(),
-            from_word: true,
-        });
+    fn emit_standalone(
+        &mut self,
+        value: NumericValue,
+        raw: &str,
+        scan: &mut NumberScan,
+        next_tok: Option<&Token>,
+    ) {
+        self.flush(scan, None);
+        push_claim(scan, value, raw.to_owned(), true, next_tok);
     }
 
     fn apply_major(&mut self, scale: u128, negative: bool, raw: &str, scan: &mut NumberScan) {
         if self.active && self.current > 0 && scale >= self.last_major {
-            self.flush(scan);
+            self.flush(scan, None);
         }
         let was_active = self.active;
         self.touch(negative, raw);
@@ -178,9 +406,10 @@ fn fold_tokens(tokens: &[Token], scan: &mut NumberScan) {
     while idx < tokens.len() {
         let token = &tokens[idx];
         match &token.kind {
-            TokenKind::Separator => acc.flush(scan),
+            TokenKind::Separator => acc.flush(scan, None),
+            TokenKind::Percent => acc.flush(scan, Some(token)),
             TokenKind::Overflow => {
-                acc.flush(scan);
+                acc.flush(scan, None);
                 scan.overflow_phrases.push(token.raw.clone());
             }
             TokenKind::And => {
@@ -191,23 +420,33 @@ fn fold_tokens(tokens: &[Token], scan: &mut NumberScan) {
                 if can_bridge_and(&acc, tokens, idx + 1) {
                     acc.touch(false, &token.raw);
                 } else {
-                    acc.flush(scan);
+                    acc.flush(scan, Some(token));
                 }
             }
             TokenKind::Number { value, glued_scale } => {
-                acc.flush(scan);
+                acc.flush(scan, None);
+                if has_dot_thousands(&token.raw) {
+                    scan.ambiguous_dot_thousands.push(token.raw.clone());
+                    idx += 1;
+                    continue;
+                }
                 idx =
                     fold_number_token(value, *glued_scale, &token.raw, tokens, idx, &mut acc, scan);
                 continue;
             }
             TokenKind::Word { lower, negative } => {
                 if !*negative && matches!(lower.as_str(), "minus" | "negative") {
-                    acc.flush(scan);
+                    acc.flush(scan, None);
                     match tokens.get(idx + 1) {
                         Some(Token {
                             kind: TokenKind::Number { value, glued_scale },
                             raw: next_raw,
                         }) if !value.is_negative() => {
+                            if has_dot_thousands(next_raw) {
+                                scan.ambiguous_dot_thousands.push(next_raw.clone());
+                                idx += 2;
+                                continue;
+                            }
                             let neg = value.negated();
                             let combined = format!("{} {next_raw}", token.raw);
                             idx = fold_number_token(
@@ -263,7 +502,7 @@ fn fold_tokens(tokens: &[Token], scan: &mut NumberScan) {
         idx += 1;
     }
 
-    acc.flush(scan);
+    acc.flush(scan, None);
 }
 
 fn fold_number_token(
@@ -276,15 +515,17 @@ fn fold_number_token(
     scan: &mut NumberScan,
 ) -> usize {
     if glued_scale.is_some() {
-        scan.values.push(NumericClaim {
-            value: value.clone(),
-            raw: raw.to_owned(),
-            from_word: false,
-        });
+        push_claim(
+            scan,
+            value.clone(),
+            raw.to_owned(),
+            false,
+            tokens.get(idx + 1),
+        );
         return idx + 1;
     }
     if matches!(
-        unsigned_word(tokens.get(idx + 1)).and_then(|(w, _)| classify_word_number(w)),
+        unsigned_word(tokens.get(idx + 1)).and_then(|(w, _)| word_scale_after_number(w)),
         Some(WordNumber::Hundred | WordNumber::Major(_))
     ) {
         let rendered = value.to_string();
@@ -316,7 +557,7 @@ fn fold_ascii_with_scales(
     let (mut used_scale, mut overflowed) = (false, false);
 
     while let Some((lower, scale_raw)) = unsigned_word(tokens.get(next_idx)) {
-        let (scale, zeros, is_dozen) = match classify_word_number(lower) {
+        let (scale, zeros, is_dozen) = match word_scale_after_number(lower) {
             Some(WordNumber::Dozen) if last_scale == 0 => (12, 2, true),
             Some(WordNumber::Hundred) if last_scale < 100 => (100, 2, false),
             Some(WordNumber::Major(s)) if last_scale < s => (s, s.ilog10() as usize, false),
@@ -405,11 +646,7 @@ fn fold_ascii_with_scales(
     if overflowed {
         scan.overflow_phrases.push(claim_raw);
     } else {
-        scan.values.push(NumericClaim {
-            value: current,
-            raw: claim_raw,
-            from_word: used_scale,
-        });
+        push_claim(scan, current, claim_raw, used_scale, tokens.get(next_idx));
     }
     next_idx
 }
@@ -477,11 +714,7 @@ fn try_fold_mixed_half(
     };
     *acc = PhraseAcc::default();
     match (overflowed, value) {
-        (false, Some(v)) => scan.values.push(NumericClaim {
-            value: v,
-            raw,
-            from_word: true,
-        }),
+        (false, Some(v)) => push_claim(scan, v, raw, true, tokens.get(next_idx)),
         _ => scan.overflow_phrases.push(raw),
     }
     Some(next_idx)
@@ -497,7 +730,13 @@ fn fold_word(
     scan: &mut NumberScan,
 ) -> usize {
     let Some(kind) = classify_word_number(lower) else {
-        acc.flush(scan);
+        if !negative && acc.active && !acc.overflowed {
+            if let Some(scale) = classify_spaced_scale(lower) {
+                acc.apply_major(scale, false, raw, scan);
+                return idx + 1;
+            }
+        }
+        acc.flush(scan, tokens.get(idx));
         return idx + 1;
     };
     let next_hundred = matches!(word_kind(tokens.get(idx + 1)), Some(WordNumber::Hundred));
@@ -507,7 +746,7 @@ fn fold_word(
             if acc.active && !blocked {
                 acc.add_small(1, false, negative, raw);
             } else {
-                acc.flush(scan);
+                acc.flush(scan, None);
                 acc.touch(negative, raw);
                 acc.pending_one = true;
             }
@@ -518,19 +757,19 @@ fn fold_word(
                 || (acc.has_ten && val >= 10)
                 || (acc.has_hundred && next_hundred);
             if acc.active && blocked {
-                acc.flush(scan);
+                acc.flush(scan, None);
             }
             acc.add_small(val, false, negative, raw);
         }
         WordNumber::Ten(val) => {
             if acc.active && (acc.pending_one || acc.has_ten || acc.has_unit) {
-                acc.flush(scan);
+                acc.flush(scan, None);
             }
             acc.add_small(val, true, negative, raw);
         }
         WordNumber::Hundred => {
             if acc.active && acc.has_hundred {
-                acc.flush(scan);
+                acc.flush(scan, None);
             }
             let factor = if !acc.active || acc.pending_one {
                 1
@@ -567,9 +806,14 @@ fn fold_word(
                 None => acc.overflowed = true,
             }
             acc.touch(negative, raw);
-            acc.flush(scan);
+            acc.flush(scan, tokens.get(idx + 1));
         }
-        WordNumber::Dozen => acc.emit_standalone(NumericValue::from_u128(12, negative), raw, scan),
+        WordNumber::Dozen => acc.emit_standalone(
+            NumericValue::from_u128(12, negative),
+            raw,
+            scan,
+            tokens.get(idx + 1),
+        ),
         WordNumber::Half => {
             let (value, claim_raw, next_idx) = match resolve_half_scale(tokens, idx + 1) {
                 Some((scale, scale_raw, end)) => (
@@ -583,11 +827,21 @@ fn fold_word(
                     idx + 1,
                 ),
             };
-            acc.emit_standalone(value, &claim_raw, scan);
+            acc.emit_standalone(value, &claim_raw, scan, tokens.get(next_idx));
             return next_idx;
         }
-        WordNumber::Double => acc.emit_standalone(NumericValue::from_u128(2, negative), raw, scan),
-        WordNumber::Triple => acc.emit_standalone(NumericValue::from_u128(3, negative), raw, scan),
+        WordNumber::Double => acc.emit_standalone(
+            NumericValue::from_u128(2, negative),
+            raw,
+            scan,
+            tokens.get(idx + 1),
+        ),
+        WordNumber::Triple => acc.emit_standalone(
+            NumericValue::from_u128(3, negative),
+            raw,
+            scan,
+            tokens.get(idx + 1),
+        ),
     }
     idx + 1
 }
@@ -928,5 +1182,88 @@ mod tests {
             assert!(s.styled_words.is_empty(), "styled: {honest}");
             assert!(s.lookalike_numbers.is_empty(), "lookalike: {honest}");
         }
+    }
+
+    #[test]
+    fn n3_n4_n6_n7_spaced_scales_glued_words_dot_thousands_and_units() {
+        let cases: &[(&str, &[&str])] = &[
+            ("minus $5m", &["-5000000"]),
+            ("negative $5m", &["-5000000"]),
+            ("Profit: $5,000,000 in 2026.", &["5000000", "2026"]),
+            ("10 k teams", &["10000"]),
+            ("10 K teams", &["10000"]),
+            ("ten k teams", &["10000"]),
+            ("10 bn teams", &["10000000000"]),
+            ("10 mn teams", &["10000000"]),
+            ("10 tn teams", &["10000000000000"]),
+            ("10kk teams", &["10000000"]),
+            ("10 m", &["10"]),
+            ("k-means and vitamin K", &[]),
+            ("10 lakh teams", &["1000000"]),
+            ("10 crore teams", &["100000000"]),
+            ("tenlakhs", &["1000000"]),
+            ("twocrores", &["20000000"]),
+            ("1.234", &["1.234"]),
+            ("fivehundred teams", &["500"]),
+            ("twothousand users", &["2000"]),
+            ("twentyfive tests", &["25"]),
+            ("twentyfive k teams", &["25000"]),
+            ("minus twentyfive k teams", &["-25000"]),
+            ("fivehundred thousand", &["500000"]),
+            ("minus fivehundred", &["-500"]),
+            ("someone everyone money stone", &[]),
+        ];
+        for (input, expected) in cases {
+            assert_eq!(values_as_strings(input), *expected, "input: {input}");
+        }
+        let dot_ten = scan_numbers("10.000 teams");
+        assert_eq!(dot_ten.ambiguous_dot_thousands, vec!["10.000"]);
+        assert!(dot_ten.values.is_empty());
+        let dot_million = scan_numbers("1.000.000 teams");
+        assert_eq!(dot_million.ambiguous_dot_thousands, vec!["1.000.000"]);
+        assert!(dot_million.values.is_empty());
+        let dot_mixed = scan_numbers("1.234.000 teams");
+        assert_eq!(dot_mixed.ambiguous_dot_thousands, vec!["1.234.000"]);
+        assert!(dot_mixed.values.is_empty());
+        assert!(scan_numbers("1.234 teams")
+            .ambiguous_dot_thousands
+            .is_empty());
+        let dot_neg = scan_numbers("minus 10.000 teams");
+        assert_eq!(dot_neg.ambiguous_dot_thousands, vec!["10.000"]);
+        assert!(dot_neg.values.is_empty());
+        assert!(scan_numbers("14.00 and 0.50 and 0.000")
+            .ambiguous_dot_thousands
+            .is_empty());
+
+        let mins = scan_numbers("Builds take 14 minutes.");
+        assert_eq!(mins.values[0].unit.as_deref(), Some("minute"));
+        assert_eq!(mins.values[0].unit_raw.as_deref(), Some("minutes"));
+        assert_eq!(
+            scan_numbers("5%").values[0].unit.as_deref(),
+            Some("percent")
+        );
+        assert_eq!(
+            scan_numbers("$5m").values[0].unit.as_deref(),
+            Some("dollar")
+        );
+        assert_eq!(
+            scan_numbers("5 million dollars").values[0].unit.as_deref(),
+            Some("dollar")
+        );
+        assert_eq!(
+            scan_numbers("10 GiB").values[0].unit.as_deref(),
+            Some("GiB")
+        );
+        assert_eq!(scan_numbers("10 GB").values[0].unit.as_deref(), Some("GB"));
+        assert_eq!(scan_numbers("10 Gb").values[0].unit.as_deref(), Some("Gb"));
+        assert_eq!(scan_numbers("10 gb").values[0].unit.as_deref(), Some("gb"));
+        assert_eq!(
+            scan_numbers("10 m").values[0].unit.as_deref(),
+            Some("metre")
+        );
+        assert_eq!(
+            scan_numbers("10 meters").values[0].unit.as_deref(),
+            Some("metre")
+        );
     }
 }

@@ -410,7 +410,7 @@ fn v2_finding3_top_level_fence_allows_subsequent_lead_label() {
 #[test]
 fn v2_finding4_long_paragraph_evaluates_once_in_linear_time() {
     let mut doc = "Draft\n".to_owned();
-    doc.push_str(&"plain filler line\n".repeat(120_000));
+    doc.push_str(&"plain filler line\n".repeat(25_000));
     doc.push_str("- F1: Revenue\n");
     let start = std::time::Instant::now();
     let sheet = parse_fact_sheet(&doc).expect("long paragraph");

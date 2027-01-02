@@ -1,6 +1,7 @@
 //! Native Rust helper subcommands for Coco skills (`wcag-contrast`, etc.).
 #![forbid(unsafe_code)]
 
+pub mod external_pr_triage;
 pub mod publish_safety_check;
 pub mod wcag_contrast;
 

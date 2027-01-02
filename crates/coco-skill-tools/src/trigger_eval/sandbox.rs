@@ -10,6 +10,8 @@
 //! - **Ownership and POSIX mode are checked; extended ACLs are not:** only the owner or root can
 //!   add an ACL, so a grant to another user is the owner's own decision and is trusted like the
 //!   owner's own programs. Do not run this on paths where such grants exist.
+//! - **File mode on copy:** copied files are written with mode `0600` (execute bits are not
+//!   preserved or included in the integrity hash).
 //!
 //! Before allocating a scratch directory, the resolved temporary base directory and all of its
 //! ancestors up to `/` are verified to be non-symlink directories that are either private
@@ -33,6 +35,8 @@ pub const MAX_SKILL_FILE_BYTES: usize = 1_048_576;
 pub const MAX_SKILL_TOTAL_BYTES: usize = 8 * 1024 * 1024;
 /// Maximum permitted directory/file entries inside a skill tree.
 pub const MAX_SKILL_ENTRIES: usize = 256;
+/// Maximum permitted subdirectory nesting depth inside a skill tree.
+pub const MAX_SKILL_DEPTH: usize = 32;
 
 const RANDOM_BYTES_LEN: usize = 16;
 const TEMP_DIR_ATTEMPTS: usize = 32;
@@ -399,7 +403,7 @@ fn verify_non_replaceable_dir_meta(
         let sticky_ok = allow_sticky && (mode & 0o1000) != 0 && meta.uid() == 0;
         if (mode & 0o022) != 0 && !sticky_ok {
             return Err(format!(
-                "refusing unsafe group/world-writable {label}: {}",
+                "refusing unsafe group/world-writable {label}: {} (remove group/other write permissions, e.g. chmod go-w on this directory)",
                 path.display()
             ));
         }
@@ -563,6 +567,7 @@ fn walk_skill_tree(source_dir: &Path, dest_dir: Option<&Path>) -> Result<String,
         &canonical_root,
         dest_dir,
         "",
+        0,
         &mut manifest,
         &mut budget,
         &mut saw_skill_md,
@@ -580,6 +585,7 @@ fn walk_skill_dir(
     canonical_root: &Path,
     dest_dir: Option<&Path>,
     rel_prefix: &str,
+    depth: usize,
     manifest: &mut Vec<u8>,
     budget: &mut WalkBudget,
     saw_skill_md: &mut bool,
@@ -616,6 +622,12 @@ fn walk_skill_dir(
         }
         let next_dest = dest_dir.map(|dir| dir.join(&name));
         if entry_meta.is_dir() {
+            if depth >= MAX_SKILL_DEPTH {
+                return Err(format!(
+                    "skill tree exceeds max depth of {MAX_SKILL_DEPTH}: {}",
+                    src_path.display()
+                ));
+            }
             let canonical_sub = canon(&src_path)?;
             if !canonical_sub.starts_with(canonical_root) {
                 return Err(format!("path escapes skill root: {}", src_path.display()));
@@ -630,6 +642,7 @@ fn walk_skill_dir(
                 canonical_root,
                 next_dest.as_deref(),
                 &rel,
+                depth + 1,
                 manifest,
                 budget,
                 saw_skill_md,
@@ -693,7 +706,7 @@ fn read_regular_nofollow(path: &Path, max_bytes: usize, euid: u32) -> Result<Vec
         check_trusted_owner(opened_meta.uid(), euid, path, "skill file")?;
         if (opened_meta.mode() & 0o022) != 0 {
             return Err(format!(
-                "skill file {} must not be group- or world-writable (mode {:04o})",
+                "skill file {} must not be group- or world-writable (mode {:04o}; remove group/other write permissions, e.g. chmod go-w on this file)",
                 path.display(),
                 opened_meta.mode() & 0o7777
             ));
@@ -1009,5 +1022,58 @@ mod tests {
         err_has(read_regular_nofollow(&fifo, 1024, euid), "not a regular");
         err_has(read_regular_nofollow(&link, 1024, euid), "nofollow open");
         err_has(write_private_nofollow(&link, b"no"), "nofollow create");
+    }
+
+    #[test]
+    fn d1_depth_limit_accepts_32_refuses_33_and_d2_suggests_chmod() {
+        let fixture = TestDir::new("d1-depth");
+        let base = fixture.0.join("tmp-base");
+        create_private_dir(&base).unwrap();
+
+        let make_nested = |name: &str, levels: usize| -> PathBuf {
+            let root = make_skill(&fixture.0, name, b"---\nname: deep\n---\n");
+            let mut cur = root.clone();
+            for i in 0..levels {
+                cur = cur.join(format!("d{i}"));
+                create_private_dir(&cur).unwrap();
+            }
+            write_private_file(&cur.join("leaf.txt"), b"ok");
+            root
+        };
+
+        let ok32 = make_nested("deep32", 32);
+        let ws32 =
+            ScratchWorkspace::create_in(Some(&base), &ok32, "deep").expect("32 levels accepted");
+        ws32.verify_after(&ok32).unwrap();
+        drop(ws32);
+        assert_eq!(fs::read_dir(&base).unwrap().count(), 0);
+
+        let bad33 = make_nested("deep33", 33);
+        err_has(
+            ScratchWorkspace::create_in(Some(&base), &bad33, "deep"),
+            "max depth",
+        );
+        assert_eq!(
+            fs::read_dir(&base).unwrap().count(),
+            0,
+            "failed 33-level create must leave no scratch dir behind"
+        );
+
+        #[cfg(unix)]
+        {
+            let wm = make_skill(&fixture.0, "d2-wm", b"---\nname: wm\n---\n");
+            chmod(&wm.join("SKILL.md"), 0o664);
+            err_has(
+                ScratchWorkspace::create_in(Some(&base), &wm, "wm"),
+                "chmod go-w",
+            );
+            chmod(&wm.join("SKILL.md"), 0o600);
+            chmod(&wm, 0o775);
+            err_has(
+                ScratchWorkspace::create_in(Some(&base), &wm, "wm"),
+                "chmod go-w",
+            );
+            chmod(&wm, 0o700);
+        }
     }
 }

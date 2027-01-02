@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
+use std::time::{Duration, Instant};
 
 use coco_core::json::{parse_json, MAX_CLI_JSON_BYTES};
 use coco_skill_tools::run_budget::sha256_hex;
@@ -803,4 +804,572 @@ fn stub_runner_fails_closed_if_source_skill_mutates_during_eval() {
         "unexpected stderr: {}",
         output.stderr
     );
+}
+
+struct PidFileGuard {
+    pid_file: PathBuf,
+}
+
+impl Drop for PidFileGuard {
+    fn drop(&mut self) {
+        if let Ok(text) = fs::read_to_string(&self.pid_file) {
+            let pid = text.trim();
+            if !pid.is_empty() && pid.bytes().all(|byte| byte.is_ascii_digit()) {
+                let _ = Command::new("kill").args(["-9", pid]).output();
+            }
+        }
+    }
+}
+
+fn write_executable_script(dir: &Path, name: &str, body: &str) -> PathBuf {
+    let script_path = dir.join(name);
+    fs::write(&script_path, body.as_bytes()).expect("failed to write executable script");
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mut perms = fs::metadata(&script_path)
+            .expect("script metadata")
+            .permissions();
+        perms.set_mode(0o755);
+        fs::set_permissions(&script_path, perms).expect("failed to chmod script");
+    }
+    script_path
+}
+
+fn is_forbidden_display_char(ch: char) -> bool {
+    let code = ch as u32;
+    matches!(
+        code,
+        0x0000..=0x001F
+            | 0x007F..=0x009F
+            | 0x00AD
+            | 0x061C
+            | 0x180E
+            | 0x200B..=0x200F
+            | 0x202A..=0x202E
+            | 0x2060..=0x2069
+            | 0x3164
+            | 0xFEFF
+            | 0xE0000..=0xE007F
+            | 0xE0100..=0xE01EF
+    )
+}
+
+fn assert_no_forbidden_display_chars(text: &str, label: &str, allow_newline: bool) {
+    assert!(
+        !text.as_bytes().contains(&0x1B),
+        "{label} leaked raw ESC byte 0x1B: {text:?}"
+    );
+    for ch in text.chars() {
+        if allow_newline && ch == '\n' {
+            continue;
+        }
+        assert!(
+            !is_forbidden_display_char(ch),
+            "{label} leaked forbidden char U+{:04X}: {text:?}",
+            ch as u32
+        );
+    }
+}
+
+#[test]
+fn escapes_control_invisible_bidi_tag_and_markdown_chars_in_rendered_outputs() {
+    let temp = TempDirGuard::new("escape-display");
+    let (skill_dir, skill_hash) = temp.write_skill("sample-skill", "Body.");
+    let cases_json = r#"[
+  {
+    "id": "T\u001b[31m1\u200b\udb40\udc41|x`y",
+    "prompt": "run\u0000\u000a\u000d\u001b[31m\u007f\u0085\u009f\u00ad\u061c\u180e\u200b\u200f\u202a\u202e\u2060\u2069\u3164\ufeff\udb40\udc41\udb40\udd00|a`b",
+    "should_fire": true
+  },
+  {
+    "id": "N1",
+    "prompt": "plain negative",
+    "should_fire": false
+  }
+]"#;
+    let cases_path = temp.write_cases(cases_json);
+    let out_dir = temp.path().join("artifacts");
+    let expected_raw_prompt = "run\u{0000}\n\r\u{001B}[31m\u{007F}\u{0085}\u{009F}\u{00AD}\u{061C}\u{180E}\u{200B}\u{200F}\u{202A}\u{202E}\u{2060}\u{2069}\u{3164}\u{FEFF}\u{E0041}\u{E0100}|a`b";
+
+    let mut outcomes = BTreeMap::new();
+    outcomes.insert(
+        expected_raw_prompt.to_owned(),
+        vec![Ok(StreamOutput {
+            exit_code: 0,
+            stdout: skill_fire_stream("sample-skill"),
+        })],
+    );
+    outcomes.insert(
+        "plain negative".to_owned(),
+        vec![Ok(StreamOutput {
+            exit_code: 0,
+            stdout: skill_no_fire_stream("sample-skill"),
+        })],
+    );
+
+    let dirty_version = "claude\x1b[31m-1.0\u{200B}\u{202E}\u{E0041}`bad`";
+    let runner = StubPromptRunner::new(dirty_version, "sample-skill", &skill_hash, outcomes);
+    let config = TriggerEvalConfig {
+        skill_path: skill_dir,
+        cases_path,
+        runs: 1,
+        timeout_secs: 60,
+        claude_bin: PathBuf::from("claude"),
+        out_dir: Some(out_dir.clone()),
+        yes: true,
+        allow_live_provider: false,
+    };
+
+    let output = run_with_runner(&config, &runner);
+    assert_eq!(output.exit_code, 0, "stderr: {}", output.stderr);
+    assert_eq!(
+        runner.call_count(),
+        2,
+        "runner must receive the unescaped original prompt"
+    );
+
+    assert_no_forbidden_display_chars(&output.stdout, "stdout", true);
+    assert_no_forbidden_display_chars(&output.stderr, "stderr", true);
+    assert!(output.stdout.contains("<U+001B>"));
+    assert!(output.stdout.contains("<U+200B>"));
+    assert!(output.stdout.contains("<U+202E>"));
+    assert!(output.stdout.contains("<U+E0041>"));
+
+    let report = fs::read_to_string(out_dir.join("trigger-report.md")).expect("read report MD");
+    assert_no_forbidden_display_chars(&report, "trigger-report.md", true);
+    assert!(report.contains("<U+001B>"));
+    assert!(report.contains("<U+200B>"));
+    assert!(report.contains("<U+E0041>"));
+    assert!(report.contains("<U+E0100>"));
+    assert!(
+        report.contains("T<U+001B>[31m1<U+200B><U+E0041>\\|x\\`y"),
+        "expected escaped markdown table id cell, got:\n{report}"
+    );
+    assert!(
+        report.contains("\\|a\\`b"),
+        "expected escaped markdown table prompt cell, got:\n{report}"
+    );
+    assert!(
+        report.contains("`` claude<U+001B>[31m-1.0<U+200B><U+202E><U+E0041>`bad` ``"),
+        "expected fenced inline code for cli_version containing backticks, got:\n{report}"
+    );
+
+    let json_bytes = fs::read(out_dir.join("trigger-results.json")).expect("read results JSON");
+    let json_text = String::from_utf8(json_bytes.clone()).expect("valid UTF-8 results JSON");
+    assert_no_forbidden_display_chars(&json_text, "trigger-results.json", false);
+    assert!(json_text.contains("<U+001B>"));
+    assert!(json_text.contains("<U+200B>"));
+    assert!(json_text.contains("<U+E0041>"));
+    assert!(json_text.contains("<U+E0100>"));
+    assert!(!json_text.contains("\\u001b"));
+    assert!(!json_text.contains("\\u001B"));
+    let parsed = parse_json(&json_bytes, MAX_CLI_JSON_BYTES).expect("valid JSON");
+    let root = parsed.as_object().expect("JSON object root");
+    let parsed_version = root["cli_version"].as_str().expect("cli_version string");
+    assert_no_forbidden_display_chars(parsed_version, "json cli_version", false);
+    let parsed_cases = root["cases"].as_array().expect("cases array");
+    let first_case = parsed_cases[0].as_object().expect("first case object");
+    assert_no_forbidden_display_chars(
+        first_case["id"].as_str().expect("case id"),
+        "json case id",
+        false,
+    );
+    assert_no_forbidden_display_chars(
+        first_case["prompt"].as_str().expect("case prompt"),
+        "json case prompt",
+        false,
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn cli_escapes_control_and_invisible_chars_in_version_and_stderr() {
+    let temp = TempDirGuard::new("cli-escape");
+    let (skill_dir, _skill_hash) = temp.write_skill("sample-skill", "Body.");
+    let cases_path = temp.write_cases(
+        r#"[
+  {"id": "T1", "prompt": "trigger me", "should_fire": true}
+]"#,
+    );
+    let out_dir = temp.path().join("artifacts");
+
+    let bad_flag = "--bad\x1b[31m\u{200B}\u{E0041}";
+    let err_out = Command::new(BIN_PATH)
+        .args(["trigger-eval", bad_flag])
+        .output()
+        .expect("run unknown option");
+    assert_eq!(exit_code(&err_out), 2);
+    let err_stderr = stderr_text(&err_out);
+    assert_no_forbidden_display_chars(&err_stderr, "unknown option stderr", true);
+    assert!(err_stderr.contains("<U+001B>"));
+    assert!(err_stderr.contains("<U+200B>"));
+    assert!(err_stderr.contains("<U+E0041>"));
+
+    let dup_cases = temp.path().join("dup-cases.json");
+    fs::write(
+        &dup_cases,
+        br#"[{"id":"a\u001b[31m\u200b","prompt":"x","should_fire":true},{"id":"a\u001b[31m\u200b","prompt":"y","should_fire":false}]"#,
+    )
+    .expect("write dup cases");
+    let dup_out = Command::new(BIN_PATH)
+        .args(["trigger-eval", "--skill"])
+        .arg(&skill_dir)
+        .arg("--cases")
+        .arg(&dup_cases)
+        .output()
+        .expect("run dup cases");
+    assert_eq!(exit_code(&dup_out), 2);
+    let dup_stderr = stderr_text(&dup_out);
+    assert_no_forbidden_display_chars(&dup_stderr, "dup case stderr", true);
+    assert!(dup_stderr.contains("<U+001B>"));
+    assert!(dup_stderr.contains("<U+200B>"));
+
+    let fake_bin = write_executable_script(
+        temp.path(),
+        "fake-claude-escape.sh",
+        "#!/bin/sh\n\
+if [ \"$1\" = \"--version\" ]; then\n\
+  printf 'claude\\033[31m\\342\\200\\213\\363\\240\\201\\201 1.0\\n'\n\
+  exit 0\n\
+fi\n\
+printf '%s\\n' '{\"type\":\"assistant\",\"message\":{\"content\":[{\"type\":\"tool_use\",\"name\":\"Skill\",\"input\":{\"skill\":\"sample-skill\"}}]}}'\n\
+exit 0\n",
+    );
+    let live_out = Command::new(BIN_PATH)
+        .args(["trigger-eval", "--skill"])
+        .arg(&skill_dir)
+        .arg("--cases")
+        .arg(&cases_path)
+        .arg("--claude-bin")
+        .arg(&fake_bin)
+        .arg("--out-dir")
+        .arg(&out_dir)
+        .args(["--runs", "1", "--yes", "--allow-live-provider"])
+        .output()
+        .expect("run fake claude escape");
+    assert_eq!(exit_code(&live_out), 0, "stderr: {}", stderr_text(&live_out));
+    let out_stdout = stdout_text(&live_out);
+    assert_no_forbidden_display_chars(&out_stdout, "cli stdout", true);
+    assert!(out_stdout.contains("<U+001B>"));
+    assert!(out_stdout.contains("<U+200B>"));
+    assert!(out_stdout.contains("<U+E0041>"));
+
+    let report = fs::read_to_string(out_dir.join("trigger-report.md")).expect("read report MD");
+    assert_no_forbidden_display_chars(&report, "cli report MD", true);
+    let json_text =
+        fs::read_to_string(out_dir.join("trigger-results.json")).expect("read results JSON");
+    assert_no_forbidden_display_chars(&json_text, "cli results JSON", false);
+}
+
+#[cfg(unix)]
+#[test]
+fn cli_does_not_hang_when_grandchild_holds_stdout_after_exit() {
+    let temp = TempDirGuard::new("pipe-drain-exit");
+    let (skill_dir, _skill_hash) = temp.write_skill("sample-skill", "Body.");
+    let cases_path = temp.write_cases(
+        r#"[
+  {"id": "T1", "prompt": "trigger me", "should_fire": true}
+]"#,
+    );
+    let out_dir = temp.path().join("artifacts");
+    let pid_file = temp.path().join("grandchild-exit.pid");
+    let _pid_guard = PidFileGuard {
+        pid_file: pid_file.clone(),
+    };
+
+    let script = format!(
+        "#!/bin/sh\n\
+if [ \"$1\" = \"--version\" ]; then\n\
+  echo 'fake-claude 1.0'\n\
+  exit 0\n\
+fi\n\
+sleep 10 &\n\
+echo $! > \"{}\"\n\
+printf '%s\\n' '{{\"type\":\"assistant\",\"message\":{{\"content\":[{{\"type\":\"tool_use\",\"name\":\"Skill\",\"input\":{{\"skill\":\"sample-skill\"}}}}]}}}}'\n\
+exit 0\n",
+        pid_file.display()
+    );
+    let fake_bin = write_executable_script(temp.path(), "fake-grandchild-exit.sh", &script);
+
+    let start = Instant::now();
+    let output = Command::new(BIN_PATH)
+        .args(["trigger-eval", "--skill"])
+        .arg(&skill_dir)
+        .arg("--cases")
+        .arg(&cases_path)
+        .arg("--claude-bin")
+        .arg(&fake_bin)
+        .arg("--out-dir")
+        .arg(&out_dir)
+        .args(["--runs", "1", "--timeout-secs", "2", "--yes", "--allow-live-provider"])
+        .output()
+        .expect("run grandchild exit test");
+    let elapsed = start.elapsed();
+
+    assert!(
+        elapsed < Duration::from_secs(6),
+        "expected bounded pipe drain well under 10s grandchild sleep, took {elapsed:?}"
+    );
+    assert_eq!(exit_code(&output), 1, "stderr: {}", stderr_text(&output));
+    let json_bytes = fs::read(out_dir.join("trigger-results.json")).expect("read results JSON");
+    let parsed = parse_json(&json_bytes, MAX_CLI_JSON_BYTES).expect("valid JSON");
+    let root = parsed.as_object().expect("JSON root object");
+    assert_eq!(root["errored_runs"].as_u64(), Some(1));
+    assert_eq!(root["verdict"].as_str(), Some("UNMEASURED / FAILED"));
+}
+
+#[cfg(unix)]
+#[test]
+fn cli_does_not_hang_when_grandchild_holds_stdout_after_timeout() {
+    let temp = TempDirGuard::new("pipe-drain-timeout");
+    let (skill_dir, _skill_hash) = temp.write_skill("sample-skill", "Body.");
+    let cases_path = temp.write_cases(
+        r#"[
+  {"id": "T1", "prompt": "trigger me", "should_fire": true}
+]"#,
+    );
+    let out_dir = temp.path().join("artifacts");
+    let pid_file = temp.path().join("grandchild-timeout.pid");
+    let _pid_guard = PidFileGuard {
+        pid_file: pid_file.clone(),
+    };
+
+    let script = format!(
+        "#!/bin/sh\n\
+if [ \"$1\" = \"--version\" ]; then\n\
+  echo 'fake-claude 1.0'\n\
+  exit 0\n\
+fi\n\
+sleep 10 &\n\
+echo $! > \"{}\"\n\
+exec sleep 10\n",
+        pid_file.display()
+    );
+    let fake_bin = write_executable_script(temp.path(), "fake-grandchild-timeout.sh", &script);
+
+    let start = Instant::now();
+    let output = Command::new(BIN_PATH)
+        .args(["trigger-eval", "--skill"])
+        .arg(&skill_dir)
+        .arg("--cases")
+        .arg(&cases_path)
+        .arg("--claude-bin")
+        .arg(&fake_bin)
+        .arg("--out-dir")
+        .arg(&out_dir)
+        .args(["--runs", "1", "--timeout-secs", "1", "--yes", "--allow-live-provider"])
+        .output()
+        .expect("run grandchild timeout test");
+    let elapsed = start.elapsed();
+
+    assert!(
+        elapsed < Duration::from_secs(5),
+        "expected timed-out child with grandchild pipe to return promptly, took {elapsed:?}"
+    );
+    assert_eq!(exit_code(&output), 1, "stderr: {}", stderr_text(&output));
+    let json_bytes = fs::read(out_dir.join("trigger-results.json")).expect("read results JSON");
+    let parsed = parse_json(&json_bytes, MAX_CLI_JSON_BYTES).expect("valid JSON");
+    let root = parsed.as_object().expect("JSON root object");
+    assert_eq!(root["errored_runs"].as_u64(), Some(1));
+    assert_eq!(root["verdict"].as_str(), Some("UNMEASURED / FAILED"));
+}
+
+#[cfg(unix)]
+#[test]
+fn cli_does_not_hang_when_version_grandchild_holds_stdout() {
+    let temp = TempDirGuard::new("pipe-drain-version");
+    let (skill_dir, _skill_hash) = temp.write_skill("sample-skill", "Body.");
+    let cases_path = temp.write_cases(
+        r#"[
+  {"id": "T1", "prompt": "trigger me", "should_fire": true}
+]"#,
+    );
+    let pid_file = temp.path().join("grandchild-version.pid");
+    let _pid_guard = PidFileGuard {
+        pid_file: pid_file.clone(),
+    };
+
+    let script = format!(
+        "#!/bin/sh\n\
+sleep 10 &\n\
+echo $! > \"{}\"\n\
+echo 'fake-claude 1.0'\n\
+exit 0\n",
+        pid_file.display()
+    );
+    let fake_bin = write_executable_script(temp.path(), "fake-grandchild-version.sh", &script);
+
+    let start = Instant::now();
+    let output = Command::new(BIN_PATH)
+        .args(["trigger-eval", "--skill"])
+        .arg(&skill_dir)
+        .arg("--cases")
+        .arg(&cases_path)
+        .arg("--claude-bin")
+        .arg(&fake_bin)
+        .args(["--runs", "1", "--timeout-secs", "2", "--yes", "--allow-live-provider"])
+        .output()
+        .expect("run grandchild version test");
+    let elapsed = start.elapsed();
+
+    assert!(
+        elapsed < Duration::from_secs(6),
+        "expected bounded version pipe drain well under 10s grandchild sleep, took {elapsed:?}"
+    );
+    assert_eq!(exit_code(&output), 1, "stderr: {}", stderr_text(&output));
+}
+
+#[test]
+fn cli_handles_missing_folder_bad_bytes_huge_input_and_killed_program() {
+    let temp = TempDirGuard::new("adversarial-basics");
+    let (skill_dir, _skill_hash) = temp.write_skill("sample-skill", "Body.");
+    let valid_cases = temp.write_cases(
+        r#"[
+  {"id": "T1", "prompt": "trigger me", "should_fire": true}
+]"#,
+    );
+
+    // Missing folder (--skill /nonexistent)
+    let missing_skill = temp.path().join("does-not-exist");
+    let missing_out = Command::new(BIN_PATH)
+        .args(["trigger-eval", "--skill"])
+        .arg(&missing_skill)
+        .arg("--cases")
+        .arg(&valid_cases)
+        .output()
+        .expect("run missing skill");
+    assert_eq!(exit_code(&missing_out), 1);
+    assert!(!stderr_text(&missing_out).is_empty());
+
+    // Bad bytes: invalid UTF-8 SKILL.md
+    let bad_utf8_skill_dir = temp.path().join("bad-utf8-skill");
+    fs::create_dir_all(&bad_utf8_skill_dir).expect("create bad utf8 skill dir");
+    fs::write(bad_utf8_skill_dir.join("SKILL.md"), [0xFF, 0xFE, 0x80])
+        .expect("write bad utf8 SKILL.md");
+    let bad_skill_out = Command::new(BIN_PATH)
+        .args(["trigger-eval", "--skill"])
+        .arg(&bad_utf8_skill_dir)
+        .arg("--cases")
+        .arg(&valid_cases)
+        .output()
+        .expect("run bad utf8 skill");
+    assert_eq!(exit_code(&bad_skill_out), 1);
+    assert!(
+        stderr_text(&bad_skill_out).contains("UTF-8"),
+        "stderr: {}",
+        stderr_text(&bad_skill_out)
+    );
+
+    // Bad bytes: invalid UTF-8 cases.json
+    let bad_utf8_cases = temp.path().join("bad-utf8-cases.json");
+    fs::write(&bad_utf8_cases, [b'[', 0xFF, b']']).expect("write bad utf8 cases.json");
+    let bad_cases_out = Command::new(BIN_PATH)
+        .args(["trigger-eval", "--skill"])
+        .arg(&skill_dir)
+        .arg("--cases")
+        .arg(&bad_utf8_cases)
+        .output()
+        .expect("run bad utf8 cases");
+    assert_eq!(exit_code(&bad_cases_out), 2);
+    assert!(
+        stderr_text(&bad_cases_out).contains("UTF-8"),
+        "stderr: {}",
+        stderr_text(&bad_cases_out)
+    );
+
+    // Huge input: cases.json > MAX_CLI_JSON_BYTES
+    let huge_cases = temp.path().join("huge-cases.json");
+    let mut huge_bytes = Vec::with_capacity(MAX_CLI_JSON_BYTES + 1);
+    huge_bytes.push(b'[');
+    huge_bytes.resize(MAX_CLI_JSON_BYTES + 1, b' ');
+    fs::write(&huge_cases, &huge_bytes).expect("write huge cases.json");
+    let huge_cases_out = Command::new(BIN_PATH)
+        .args(["trigger-eval", "--skill"])
+        .arg(&skill_dir)
+        .arg("--cases")
+        .arg(&huge_cases)
+        .output()
+        .expect("run huge cases");
+    assert_eq!(exit_code(&huge_cases_out), 2);
+    assert!(
+        stderr_text(&huge_cases_out).contains("exceeds limit"),
+        "stderr: {}",
+        stderr_text(&huge_cases_out)
+    );
+
+    #[cfg(unix)]
+    {
+        // Huge input: stream-json stdout > MAX_CLI_JSON_BYTES
+        let huge_stream_file = temp.path().join("huge-stream.jsonl");
+        let padding = "x".repeat(MAX_CLI_JSON_BYTES + 1024);
+        let huge_stream = format!("{{\"type\":\"assistant\",\"text\":\"{padding}\"}}\n");
+        fs::write(&huge_stream_file, huge_stream.as_bytes()).expect("write huge stream file");
+        let huge_out_dir = temp.path().join("huge-artifacts");
+        let huge_bin = write_executable_script(
+            temp.path(),
+            "fake-huge-stdout.sh",
+            &format!(
+                "#!/bin/sh\nif [ \"$1\" = \"--version\" ]; then echo 'fake 1.0'; exit 0; fi\ncat \"{}\"\nexit 0\n",
+                huge_stream_file.display()
+            ),
+        );
+        let huge_stdout_out = Command::new(BIN_PATH)
+            .args(["trigger-eval", "--skill"])
+            .arg(&skill_dir)
+            .arg("--cases")
+            .arg(&valid_cases)
+            .arg("--claude-bin")
+            .arg(&huge_bin)
+            .arg("--out-dir")
+            .arg(&huge_out_dir)
+            .args(["--runs", "1", "--yes", "--allow-live-provider"])
+            .output()
+            .expect("run huge stdout");
+        assert_eq!(exit_code(&huge_stdout_out), 1);
+        let parsed = parse_json(
+            &fs::read(huge_out_dir.join("trigger-results.json")).expect("read huge JSON"),
+            MAX_CLI_JSON_BYTES,
+        )
+        .expect("valid huge JSON");
+        assert_eq!(parsed.as_object().unwrap()["errored_runs"].as_u64(), Some(1));
+        assert_eq!(
+            parsed.as_object().unwrap()["verdict"].as_str(),
+            Some("UNMEASURED / FAILED")
+        );
+
+        // Killed program (self-terminated by SIGTERM)
+        let killed_out_dir = temp.path().join("killed-artifacts");
+        let killed_bin = write_executable_script(
+            temp.path(),
+            "fake-killed.sh",
+            "#!/bin/sh\nif [ \"$1\" = \"--version\" ]; then echo 'fake 1.0'; exit 0; fi\nkill -TERM $$\n",
+        );
+        let killed_out = Command::new(BIN_PATH)
+            .args(["trigger-eval", "--skill"])
+            .arg(&skill_dir)
+            .arg("--cases")
+            .arg(&valid_cases)
+            .arg("--claude-bin")
+            .arg(&killed_bin)
+            .arg("--out-dir")
+            .arg(&killed_out_dir)
+            .args(["--runs", "1", "--yes", "--allow-live-provider"])
+            .output()
+            .expect("run killed program");
+        assert_eq!(exit_code(&killed_out), 1);
+        let parsed_killed = parse_json(
+            &fs::read(killed_out_dir.join("trigger-results.json")).expect("read killed JSON"),
+            MAX_CLI_JSON_BYTES,
+        )
+        .expect("valid killed JSON");
+        assert_eq!(
+            parsed_killed.as_object().unwrap()["errored_runs"].as_u64(),
+            Some(1)
+        );
+        assert_eq!(
+            parsed_killed.as_object().unwrap()["verdict"].as_str(),
+            Some("UNMEASURED / FAILED")
+        );
+    }
 }

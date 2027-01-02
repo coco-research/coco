@@ -11,6 +11,13 @@ on:
       - 'commands/**/*.md'
       - 'systems/**/SKILL.md'
       - 'workflows/**'
+      - 'adapters/*/skills/**/SKILL.md'
+      - 'adapters/*/manifest.json'
+      - 'adapters/*/install.sh'
+      - 'data/vendor-lock.json'
+      - 'scripts/installable-bundles.sh'
+      - '.github/workflows/lint-frontmatter.yml'
+      - 'tests/check-frontmatter-guard.py'
   workflow_dispatch:
 
 permissions:
@@ -44,7 +51,13 @@ jobs:
       - name: Validate frontmatter
         run: |
           python3 <<'PY'
-          import sys, pathlib, re, yaml
+          import codecs, fnmatch, json, os, pathlib, re, shlex, sys, yaml
+
+          ROOT = pathlib.Path(os.environ.get('COCO_LINT_ROOT', '.'))
+          MAX_FRONTMATTER_BYTES = 262_144
+          CLOSING_FENCE_RE = re.compile(rb'(?:^|\r?\n)---(?:\r?\n|\Z)', re.M)
+          DEFAULT_BUNDLES_START_RE = re.compile(r'^DEFAULT_BUNDLES=\(', re.M)
+          SAFE_BUNDLE_RE = re.compile(r'^[A-Za-z0-9][A-Za-z0-9._-]*$')
 
           REQUIRED_FIELDS = ['name', 'description']
           OPTIONAL_DOMAINS = ['foundational', 'pm', 'engineering', 'design', 'ops', 'meta']
@@ -76,21 +89,228 @@ jobs:
           # is genuinely required.
           COMMAND_REQUIRED_FIELDS = ['description']
 
-          errors = []
-          checked = 0
-          seen = set()
-
-          def parse_frontmatter(path):
-              text = path.read_text()
-              if not text.startswith('---'):
-                  return None
-              parts = text.split('---', 2)
-              if len(parts) < 3:
-                  return None
+          # Proven default install scope (scripts/installable-bundles.sh,
+          # scripts/claude_install.py, scripts/link-agents-skills.sh,
+          # adapters/cursor/install.sh):
+          #   1. Shared default namespace: core skills/**/SKILL.md,
+          #      systems/<bundle>/skills/**/SKILL.md for bundle in
+          #      DEFAULT_BUNDLES, and systems/<bundle>/<team>/SKILL.md team
+          #      front doors (currently systems/superintelligence/*/SKILL.md,
+          #      linked under frontmatter `name` into the same skills folder).
+          #   2. Opt-in bundles outside DEFAULT_BUNDLES (systems/reverse-skill/)
+          #      are linted for valid frontmatter but excluded from default
+          #      duplicate-name checks.
+          #   3. Adapter-specific skills (adapters/<adapter>/skills/**/SKILL.md;
+          #      today only adapters/cursor/skills/) install only for that
+          #      adapter, so names must be unique against the shared default
+          #      namespace and within the same adapter, not across different
+          #      adapters.
+          def load_vendor_lock_globs():
+              lock_path = ROOT / 'data' / 'vendor-lock.json'
               try:
-                  return yaml.safe_load(parts[1])
-              except yaml.YAMLError as e:
-                  return {'__yaml_error': str(e)}
+                  rows = json.loads(lock_path.read_text(encoding='utf-8'))
+              except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+                  print(f'ERROR: data/vendor-lock.json unreadable: {exc}')
+                  sys.exit(1)
+              if not isinstance(rows, list):
+                  print('ERROR: data/vendor-lock.json must be a JSON list')
+                  sys.exit(1)
+              globs = []
+              for row in rows:
+                  if not isinstance(row, dict):
+                      print('ERROR: data/vendor-lock.json entries must be JSON objects')
+                      sys.exit(1)
+                  paths = row.get('paths')
+                  if paths is None:
+                      continue
+                  if not isinstance(paths, list) or not all(
+                      isinstance(g, str) and g for g in paths
+                  ):
+                      print('ERROR: data/vendor-lock.json paths must be a list of strings')
+                      sys.exit(1)
+                  globs.extend(paths)
+              return globs
+
+          def extract_default_bundles_body(text):
+              match = DEFAULT_BUNDLES_START_RE.search(text)
+              if not match:
+                  return None
+              i, n, quote, start = match.end(), len(text), None, match.end()
+              while i < n:
+                  ch = text[i]
+                  if quote is None:
+                      if ch == '#':
+                          nl = text.find('\n', i)
+                          if nl == -1:
+                              return None
+                          i = nl + 1
+                          continue
+                      if ch == '\\':
+                          i += 2
+                          continue
+                      if ch in ("'", '"'):
+                          quote = ch
+                      elif ch == ')':
+                          return text[start:i]
+                  elif quote == "'":
+                      if ch == "'":
+                          quote = None
+                  else:
+                      if ch == '\\':
+                          i += 2
+                          continue
+                      if ch == '"':
+                          quote = None
+                  i += 1
+              return None
+
+          def load_default_bundles():
+              bundles_path = ROOT / 'scripts' / 'installable-bundles.sh'
+              try:
+                  text = bundles_path.read_text(encoding='utf-8')
+              except (OSError, UnicodeDecodeError) as exc:
+                  print(f'ERROR: scripts/installable-bundles.sh unreadable: {exc}')
+                  sys.exit(1)
+              body = extract_default_bundles_body(text)
+              if body is None:
+                  print('ERROR: scripts/installable-bundles.sh missing DEFAULT_BUNDLES=(...)')
+                  sys.exit(1)
+              try:
+                  tokens = shlex.split(body, comments=True)
+              except ValueError as exc:
+                  print(f'ERROR: scripts/installable-bundles.sh invalid DEFAULT_BUNDLES: {exc}')
+                  sys.exit(1)
+              if not tokens or not all(SAFE_BUNDLE_RE.match(tok) for tok in tokens):
+                  print('ERROR: scripts/installable-bundles.sh invalid or empty DEFAULT_BUNDLES')
+                  sys.exit(1)
+              return set(tokens)
+
+          VENDOR_LOCK_GLOBS = load_vendor_lock_globs()
+          DEFAULT_BUNDLES = load_default_bundles()
+
+          def rel_path(path):
+              return path.relative_to(ROOT).as_posix()
+
+          def is_vendor_locked(rel):
+              return any(
+                  fnmatch.fnmatchcase(rel, g) or (g.endswith('/**') and rel.startswith(g[:-2]))
+                  for g in VENDOR_LOCK_GLOBS
+              )
+
+          def validate_file_utf8(path):
+              decoder = codecs.getincrementaldecoder('utf-8')()
+              with path.open('rb') as fh:
+                  while True:
+                      chunk = fh.read(65536)
+                      if not chunk:
+                          decoder.decode(b'', final=True)
+                          return
+                      decoder.decode(chunk, final=False)
+
+          def extract_frontmatter(path):
+              # Read just past MAX_FRONTMATTER_BYTES plus delimiter overhead so
+              # a large Markdown body passes while oversized frontmatter fails.
+              read_limit = MAX_FRONTMATTER_BYTES + 16
+              try:
+                  with path.open('rb') as fh:
+                      raw = fh.read(read_limit)
+              except OSError as exc:
+                  return None, f'unreadable file: {exc}'
+              if raw.startswith(b'---\r\n'):
+                  open_end = 5
+              elif raw.startswith(b'---\n'):
+                  open_end = 4
+              else:
+                  return None, 'missing or malformed frontmatter'
+              match = CLOSING_FENCE_RE.search(raw, open_end)
+              if not match:
+                  if len(raw) >= read_limit:
+                      return None, f'frontmatter exceeds {MAX_FRONTMATTER_BYTES} bytes'
+                  return None, 'missing or malformed frontmatter'
+              fm_bytes = raw[open_end:match.start()]
+              if len(fm_bytes) > MAX_FRONTMATTER_BYTES:
+                  return None, f'frontmatter exceeds {MAX_FRONTMATTER_BYTES} bytes'
+              try:
+                  fm_text = fm_bytes.decode('utf-8')
+                  validate_file_utf8(path)
+              except UnicodeDecodeError as exc:
+                  return None, f'invalid UTF-8: {exc}'
+              except OSError as exc:
+                  return None, f'unreadable file: {exc}'
+              return fm_text, None
+
+          def parse_frontmatter(path, kind):
+              fm_text, err = extract_frontmatter(path)
+              if err:
+                  return None, None, [err]
+              loader = None
+              try:
+                  loader = yaml.SafeLoader(fm_text)
+                  root = loader.get_single_node()
+                  if not isinstance(root, yaml.MappingNode):
+                      return None, None, [f'frontmatter is not a YAML mapping ({kind})']
+                  nodes = {}
+                  parse_errors = []
+                  for key_node, val_node in root.value:
+                      if (
+                          not isinstance(key_node, yaml.ScalarNode)
+                          or key_node.tag != 'tag:yaml.org,2002:str'
+                      ):
+                          parse_errors.append(
+                              f'non-string or merge frontmatter key ({kind})'
+                          )
+                          continue
+                      key = key_node.value
+                      if key in nodes:
+                          # Persona files are excluded pending cleanup of one
+                          # pre-existing duplicate key in a separate PR.
+                          if kind in ('skill', 'team skill', 'agent', 'command'):
+                              parse_errors.append(
+                                  f'duplicate frontmatter key "{key}" ({kind})'
+                              )
+                          continue
+                      nodes[key] = val_node
+                  data = loader.construct_document(root)
+                  return data, nodes, parse_errors
+              except (
+                  yaml.YAMLError,
+                  ValueError,
+                  OverflowError,
+                  KeyError,
+                  IndexError,
+                  AttributeError,
+              ) as exc:
+                  return None, None, [f'YAML parse error: {exc}']
+              finally:
+                  if loader is not None:
+                      loader.dispose()
+
+          def is_non_empty_str_node(node):
+              return (
+                  isinstance(node, yaml.ScalarNode)
+                  and node.tag == 'tag:yaml.org,2002:str'
+                  and bool(node.value.strip())
+              )
+
+          def validate_single_line_description(rel, val_node):
+              if (
+                  not isinstance(val_node, yaml.ScalarNode)
+                  or val_node.tag != 'tag:yaml.org,2002:str'
+              ):
+                  errors.append(f'{rel}: description must be a single-line string')
+                  return
+              if not val_node.value.strip():
+                  errors.append(f'{rel}: description must be a non-empty single-line string')
+                  return
+              if (
+                  val_node.style in ('|', '>')
+                  or val_node.value.splitlines() != [val_node.value]
+                  or val_node.start_mark.line != val_node.end_mark.line
+              ):
+                  errors.append(
+                      f'{rel}: first-party skill uses multiline or block-scalar '
+                      'description; use a single-line string'
+                  )
 
           def is_doc_file(path):
               # README.md, INDEX.md, and the shared PROMPT-DEFENSE.md preamble
@@ -100,65 +320,140 @@ jobs:
               # rather than a fixed name list.
               return bool(re.fullmatch(r'[A-Z0-9_-]+', path.stem))
 
+          errors = []
+          checked = 0
+          seen = set()
+          default_skill_names = []
+          adapter_skill_names = []
+
           def check(path, required_fields, kind):
               global checked
               if path in seen:
-                  return None
+                  return None, None
               seen.add(path)
               checked += 1
-              fm = parse_frontmatter(path)
-              if fm is None:
-                  errors.append(f'{path}: missing or malformed frontmatter')
-                  return None
-              if '__yaml_error' in fm:
-                  errors.append(f'{path}: YAML parse error: {fm["__yaml_error"]}')
-                  return None
+              rel = rel_path(path)
+              fm, nodes, parse_errors = parse_frontmatter(path, kind)
+              for err in parse_errors:
+                  errors.append(f'{rel}: {err}')
+              if fm is None or nodes is None:
+                  return None, None
               if not isinstance(fm, dict):
-                  errors.append(f'{path}: frontmatter is not a YAML mapping ({kind})')
-                  return None
+                  errors.append(f'{rel}: frontmatter is not a YAML mapping ({kind})')
+                  return None, None
               for f in required_fields:
-                  if f not in fm:
-                      errors.append(f'{path}: missing required field "{f}" ({kind})')
-              return fm
+                  if f not in nodes:
+                      errors.append(f'{rel}: missing required field "{f}" ({kind})')
+              if 'name' in nodes and kind in ('skill', 'team skill', 'agent'):
+                  if not is_non_empty_str_node(nodes['name']):
+                      errors.append(f'{rel}: field "name" must be a non-empty string ({kind})')
+              return fm, nodes
 
-          # Regular skill files. They live in four structurally different
-          # places (see scripts/build-index.py SKILL_SOURCES); each glob is
-          # recursive so a further-nested skill file, such as the one under
-          # systems/reverse-skill/skills/, is not silently skipped by a
-          # single-star pattern.
-          for pattern in ['skills/**/SKILL.md', 'systems/*/skills/**/SKILL.md',
-                          'adapters/*/skills/**/SKILL.md']:
-              for p in sorted(pathlib.Path('.').glob(pattern)):
-                  fm = check(p, REQUIRED_FIELDS, 'skill')
-                  if not isinstance(fm, dict):
-                      continue
-                  if 'domain' in fm and fm['domain'] not in OPTIONAL_DOMAINS:
-                      errors.append(f'{p}: unknown domain "{fm["domain"]}" (allowed: {OPTIONAL_DOMAINS})')
-                  if 'supports' in fm and isinstance(fm['supports'], list):
-                      for adapter in fm['supports']:
-                          if adapter not in KNOWN_ADAPTERS:
-                              errors.append(f'{p}: unknown adapter "{adapter}" in supports (allowed: {KNOWN_ADAPTERS})')
+          def check_skill(path, *, default_scope=False, adapter=None):
+              fm, nodes = check(path, REQUIRED_FIELDS, 'skill')
+              if not isinstance(fm, dict) or nodes is None:
+                  return
+              rel = rel_path(path)
+              if 'domain' in fm and fm['domain'] not in OPTIONAL_DOMAINS:
+                  errors.append(
+                      f'{rel}: unknown domain "{fm["domain"]}" (allowed: {OPTIONAL_DOMAINS})'
+                  )
+              if 'supports' in fm and isinstance(fm['supports'], list):
+                  for target_adapter in fm['supports']:
+                      if target_adapter not in KNOWN_ADAPTERS:
+                          errors.append(
+                              f'{rel}: unknown adapter "{target_adapter}" in supports '
+                              f'(allowed: {KNOWN_ADAPTERS})'
+                          )
+              if not is_vendor_locked(rel) and 'description' in nodes:
+                  validate_single_line_description(rel, nodes['description'])
+              if 'name' in nodes and is_non_empty_str_node(nodes['name']):
+                  skill_name = nodes['name'].value
+                  if default_scope:
+                      default_skill_names.append((skill_name, rel))
+                  elif adapter is not None:
+                      adapter_skill_names.append((adapter, skill_name, rel))
 
-          # Superintelligence team catalog files:
-          # systems/superintelligence/<team>/SKILL.md.
-          for p in sorted(pathlib.Path('.').glob('systems/superintelligence/*/SKILL.md')):
-              check(p, TEAM_SKILL_REQUIRED_FIELDS, 'team skill')
+          # Regular skill files across the four repository layouts (see
+          # scripts/build-index.py SKILL_SOURCES). Recursive globs prevent
+          # nested skills under systems/reverse-skill/skills/ from being skipped.
+          for p in sorted(ROOT.glob('skills/**/SKILL.md')):
+              check_skill(p, default_scope=True)
+
+          for p in sorted(ROOT.glob('systems/*/skills/**/SKILL.md')):
+              bundle = p.relative_to(ROOT).parts[1]
+              check_skill(p, default_scope=(bundle in DEFAULT_BUNDLES))
+
+          for p in sorted(ROOT.glob('adapters/*/skills/**/SKILL.md')):
+              adapter = p.relative_to(ROOT).parts[1]
+              check_skill(p, adapter=adapter)
+
+          # Team front-door catalog files for default bundles (currently
+          # systems/superintelligence/<team>/SKILL.md).
+          team_paths = set(ROOT.glob('systems/superintelligence/*/SKILL.md'))
+          for bundle in sorted(DEFAULT_BUNDLES):
+              for p in ROOT.glob(f'systems/{bundle}/*/SKILL.md'):
+                  if p.parent.name != 'skills':
+                      team_paths.add(p)
+          for p in sorted(team_paths):
+              fm, nodes = check(p, TEAM_SKILL_REQUIRED_FIELDS, 'team skill')
+              if not isinstance(fm, dict) or nodes is None:
+                  continue
+              rel = rel_path(p)
+              if not is_vendor_locked(rel) and 'description' in nodes:
+                  validate_single_line_description(rel, nodes['description'])
+              bundle = p.relative_to(ROOT).parts[1]
+              if (
+                  bundle in DEFAULT_BUNDLES
+                  and 'name' in nodes
+                  and is_non_empty_str_node(nodes['name'])
+              ):
+                  default_skill_names.append((nodes['name'].value, rel))
+
+          # Check duplicate skill names after all default and team entries are collected.
+          seen_default_names = {}
+          for skill_name, rel in default_skill_names:
+              if skill_name in seen_default_names:
+                  errors.append(
+                      f'duplicate default skill name "{skill_name}" in '
+                      f'{seen_default_names[skill_name]} and {rel}'
+                  )
+              else:
+                  seen_default_names[skill_name] = rel
+
+          seen_adapter_names = {}
+          for adapter, skill_name, rel in adapter_skill_names:
+              per_adapter = seen_adapter_names.setdefault(adapter, {})
+              if skill_name in seen_default_names:
+                  errors.append(
+                      f'duplicate skill name "{skill_name}" in '
+                      f'{seen_default_names[skill_name]} and {rel} (adapter "{adapter}")'
+                  )
+              elif skill_name in per_adapter:
+                  errors.append(
+                      f'duplicate skill name "{skill_name}" in '
+                      f'{per_adapter[skill_name]} and {rel} (adapter "{adapter}")'
+                  )
+              else:
+                  per_adapter[skill_name] = rel
 
           # Persona files: systems/<bundle>/<team>/personas/*.md.
-          for p in sorted(pathlib.Path('.').glob('systems/*/*/personas/*.md')):
+          for p in sorted(ROOT.glob('systems/*/*/personas/*.md')):
               check(p, PERSONA_REQUIRED_FIELDS, 'persona')
 
           # Agent definitions: agents/**/*.md, excluding doc/preamble files.
-          for p in sorted(pathlib.Path('agents').glob('**/*.md')):
-              if is_doc_file(p):
-                  continue
-              check(p, REQUIRED_FIELDS, 'agent')
+          if (ROOT / 'agents').is_dir():
+              for p in sorted((ROOT / 'agents').glob('**/*.md')):
+                  if is_doc_file(p):
+                      continue
+                  check(p, REQUIRED_FIELDS, 'agent')
 
           # Slash commands: commands/**/*.md, excluding the generated INDEX.md.
-          for p in sorted(pathlib.Path('commands').glob('**/*.md')):
-              if is_doc_file(p):
-                  continue
-              check(p, COMMAND_REQUIRED_FIELDS, 'command')
+          if (ROOT / 'commands').is_dir():
+              for p in sorted((ROOT / 'commands').glob('**/*.md')):
+                  if is_doc_file(p):
+                      continue
+                  check(p, COMMAND_REQUIRED_FIELDS, 'command')
 
           print(f'Checked {checked} files')
           if errors:
@@ -169,6 +464,9 @@ jobs:
           else:
               print('All frontmatter valid.')
           PY
+
+      - name: Run frontmatter guard regression tests
+        run: python3 tests/check-frontmatter-guard.py
 
       - name: Validate adapter manifests
         run: |

@@ -8,40 +8,12 @@ use std::path::{Path, PathBuf};
 
 use coco_core::json::MAX_CLI_JSON_BYTES;
 
+#[cfg(unix)]
+pub(super) use super::sandbox::unix_nofollow_nonblock;
 use super::sandbox::MAX_SKILL_FILE_BYTES;
 use super::stream::{parse_cases_bytes, EvalCase};
 
 const MAX_SLUG_LEN: usize = 128;
-
-// Platform (O_NOFOLLOW, O_NONBLOCK) verified against macOS SDK and libc 0.2.192.
-#[cfg(unix)]
-pub(super) fn unix_nofollow_nonblock() -> Result<(i32, i32), String> {
-    if cfg!(any(
-        target_os = "macos",
-        target_os = "ios",
-        target_os = "freebsd",
-        target_os = "openbsd",
-        target_os = "netbsd"
-    )) {
-        Ok((0x0100, 0x0004))
-    } else if cfg!(all(
-        target_os = "linux",
-        any(
-            target_arch = "x86_64",
-            target_arch = "x86",
-            target_arch = "riscv64"
-        )
-    )) {
-        Ok((0x20000, 0x0800))
-    } else if cfg!(all(
-        target_os = "linux",
-        any(target_arch = "aarch64", target_arch = "arm")
-    )) {
-        Ok((0x8000, 0x0800))
-    } else {
-        Err("unsupported Unix platform: O_NOFOLLOW/O_NONBLOCK are not defined".to_owned())
-    }
-}
 
 pub(super) fn normalize_path(path: &Path) -> PathBuf {
     let normalized: PathBuf = path.components().collect();
@@ -298,5 +270,136 @@ mod tests {
         assert!(ansi_err.contains("<U+001B>"), "{ansi_err}");
         let long = format!("---\nname: {}\n---\n", "a".repeat(MAX_SLUG_LEN + 1));
         assert!(parse_skill_slug(&long).is_err());
+    }
+
+    #[test]
+    fn load_skill_spec_and_cases_reject_symlinks_pipes_devices_huge_and_bad_utf8() {
+        use std::io::Write;
+        use std::sync::atomic::{AtomicU64, Ordering};
+
+        static SEQ: AtomicU64 = AtomicU64::new(0);
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_nanos());
+        let root = loop {
+            let seq = SEQ.fetch_add(1, Ordering::Relaxed);
+            let candidate = std::env::temp_dir().join(format!(
+                "coco-inputs-test-{}-{nanos}-{seq}",
+                std::process::id()
+            ));
+            let mut b = fs::DirBuilder::new();
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::DirBuilderExt;
+                b.mode(0o700);
+            }
+            if b.create(&candidate).is_ok() {
+                break candidate;
+            }
+        };
+        struct Guard(PathBuf);
+        impl Drop for Guard {
+            fn drop(&mut self) {
+                let _ = fs::remove_dir_all(&self.0);
+            }
+        }
+        let _guard = Guard(root.clone());
+
+        let skill_dir = root.join("my-skill");
+        fs::create_dir(&skill_dir).unwrap();
+        let skill_md = skill_dir.join("SKILL.md");
+        fs::write(&skill_md, b"---\nname: demo-skill\n---\nbody\n").unwrap();
+        let cases_json = root.join("cases.json");
+        fs::write(
+            &cases_json,
+            br#"[{"id":"p1","prompt":"hello","should_fire":true}]"#,
+        )
+        .unwrap();
+
+        let from_dir = load_skill_spec(&skill_dir).unwrap();
+        assert_eq!(from_dir.slug, "demo-skill");
+        let from_file = load_skill_spec(&skill_md).unwrap();
+        assert_eq!(from_file, from_dir);
+        assert_eq!(load_cases(&cases_json).unwrap().len(), 1);
+
+        // Missing, wrong filename, folder named SKILL.md, bad UTF-8, oversized (64 MB sparse).
+        assert!(load_skill_spec(&root.join("missing")).is_err());
+        assert!(load_cases(&root.join("missing.json")).is_err());
+        let wrong_name = root.join("OTHER.md");
+        fs::write(&wrong_name, b"---\nname: demo-skill\n---\n").unwrap();
+        assert!(load_skill_spec(&wrong_name).is_err());
+
+        let dir_as_skill_md = root.join("dir-holder");
+        fs::create_dir(&dir_as_skill_md).unwrap();
+        fs::create_dir(dir_as_skill_md.join("SKILL.md")).unwrap();
+        assert!(load_skill_spec(&dir_as_skill_md).is_err());
+        assert!(load_skill_spec(&dir_as_skill_md.join("SKILL.md")).is_err());
+
+        let bad_utf8_dir = root.join("bad-utf8");
+        fs::create_dir(&bad_utf8_dir).unwrap();
+        fs::write(bad_utf8_dir.join("SKILL.md"), [0xff, 0xfe, 0x00]).unwrap();
+        assert!(load_skill_spec(&bad_utf8_dir)
+            .unwrap_err()
+            .contains("UTF-8"));
+        let bad_cases = root.join("bad.json");
+        fs::write(&bad_cases, [0xff, 0xfe]).unwrap();
+        assert!(load_cases(&bad_cases).is_err());
+
+        let huge_dir = root.join("huge-skill");
+        fs::create_dir(&huge_dir).unwrap();
+        let mut huge_file = fs::File::create(huge_dir.join("SKILL.md")).unwrap();
+        huge_file.set_len(64 * 1024 * 1024).unwrap();
+        huge_file.flush().unwrap();
+        assert!(load_skill_spec(&huge_dir).unwrap_err().contains("exceeds"));
+        let huge_cases = root.join("huge.json");
+        fs::File::create(&huge_cases)
+            .unwrap()
+            .set_len(64 * 1024 * 1024)
+            .unwrap();
+        assert!(load_cases(&huge_cases).unwrap_err().contains("exceeds"));
+
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::symlink;
+            // Symlinked dir: plain, trailing '/', trailing '/.'
+            let link_dir = root.join("link-skill");
+            symlink(&skill_dir, &link_dir).unwrap();
+            assert!(load_skill_spec(&link_dir).is_err());
+            assert!(load_skill_spec(Path::new(&format!("{}/", link_dir.display()))).is_err());
+            assert!(load_skill_spec(Path::new(&format!("{}/.", link_dir.display()))).is_err());
+
+            // Linked parent when passing SKILL.md directly.
+            assert!(load_skill_spec(&link_dir.join("SKILL.md")).is_err());
+
+            // Symlinked SKILL.md inside real dir.
+            let sym_md_dir = root.join("sym-md-dir");
+            fs::create_dir(&sym_md_dir).unwrap();
+            symlink(&skill_md, sym_md_dir.join("SKILL.md")).unwrap();
+            assert!(load_skill_spec(&sym_md_dir).is_err());
+            assert!(load_skill_spec(&sym_md_dir.join("SKILL.md")).is_err());
+
+            // Symlinked cases.json.
+            let link_cases = root.join("link-cases.json");
+            symlink(&cases_json, &link_cases).unwrap();
+            assert!(load_cases(&link_cases).is_err());
+
+            // Named pipe (FIFO) and /dev/zero must fail immediately without hanging.
+            let fifo_dir = root.join("fifo-dir");
+            fs::create_dir(&fifo_dir).unwrap();
+            let fifo_skill = fifo_dir.join("SKILL.md");
+            assert!(std::process::Command::new("/usr/bin/mkfifo")
+                .arg(&fifo_skill)
+                .status()
+                .unwrap()
+                .success());
+            assert!(load_skill_spec(&fifo_dir).is_err());
+            assert!(load_skill_spec(&fifo_skill).is_err());
+            assert!(load_cases(&fifo_skill).is_err());
+
+            if Path::new("/dev/zero").exists() {
+                assert!(load_skill_spec(Path::new("/dev/zero")).is_err());
+                assert!(load_cases(Path::new("/dev/zero")).is_err());
+            }
+        }
     }
 }

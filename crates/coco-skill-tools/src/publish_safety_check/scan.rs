@@ -17,9 +17,37 @@ pub const BUILTIN_RULES: [(&str, bool); 7] = [
     ("internal host", false),
 ];
 
-/// Return `true` if `c` is a zero-width or soft-hyphen character stripped during normalization.
+const INVISIBLE_RANGES: [(char, char); 25] = [
+    ('\u{00AD}', '\u{00AD}'),
+    ('\u{034F}', '\u{034F}'),
+    ('\u{0600}', '\u{0605}'),
+    ('\u{061C}', '\u{061C}'),
+    ('\u{06DD}', '\u{06DD}'),
+    ('\u{070F}', '\u{070F}'),
+    ('\u{0890}', '\u{0891}'),
+    ('\u{08E2}', '\u{08E2}'),
+    ('\u{115F}', '\u{1160}'),
+    ('\u{17B4}', '\u{17B5}'),
+    ('\u{180B}', '\u{180F}'),
+    ('\u{200B}', '\u{200F}'),
+    ('\u{202A}', '\u{202E}'),
+    ('\u{2060}', '\u{206F}'),
+    ('\u{3164}', '\u{3164}'),
+    ('\u{FE00}', '\u{FE0F}'),
+    ('\u{FEFF}', '\u{FEFF}'),
+    ('\u{FFA0}', '\u{FFA0}'),
+    ('\u{FFF0}', '\u{FFFB}'),
+    ('\u{110BD}', '\u{110BD}'),
+    ('\u{110CD}', '\u{110CD}'),
+    ('\u{13430}', '\u{1343F}'),
+    ('\u{1BCA0}', '\u{1BCA3}'),
+    ('\u{1D173}', '\u{1D17A}'),
+    ('\u{E0000}', '\u{E0FFF}'),
+];
+
+/// Return `true` if `c` is a Unicode Default_Ignorable or `Cf` format character.
 pub fn is_zero_width(c: char) -> bool {
-    "\u{200b}\u{200c}\u{200d}\u{2060}\u{feff}\u{00ad}".contains(c)
+    INVISIBLE_RANGES.iter().any(|&(a, b)| a <= c && c <= b)
 }
 
 fn is_word(c: char) -> bool {
@@ -73,10 +101,6 @@ fn ascii_runs(s: &str, p: fn(u8) -> bool) -> Vec<Span> {
         }
     }
     out
-}
-
-fn five_dir(b: &[u8], ci: bool) -> bool {
-    ascii_alpha(b[0], ci, true) && b[1..].iter().all(|&c| ascii_alpha(c, ci, false))
 }
 
 /// Return `true` if `tok` meets high-entropy secret thresholds (excluding hex digests and UUIDs).
@@ -154,12 +178,58 @@ pub fn norm_view(line: &str) -> (String, Vec<Span>) {
     (out, sp)
 }
 
+#[derive(Clone, Copy)]
+struct RunInfo {
+    has_slash: bool,
+    len: usize,
+    first: u8,
+    last: u8,
+}
+
+impl RunInfo {
+    fn from_tok(tok: &str) -> Self {
+        let b = tok.as_bytes();
+        Self {
+            has_slash: b.iter().any(|&c| c == b'/' || c == b'\\'),
+            len: b.len(),
+            first: b[0],
+            last: b[b.len() - 1],
+        }
+    }
+
+    fn push_tok(&mut self, tok: &str) {
+        let b = tok.as_bytes();
+        self.has_slash |= b.iter().any(|&c| c == b'/' || c == b'\\');
+        self.len += b.len();
+        self.last = b[b.len() - 1];
+    }
+
+    fn is_drive(&self) -> bool {
+        self.len == 2 && self.last == b':' && self.first.is_ascii_alphabetic()
+    }
+}
+
 /// Collapse single-character spaced runs and isolated separators on a normalized view.
 pub fn despace_view(norm: &str, nsp: &[Span]) -> (String, Vec<Span>) {
+    const MARKER: &str = "[redacted]";
     let (mut toks, mut pos) = (Vec::new(), 0);
     for t in norm.split(' ') {
         if !t.is_empty() {
-            toks.push((pos, pos + t.len()));
+            let mut cur = 0;
+            while t.len() >= MARKER.len() {
+                let Some(rel) = t[cur..].find(MARKER) else {
+                    break;
+                };
+                if rel > 0 {
+                    toks.push((pos + cur, pos + cur + rel));
+                }
+                let ms = pos + cur + rel;
+                toks.push((ms, ms + MARKER.len()));
+                cur += rel + MARKER.len();
+            }
+            if cur < t.len() {
+                toks.push((pos + cur, pos + t.len()));
+            }
         }
         pos += t.len() + 1;
     }
@@ -169,12 +239,15 @@ pub fn despace_view(norm: &str, nsp: &[Span]) -> (String, Vec<Span>) {
     let (mut drop, bytes, mut idx) = (vec![false; toks.len() - 1], norm.as_bytes(), 0);
     while idx < toks.len() {
         let mut end = idx;
-        while end < toks.len() && norm[toks[end].0..toks[end].1].chars().count() == 1 {
+        while end < toks.len() && nsp[toks[end].0] == nsp[toks[end].1 - 1] {
             end += 1;
         }
         if end - idx >= 3 {
             drop[idx..end - 1].fill(true);
-            if idx > 0 && norm[..toks[idx - 1].1].ends_with('_') {
+            if idx > 0
+                && toks[idx - 1].1 - toks[idx - 1].0 >= 2
+                && norm[..toks[idx - 1].1].ends_with('_')
+            {
                 drop[idx - 1] = true;
             }
             if end < toks.len() && norm[toks[end].0..].starts_with('_') {
@@ -183,6 +256,7 @@ pub fn despace_view(norm: &str, nsp: &[Span]) -> (String, Vec<Span>) {
         }
         idx = end.max(idx + 1);
     }
+    let mut prev_run: Option<RunInfo> = None;
     for (k, &(ts, te)) in toks.iter().enumerate() {
         let tok = &norm[ts..te];
         let mid = k > 0 && k + 1 < toks.len();
@@ -202,19 +276,18 @@ pub fn despace_view(norm: &str, nsp: &[Span]) -> (String, Vec<Span>) {
             if k + 1 < toks.len() {
                 drop[k] = true;
             }
-            if k > 0 {
-                let mut g = k - 1;
-                while g > 0 && drop[g - 1] {
-                    g -= 1;
-                }
-                let prev: String = toks[g..k].iter().map(|&(a, b)| &norm[a..b]).collect();
-                let drv = prev.len() == 2
-                    && prev.ends_with(':')
-                    && prev.as_bytes()[0].is_ascii_alphabetic();
-                if prev.contains(['/', '\\']) || drv {
-                    drop[k - 1] = true;
-                }
+            if k > 0 && !drop[k - 1] && prev_run.is_some_and(|r| r.has_slash || r.is_drive()) {
+                drop[k - 1] = true;
             }
+        }
+        if k > 0 && drop[k - 1] {
+            if let Some(run) = &mut prev_run {
+                run.push_tok(tok);
+            } else {
+                prev_run = Some(RunInfo::from_tok(tok));
+            }
+        } else {
+            prev_run = Some(RunInfo::from_tok(tok));
         }
     }
     let mut out = String::with_capacity(norm.len());
@@ -230,12 +303,15 @@ pub fn despace_view(norm: &str, nsp: &[Span]) -> (String, Vec<Span>) {
     (out, sp)
 }
 
-/// Find PEM key block header spans (`-----BEGIN ... KEY-----`).
-pub fn find_pem(s: &str, ci: bool) -> Vec<Span> {
-    let (pre, suf) = if ci {
-        ("-----begin ", " key-----")
-    } else {
-        ("-----BEGIN ", " KEY-----")
+/// Find PEM marker spans; `collapsed` allows despaced markers without inner spaces.
+pub fn find_pem_markers(s: &str, ci: bool, collapsed: bool, is_end: bool) -> Vec<Span> {
+    let (pre, suf) = match (ci, collapsed, is_end) {
+        (true, true, false) => ("-----begin", "key-----"),
+        (true, true, true) => ("-----end", "key-----"),
+        (true, false, false) => ("-----begin ", " key-----"),
+        (true, false, true) => ("-----end ", " key-----"),
+        (false, _, false) => ("-----BEGIN ", " KEY-----"),
+        (false, _, true) => ("-----END ", " KEY-----"),
     };
     let (mut out, mut next) = (Vec::new(), 0);
     for (i, _) in s.match_indices(pre) {
@@ -244,10 +320,12 @@ pub fn find_pem(s: &str, ci: bool) -> Vec<Span> {
         }
         let rest = &s[i + pre.len()..];
         let max = 32.min(rest.len().saturating_sub(suf.len()));
-        if let Some(n) = (4..=max).rev().find(|&n| {
-            rest.as_bytes()[..n]
-                .iter()
-                .all(|&c| c == b' ' || c.is_ascii_digit() || ascii_alpha(c, ci, true))
+        if let Some(n) = (3..=max).rev().find(|&n| {
+            let mid = &rest.as_bytes()[..n];
+            mid.iter().any(|&c| c != b' ')
+                && mid
+                    .iter()
+                    .all(|&c| c == b' ' || c.is_ascii_digit() || ascii_alpha(c, ci, true))
                 && rest[n..].starts_with(suf)
         }) {
             let end = i + pre.len() + n + suf.len();
@@ -256,6 +334,16 @@ pub fn find_pem(s: &str, ci: bool) -> Vec<Span> {
         }
     }
     out
+}
+
+/// Find PEM key block header spans (`-----BEGIN ... KEY-----`).
+pub fn find_pem(s: &str, ci: bool) -> Vec<Span> {
+    find_pem_markers(s, ci, false, false)
+}
+
+/// Find PEM key block footer spans (`-----END ... KEY-----`).
+pub fn find_pem_end(s: &str, ci: bool) -> Vec<Span> {
+    find_pem_markers(s, ci, false, true)
 }
 
 /// Find prefixed secret tokens (`[a-z]{2,6}_[A-Za-z0-9]{20,}`) and 20-char uppercase key IDs.
@@ -289,7 +377,37 @@ pub fn find_word_secrets(s: &str, ci: bool) -> (Vec<Span>, Vec<Span>) {
     (pref, keys)
 }
 
-/// Find Unix home paths (`/[A-Z][a-z]{4}/<user>/<rest>` or `/home/<user>/<rest>`).
+/// Find 20-char uppercase key ID windows inside longer de-spaced alphanumeric runs.
+pub(crate) fn find_spaced_keys(desp: &str, dsp: &[Span], orig: &str) -> Vec<Span> {
+    if dsp.len() < desp.len() {
+        return Vec::new();
+    }
+    let (mut out, b) = (Vec::new(), desp.as_bytes());
+    for (st, en) in ascii_runs(desp, |c| c.is_ascii_alphanumeric() || c == b'_') {
+        if en - st <= 20 {
+            continue;
+        }
+        for off in st..=en - 20 {
+            let w = &b[off..off + 20];
+            let ok = w[..4].iter().all(u8::is_ascii_alphabetic)
+                && w[4..].iter().all(u8::is_ascii_alphanumeric)
+                && w[4..].iter().any(u8::is_ascii_digit);
+            if !ok {
+                continue;
+            }
+            let (os, oe) = (dsp[off].0, dsp[off + 19].1);
+            if orig.get(os..oe).is_some_and(|candidate| {
+                candidate.chars().any(char::is_whitespace)
+                    && !candidate.as_bytes().iter().any(u8::is_ascii_lowercase)
+            }) {
+                out.push((off, off + 20));
+            }
+        }
+    }
+    out
+}
+
+/// Find Unix home paths (5-letter macOS home root or Linux `/home/<user>/<rest>`).
 pub fn find_unix_paths(s: &str, ci: bool) -> Vec<Span> {
     let (mut out, b, mut next) = (Vec::new(), s.as_bytes(), 0);
     for (i, _) in s.match_indices('/') {
@@ -300,7 +418,10 @@ pub fn find_unix_paths(s: &str, ci: bool) -> Vec<Span> {
         if i < next || (prev_path && !after_file) {
             continue;
         }
-        let user_st = if i + 7 <= b.len() && b[i + 6] == b'/' && five_dir(&b[i + 1..i + 6], ci) {
+        let user_st = if i + 7 <= b.len()
+            && b[i + 6] == b'/'
+            && eq_bytes(&b[i + 1..i + 6], b"Users", ci)
+        {
             i + 7
         } else if i + 6 <= b.len() && b[i + 5] == b'/' && eq_bytes(&b[i + 1..i + 5], b"home", ci) {
             i + 6
@@ -319,7 +440,7 @@ pub fn find_unix_paths(s: &str, ci: bool) -> Vec<Span> {
     out
 }
 
-/// Find Windows machine home paths (`<Drive>:\[A-Z][a-z]{4}\<user>\<rest>`).
+/// Find Windows machine home paths (`<Drive>:\<Users>\<user>\<rest>`).
 pub fn find_win_paths(s: &str, ci: bool) -> Vec<Span> {
     let (mut out, b, mut next) = (Vec::new(), s.as_bytes(), 0);
     for (c, _) in s.match_indices(":\\") {
@@ -327,7 +448,7 @@ pub fn find_win_paths(s: &str, ci: bool) -> Vec<Span> {
             continue;
         }
         let i = c - 1;
-        if i + 9 >= b.len() || b[i + 8] != b'\\' || !five_dir(&b[i + 3..i + 8], ci) {
+        if i + 9 >= b.len() || b[i + 8] != b'\\' || !eq_bytes(&b[i + 3..i + 8], b"Users", ci) {
             continue;
         }
         let j = take_while(b, i + 9, is_path_seg);
@@ -345,7 +466,7 @@ pub fn find_win_paths(s: &str, ci: bool) -> Vec<Span> {
     out
 }
 
-/// Find email address spans (`local@domain.tld`).
+/// Find email address spans (`local@domain.tld`), capping domain scans at 255 bytes past `@`.
 pub fn find_emails(s: &str) -> Vec<Span> {
     let (mut out, b, mut min_st) = (Vec::new(), s.as_bytes(), 0);
     for (i, _) in s.match_indices('@') {
@@ -359,20 +480,30 @@ pub fn find_emails(s: &str) -> Vec<Span> {
         while st < i && !is_word_boundary(s, st) {
             st += 1;
         }
-        let mut en = take_while(b, i + 1, |c| {
+        let dom_lim = b.len().min(i + 1 + 255);
+        let mut en = take_while(&b[..dom_lim], i + 1, |c| {
             c.is_ascii_alphanumeric() || matches!(c, b'.' | b'-')
         });
         let mut best = None;
-        while en > i + 1 {
-            if is_word_boundary(s, en) {
-                let dom = &b[i + 1..en];
-                if let Some(dot) = dom.iter().rposition(|&c| c == b'.') {
-                    let tld = &dom[dot + 1..];
-                    if dot > 0 && tld.len() >= 2 && tld.iter().all(u8::is_ascii_alphabetic) {
-                        best = Some(en);
-                        break;
-                    }
-                }
+        let mut dot = b[i + 1..en]
+            .iter()
+            .rposition(|&c| c == b'.')
+            .map(|d| i + 1 + d);
+        while let Some(dp) = dot {
+            if en <= dp {
+                dot = b[i + 1..en]
+                    .iter()
+                    .rposition(|&c| c == b'.')
+                    .map(|d| i + 1 + d);
+                continue;
+            }
+            if let Some(bad) = b[dp + 1..en].iter().position(|c| !c.is_ascii_alphabetic()) {
+                en = dp + 1 + bad;
+                continue;
+            }
+            if dp > i + 1 && is_word_boundary(s, en) && en - (dp + 1) >= 2 {
+                best = Some(en);
+                break;
             }
             en -= 1;
         }
@@ -471,10 +602,11 @@ mod tests {
         let (p, k) = find_word_secrets(tok, false);
         assert_eq!(slice(tok, &p), ["tok_00001111222233334444"]);
         assert_eq!(slice(tok, &k), ["STND1111222233334444"]);
-        let up = "path=/Homes/fixture-user/workspace/config.json";
-        assert_eq!(slice(up, &find_unix_paths(up, false)), [&up[5..]]);
-        let wp = "W: D:\\Homes\\fixture-user\\workspace\\config.json";
-        assert_eq!(slice(wp, &find_win_paths(wp, false)), [&wp[3..]]);
+        let ur = "Users";
+        let up = format!("path=/{ur}/fixture-user/workspace/config.json");
+        assert_eq!(slice(&up, &find_unix_paths(&up, false)), [&up[5..]]);
+        let wp = format!("W: D:\\{ur}\\fixture-user\\workspace\\config.json");
+        assert_eq!(slice(&wp, &find_win_paths(&wp, false)), [&wp[3..]]);
         let em = "E: fixture@example.invalid. and a@b.invalid";
         let em_hits = slice(em, &find_emails(em));
         assert_eq!(em_hits, ["fixture@example.invalid", "a@b.invalid"]);
@@ -487,8 +619,8 @@ mod tests {
 
     #[test]
     fn unix_paths_match_delimiters_file_urls_and_linux_home_not_urls_or_rel() {
-        let paths = ["/Homes/u/app/f", "/home/u/app/f"];
-        for p in paths {
+        let up = format!("/{}/u/app/f", "Users");
+        for p in [up.as_str(), "/home/u/app/f"] {
             for (l, r) in [
                 ("`", "`"),
                 ("path:", ""),
@@ -505,8 +637,11 @@ mod tests {
                 assert!(find_unix_paths(&s, false).is_empty(), "{s}");
             }
         }
+        assert_eq!(find_unix_paths(&format!("/{}/u/a", "users"), true).len(), 1);
         assert_eq!(find_unix_paths("/HOME/u/app/f", true).len(), 1);
-        assert!(find_unix_paths("/docs/u/app/f", false).is_empty());
+        for q in ["/docs/u/a", "/tools/u/a", "/audio/u/a", "/admin/u/a"] {
+            assert!(find_unix_paths(q, true).is_empty(), "{q}");
+        }
     }
 
     #[test]
@@ -532,7 +667,28 @@ mod tests {
         let (td, tdsp) = despace_view(&tn, &tsp);
         let tok_hit = orig(&tok_sp, &tdsp, find_word_secrets(&td, true).0[0]);
         assert_eq!(tok_hit, tok_raw);
-        let (wn, wsp) = norm_view("W: d : \\ homes \\ u \\ config.json");
+        let (wn, wsp) = norm_view("W: d : \\ u s e r s \\ u \\ config.json");
         assert_eq!(find_win_paths(&despace_view(&wn, &wsp).0, true).len(), 1);
+        let spaced_sharp = "S t r a ß e";
+        let (ssn, sssp) = norm_view(spaced_sharp);
+        assert_eq!(despace_view(&ssn, &sssp).0, "strasse");
+        assert_eq!(
+            orig(spaced_sharp, &despace_view(&ssn, &sssp).1, (0, 7)),
+            spaced_sharp
+        );
+        let (drn, drsp) = norm_view("c: \\ users \\ u \\ f");
+        assert_eq!(despace_view(&drn, &drsp).0, "c:\\users\\u\\f");
+        let (abn, absp) = norm_view("ab / cd / ef");
+        assert_eq!(despace_view(&abn, &absp).0, "ab /cd/ef");
+    }
+
+    #[test]
+    fn email_domain_scan_handles_cap_and_tld_trimming() {
+        let em = "a@b.com-foo c@d.com.123 e@f.com123 g@.com";
+        assert_eq!(slice(em, &find_emails(em)), ["a@b.com", "c@d.com"]);
+        let over = format!("u@{}.com", "a".repeat(255));
+        assert!(find_emails(&over).is_empty());
+        let fits = format!("u@{}.com", "a".repeat(251));
+        assert_eq!(slice(&fits, &find_emails(&fits)), [fits.as_str()]);
     }
 }

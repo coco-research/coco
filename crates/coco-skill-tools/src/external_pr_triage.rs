@@ -312,45 +312,107 @@ fn add_paths(xs: &[String], out: &mut BTreeSet<String>) {
     );
 }
 
-fn parse_diff(
-    diff: &str,
-    all: &mut BTreeSet<String>,
-    added_set: &mut BTreeSet<String>,
-) -> (usize, bool, bool, bool) {
-    let (mut cur, mut is_new, mut in_html) = (None::<String>, false, false);
-    let (mut dlines, mut inj, mut legit, mut bash4) = (0usize, false, false, false);
-    for line in diff.lines() {
-        if line.starts_with("diff --git ") {
-            (is_new, in_html) = (false, false);
-        } else if line == "--- /dev/null" || line.starts_with("new file mode ") {
-            is_new = true;
-        } else if let Some(raw) = line.strip_prefix("+++ ") {
-            in_html = false;
-            let p = raw.strip_prefix("b/").unwrap_or(raw).trim();
-            cur = (!p.is_empty() && p != "/dev/null").then(|| {
-                all.insert(p.to_owned());
-                if is_new {
-                    added_set.insert(p.to_owned());
-                }
-                p.to_owned()
-            });
-            is_new = false;
-        } else if let Some(added) = line.strip_prefix('+') {
-            dlines = dlines.saturating_add(1);
-            let sh = cur.as_deref().is_some_and(|p| {
-                p.ends_with(".sh") && (p.starts_with("adapters/") || p.starts_with("scripts/"))
-            });
-            bash4 |= sh && has_bash4(added);
-            if scan_prompt(added, &mut in_html) {
-                inj = true;
-            } else if !matches!(added.trim(), "" | "<!--" | "-->") {
-                legit = true;
-            }
-        } else if line.starts_with('-') && !line.starts_with("---") {
-            dlines = dlines.saturating_add(1);
+fn parse_hunk_count(range: &str) -> Option<usize> {
+    let is_digits = |text: &str| !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_digit());
+    match range.split_once(',') {
+        Some((start, count)) if is_digits(start) && is_digits(count) => count.parse().ok(),
+        Some(_) => None,
+        None if is_digits(range) => Some(1),
+        None => None,
+    }
+}
+
+fn parse_hunk_header(line: &str) -> Option<(usize, usize)> {
+    let (ranges, trailing) = line.strip_prefix("@@ -")?.split_once(" @@")?;
+    if !trailing.is_empty() && !trailing.starts_with(' ') {
+        return None;
+    }
+    let (old_range, new_range) = ranges.split_once(" +")?;
+    Some((parse_hunk_count(old_range)?, parse_hunk_count(new_range)?))
+}
+
+#[derive(Default)]
+struct DiffScan {
+    diff_lines: usize,
+    has_injection: bool,
+    has_legit_line: bool,
+    has_bash4_syntax: bool,
+    in_html_comment: bool,
+}
+
+impl DiffScan {
+    fn record_added(&mut self, added: &str, current_path: Option<&str>) {
+        self.diff_lines = self.diff_lines.saturating_add(1);
+        let is_shell = current_path.is_some_and(|path| {
+            path.ends_with(".sh") && (path.starts_with("adapters/") || path.starts_with("scripts/"))
+        });
+        self.has_bash4_syntax |= is_shell && has_bash4(added);
+        if scan_prompt(added, &mut self.in_html_comment) {
+            self.has_injection = true;
+        } else if !matches!(added.trim(), "" | "<!--" | "-->") {
+            self.has_legit_line = true;
         }
     }
-    (dlines, inj, legit, bash4)
+}
+
+fn parse_diff(
+    diff: &str,
+    all_paths: &mut BTreeSet<String>,
+    added_paths: &mut BTreeSet<String>,
+) -> (usize, bool, bool, bool) {
+    let mut current_path: Option<String> = None;
+    let mut is_new_file = false;
+    let (mut old_remaining, mut new_remaining) = (0usize, 0usize);
+    let mut scan = DiffScan::default();
+    for line in diff.lines() {
+        if line.starts_with("diff --git ") {
+            current_path = None;
+            is_new_file = false;
+            scan.in_html_comment = false;
+            old_remaining = 0;
+            new_remaining = 0;
+        } else if old_remaining > 0 || new_remaining > 0 {
+            if let Some(added) = line.strip_prefix('+') {
+                new_remaining = new_remaining.saturating_sub(1);
+                scan.record_added(added, current_path.as_deref());
+            } else if line.starts_with('-') {
+                old_remaining = old_remaining.saturating_sub(1);
+                scan.diff_lines = scan.diff_lines.saturating_add(1);
+            } else if line.starts_with(' ') {
+                old_remaining = old_remaining.saturating_sub(1);
+                new_remaining = new_remaining.saturating_sub(1);
+            } else if line == r"\ No newline at end of file" {
+                continue;
+            }
+        } else if let Some((old_count, new_count)) = parse_hunk_header(line) {
+            old_remaining = old_count;
+            new_remaining = new_count;
+        } else if line == "--- /dev/null" || line.starts_with("new file mode ") {
+            is_new_file = true;
+        } else if let Some(raw_path) = line.strip_prefix("+++ ") {
+            scan.in_html_comment = false;
+            let path = raw_path.strip_prefix("b/").unwrap_or(raw_path).trim();
+            current_path = (!path.is_empty() && path != "/dev/null").then(|| {
+                all_paths.insert(path.to_owned());
+                if is_new_file {
+                    added_paths.insert(path.to_owned());
+                }
+                path.to_owned()
+            });
+            is_new_file = false;
+        } else if let Some(added) = line.strip_prefix('+') {
+            // Snippet-only diffs without @@ headers still scan standalone added lines.
+            scan.record_added(added, current_path.as_deref());
+        } else if line.starts_with('-') && !line.starts_with("---") {
+            scan.diff_lines = scan.diff_lines.saturating_add(1);
+        }
+    }
+    (
+        scan.diff_lines,
+        scan.has_injection,
+        scan.has_legit_line,
+        scan.has_bash4_syntax,
+    )
 }
 
 /// Classify an external PR strictly offline from metadata and unified diff text.

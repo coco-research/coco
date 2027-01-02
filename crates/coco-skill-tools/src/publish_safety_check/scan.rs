@@ -17,9 +17,37 @@ pub const BUILTIN_RULES: [(&str, bool); 7] = [
     ("internal host", false),
 ];
 
-/// Return `true` if `c` is a zero-width or soft-hyphen character stripped during normalization.
+const INVISIBLE_RANGES: [(char, char); 25] = [
+    ('\u{00AD}', '\u{00AD}'),
+    ('\u{034F}', '\u{034F}'),
+    ('\u{0600}', '\u{0605}'),
+    ('\u{061C}', '\u{061C}'),
+    ('\u{06DD}', '\u{06DD}'),
+    ('\u{070F}', '\u{070F}'),
+    ('\u{0890}', '\u{0891}'),
+    ('\u{08E2}', '\u{08E2}'),
+    ('\u{115F}', '\u{1160}'),
+    ('\u{17B4}', '\u{17B5}'),
+    ('\u{180B}', '\u{180F}'),
+    ('\u{200B}', '\u{200F}'),
+    ('\u{202A}', '\u{202E}'),
+    ('\u{2060}', '\u{206F}'),
+    ('\u{3164}', '\u{3164}'),
+    ('\u{FE00}', '\u{FE0F}'),
+    ('\u{FEFF}', '\u{FEFF}'),
+    ('\u{FFA0}', '\u{FFA0}'),
+    ('\u{FFF0}', '\u{FFFB}'),
+    ('\u{110BD}', '\u{110BD}'),
+    ('\u{110CD}', '\u{110CD}'),
+    ('\u{13430}', '\u{1343F}'),
+    ('\u{1BCA0}', '\u{1BCA3}'),
+    ('\u{1D173}', '\u{1D17A}'),
+    ('\u{E0000}', '\u{E0FFF}'),
+];
+
+/// Return `true` if `c` is a Unicode Default_Ignorable or `Cf` format character.
 pub fn is_zero_width(c: char) -> bool {
-    "\u{200b}\u{200c}\u{200d}\u{2060}\u{feff}\u{00ad}".contains(c)
+    INVISIBLE_RANGES.iter().any(|&(a, b)| a <= c && c <= b)
 }
 
 fn is_word(c: char) -> bool {
@@ -183,10 +211,25 @@ impl RunInfo {
 
 /// Collapse single-character spaced runs and isolated separators on a normalized view.
 pub fn despace_view(norm: &str, nsp: &[Span]) -> (String, Vec<Span>) {
+    const MARKER: &str = "[redacted]";
     let (mut toks, mut pos) = (Vec::new(), 0);
     for t in norm.split(' ') {
         if !t.is_empty() {
-            toks.push((pos, pos + t.len()));
+            let mut cur = 0;
+            while t.len() >= MARKER.len() {
+                let Some(rel) = t[cur..].find(MARKER) else {
+                    break;
+                };
+                if rel > 0 {
+                    toks.push((pos + cur, pos + cur + rel));
+                }
+                let ms = pos + cur + rel;
+                toks.push((ms, ms + MARKER.len()));
+                cur += rel + MARKER.len();
+            }
+            if cur < t.len() {
+                toks.push((pos + cur, pos + t.len()));
+            }
         }
         pos += t.len() + 1;
     }
@@ -201,7 +244,10 @@ pub fn despace_view(norm: &str, nsp: &[Span]) -> (String, Vec<Span>) {
         }
         if end - idx >= 3 {
             drop[idx..end - 1].fill(true);
-            if idx > 0 && norm[..toks[idx - 1].1].ends_with('_') {
+            if idx > 0
+                && toks[idx - 1].1 - toks[idx - 1].0 >= 2
+                && norm[..toks[idx - 1].1].ends_with('_')
+            {
                 drop[idx - 1] = true;
             }
             if end < toks.len() && norm[toks[end].0..].starts_with('_') {
@@ -257,12 +303,15 @@ pub fn despace_view(norm: &str, nsp: &[Span]) -> (String, Vec<Span>) {
     (out, sp)
 }
 
-/// Find PEM key block header spans (`-----BEGIN ... KEY-----`).
-pub fn find_pem(s: &str, ci: bool) -> Vec<Span> {
-    let (pre, suf) = if ci {
-        ("-----begin ", " key-----")
-    } else {
-        ("-----BEGIN ", " KEY-----")
+/// Find PEM marker spans; `collapsed` allows despaced markers without inner spaces.
+pub fn find_pem_markers(s: &str, ci: bool, collapsed: bool, is_end: bool) -> Vec<Span> {
+    let (pre, suf) = match (ci, collapsed, is_end) {
+        (true, true, false) => ("-----begin", "key-----"),
+        (true, true, true) => ("-----end", "key-----"),
+        (true, false, false) => ("-----begin ", " key-----"),
+        (true, false, true) => ("-----end ", " key-----"),
+        (false, _, false) => ("-----BEGIN ", " KEY-----"),
+        (false, _, true) => ("-----END ", " KEY-----"),
     };
     let (mut out, mut next) = (Vec::new(), 0);
     for (i, _) in s.match_indices(pre) {
@@ -271,10 +320,12 @@ pub fn find_pem(s: &str, ci: bool) -> Vec<Span> {
         }
         let rest = &s[i + pre.len()..];
         let max = 32.min(rest.len().saturating_sub(suf.len()));
-        if let Some(n) = (4..=max).rev().find(|&n| {
-            rest.as_bytes()[..n]
-                .iter()
-                .all(|&c| c == b' ' || c.is_ascii_digit() || ascii_alpha(c, ci, true))
+        if let Some(n) = (3..=max).rev().find(|&n| {
+            let mid = &rest.as_bytes()[..n];
+            mid.iter().any(|&c| c != b' ')
+                && mid
+                    .iter()
+                    .all(|&c| c == b' ' || c.is_ascii_digit() || ascii_alpha(c, ci, true))
                 && rest[n..].starts_with(suf)
         }) {
             let end = i + pre.len() + n + suf.len();
@@ -283,6 +334,16 @@ pub fn find_pem(s: &str, ci: bool) -> Vec<Span> {
         }
     }
     out
+}
+
+/// Find PEM key block header spans (`-----BEGIN ... KEY-----`).
+pub fn find_pem(s: &str, ci: bool) -> Vec<Span> {
+    find_pem_markers(s, ci, false, false)
+}
+
+/// Find PEM key block footer spans (`-----END ... KEY-----`).
+pub fn find_pem_end(s: &str, ci: bool) -> Vec<Span> {
+    find_pem_markers(s, ci, false, true)
 }
 
 /// Find prefixed secret tokens (`[a-z]{2,6}_[A-Za-z0-9]{20,}`) and 20-char uppercase key IDs.
@@ -314,6 +375,36 @@ pub fn find_word_secrets(s: &str, ci: bool) -> (Vec<Span>, Vec<Span>) {
         }
     }
     (pref, keys)
+}
+
+/// Find 20-char uppercase key ID windows inside longer de-spaced alphanumeric runs.
+pub(crate) fn find_spaced_keys(desp: &str, dsp: &[Span], orig: &str) -> Vec<Span> {
+    if dsp.len() < desp.len() {
+        return Vec::new();
+    }
+    let (mut out, b) = (Vec::new(), desp.as_bytes());
+    for (st, en) in ascii_runs(desp, |c| c.is_ascii_alphanumeric() || c == b'_') {
+        if en - st <= 20 {
+            continue;
+        }
+        for off in st..=en - 20 {
+            let w = &b[off..off + 20];
+            let ok = w[..4].iter().all(u8::is_ascii_alphabetic)
+                && w[4..].iter().all(u8::is_ascii_alphanumeric)
+                && w[4..].iter().any(u8::is_ascii_digit);
+            if !ok {
+                continue;
+            }
+            let (os, oe) = (dsp[off].0, dsp[off + 19].1);
+            if orig.get(os..oe).is_some_and(|candidate| {
+                candidate.chars().any(char::is_whitespace)
+                    && !candidate.as_bytes().iter().any(u8::is_ascii_lowercase)
+            }) {
+                out.push((off, off + 20));
+            }
+        }
+    }
+    out
 }
 
 /// Find Unix home paths (5-letter macOS home root or Linux `/home/<user>/<rest>`).

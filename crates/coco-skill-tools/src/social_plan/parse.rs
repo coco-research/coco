@@ -350,13 +350,11 @@ pub fn parse_platform_limits(
 fn detect_limit_header(cells: &[String], line: usize) -> Result<Option<[usize; 4]>, String> {
     let (mut platform, mut char_limit, mut verified_date, mut source_url) =
         (None, None, None, None);
-    let set = |slot: &mut Option<usize>, name: &str, idx: usize| -> Result<(), String> {
-        if slot.replace(idx).is_some() {
-            return Err(format!(
-                "duplicate platform-limits header column \"{name}\" on line {line}"
-            ));
+    let mut dup: Option<&str> = None;
+    let mut set = |slot: &mut Option<usize>, name: &'static str, idx: usize| {
+        if slot.replace(idx).is_some() && dup.is_none() {
+            dup = Some(name);
         }
-        Ok(())
     };
     for (idx, cell) in cells.iter().enumerate() {
         match strip_wrappers(cell, false)
@@ -364,17 +362,24 @@ fn detect_limit_header(cells: &[String], line: usize) -> Result<Option<[usize; 4
             .replace([' ', '-'], "_")
             .as_str()
         {
-            "platform" => set(&mut platform, "platform", idx)?,
-            "max_chars" | "char_limit" => set(&mut char_limit, "char_limit", idx)?,
-            "verified_date" => set(&mut verified_date, "verified_date", idx)?,
-            "source_url" => set(&mut source_url, "source_url", idx)?,
+            "platform" => set(&mut platform, "platform", idx),
+            "max_chars" | "char_limit" => set(&mut char_limit, "char_limit", idx),
+            "verified_date" => set(&mut verified_date, "verified_date", idx),
+            "source_url" => set(&mut source_url, "source_url", idx),
             _ => {}
         }
     }
-    Ok(match (platform, char_limit, verified_date, source_url) {
-        (Some(p), Some(c), Some(d), Some(u)) => Some([p, c, d, u]),
-        _ => None,
-    })
+    match (platform, char_limit, verified_date, source_url) {
+        (Some(p), Some(c), Some(d), Some(u)) => {
+            if let Some(name) = dup {
+                return Err(format!(
+                    "duplicate platform-limits header column \"{name}\" on line {line}"
+                ));
+            }
+            Ok(Some([p, c, d, u]))
+        }
+        _ => Ok(None),
+    }
 }
 
 fn parse_limit_row(

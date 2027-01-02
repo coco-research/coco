@@ -120,6 +120,12 @@ fn platform_limits_strip_bom_and_reject_lone_cr_and_unclosed_fence() {
     assert!(parse_platform_limits(dup_hdr, today)
         .unwrap_err()
         .contains("duplicate platform-limits header"));
+
+    let unrelated = "| Max Chars | Char Limit |\n| --- | --- |\n| 10 | 20 |\n\n| Platform | Max Chars | Verified Date | Source URL |\n| --- | --- | --- | --- |\n| x | 280 | 2026-12-01 | https://developer.x.com/limits |\n";
+    assert!(parse_platform_limits(unrelated, today)
+        .expect("unrelated 2-col table ignored")
+        .limits
+        .contains_key("x"));
 }
 
 #[test]

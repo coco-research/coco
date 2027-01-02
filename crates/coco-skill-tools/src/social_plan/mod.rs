@@ -2,4 +2,5 @@
 #![forbid(unsafe_code)]
 
 pub mod fact_markers;
+pub mod fact_state;
 pub mod parse;

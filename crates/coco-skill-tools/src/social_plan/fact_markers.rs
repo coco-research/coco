@@ -6,9 +6,11 @@ use super::parse::{is_invisible, parse_ascii_u32, strip_wrappers};
 const REJECTED_MARKERS: &[&str] = &[
     "unverified",
     "draft",
+    "drafts",
     "estimate",
     "estimated",
     "estimates",
+    "estimation",
     "todo",
     "unconfirmed",
     "tbd",
@@ -20,6 +22,7 @@ const REJECTED_PHRASES: &[&str] = &[
     "not confirmed",
     "not yet verified",
     "not yet confirmed",
+    "not approved",
     "to do",
 ];
 
@@ -69,7 +72,10 @@ pub fn strip_comment_from_line(raw_line: &str, mut in_comment: bool) -> CommentP
             rest = after;
         } else if let Some((before, after)) = rest.split_once("<!--") {
             cleaned.push_str(before);
-            if let Some((inner, tail)) = after.split_once("-->") {
+            if let Some(tail) = after.strip_prefix('>').or_else(|| after.strip_prefix("->")) {
+                closed_inline.push(String::new());
+                rest = tail;
+            } else if let Some((inner, tail)) = after.split_once("-->") {
                 closed_inline.push(inner.to_owned());
                 rest = tail;
             } else {
@@ -357,8 +363,10 @@ pub fn find_rejected_marker(text: &str) -> Option<&'static str> {
         let max_end = words.len().min(start + 16);
         for end in start..max_end {
             if end > start {
-                let gap = &cleaned[words[end - 1].0 + words[end - 1].1.len()..words[end].0];
-                if gap.is_empty() || !gap.bytes().all(|b| matches!(b, b'-' | b'_' | 0x1f)) {
+                let prev = words[end - 1];
+                let curr = words[end];
+                let gap = &cleaned[prev.0 + prev.1.len()..curr.0];
+                if !is_joinable_gap(gap, prev.1, curr.1) {
                     break;
                 }
             }
@@ -407,8 +415,10 @@ fn match_phrase_at(
         let max_end = words.len().min(idx + target.len());
         for end in idx..max_end {
             if end > idx {
-                let gap = &cleaned[words[end - 1].0 + words[end - 1].1.len()..words[end].0];
-                if gap.is_empty() || !gap.bytes().all(|b| matches!(b, b'-' | b'_' | 0x1f)) {
+                let prev = words[end - 1];
+                let curr = words[end];
+                let gap = &cleaned[prev.0 + prev.1.len()..curr.0];
+                if !is_joinable_gap(gap, prev.1, curr.1) {
                     break;
                 }
             }
@@ -427,6 +437,27 @@ fn match_phrase_at(
         idx = after;
     }
     true
+}
+
+fn is_joinable_gap(gap: &str, prev_word: &str, next_word: &str) -> bool {
+    if gap.is_empty() {
+        return false;
+    }
+    if gap.chars().all(|ch| {
+        matches!(
+            ch,
+            '-' | '_' | '\x1f' | '\u{2010}' | '\u{2011}' | '\u{2012}' | '\u{2013}'
+        )
+    }) {
+        return true;
+    }
+    let single_letter_pair = prev_word.chars().count() == 1
+        && next_word.chars().count() == 1
+        && prev_word.chars().all(char::is_alphabetic)
+        && next_word.chars().all(char::is_alphabetic);
+    single_letter_pair
+        && gap.chars().filter(|&ch| ch == '.').count() == 1
+        && gap.chars().all(|ch| matches!(ch, '.' | '\x1f'))
 }
 
 #[cfg(test)]
@@ -485,6 +516,13 @@ mod tests {
             find_rejected_marker(&huge_parts.closed_inline[0]),
             Some("not yet confirmed")
         );
+
+        let short_open = strip_comment_from_line("<!--> ## Not approved", false);
+        assert_eq!(short_open.cleaned, " ## Not approved");
+        assert_eq!(short_open.opened_tail, None);
+        let short_dash = strip_comment_from_line("<!--->\n", false);
+        assert_eq!(short_dash.cleaned, "\n");
+        assert_eq!(short_dash.opened_tail, None);
     }
 
     #[test]
@@ -541,6 +579,28 @@ mod tests {
             Some("not yet confirmed")
         );
         assert_eq!(find_rejected_marker("draft_v2"), Some("draft"));
+        assert_eq!(find_rejected_marker("drafts"), Some("drafts"));
+        assert_eq!(find_rejected_marker("estimation"), Some("estimation"));
+        assert_eq!(
+            find_rejected_marker("un\u{2011}verified"),
+            Some("unverified")
+        );
+        assert_eq!(
+            find_rejected_marker("un\u{2010}verified"),
+            Some("unverified")
+        );
+        assert_eq!(
+            find_rejected_marker("not\u{2012}verified"),
+            Some("not verified")
+        );
+        assert_eq!(
+            find_rejected_marker("not\u{2013}verified"),
+            Some("not verified")
+        );
+        assert_eq!(find_rejected_marker("T.B.D."), Some("tbd"));
+        assert_eq!(find_rejected_marker("t.b.d."), Some("tbd"));
+        assert_eq!(find_rejected_marker("t.b.d"), Some("tbd"));
+        assert_eq!(find_rejected_marker("t..b.d"), None);
         assert_eq!(find_rejected_marker("_un__verified_"), Some("unverified"));
         assert_eq!(find_rejected_marker("drafted templates"), None);
 

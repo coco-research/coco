@@ -13,6 +13,9 @@ use crate::CliOutput;
 /// Maximum allowed input file size in bytes (4 MiB).
 pub const MAX_INPUT_FILE_BYTES: usize = 4 * 1024 * 1024;
 
+/// Maximum number of distinct hidden Unicode code points listed in one violation.
+const MAX_REPORTED_HIDDEN_CODE_POINTS: usize = 16;
+
 /// Reserve one byte for the trailing newline written by `main.rs`.
 const MAX_JSON_OUTPUT_BYTES: usize = MAX_CLI_JSON_BYTES - 1;
 
@@ -248,7 +251,8 @@ fn parse_args(args: &[String]) -> Result<ParsedArgs, String> {
             }
             other => {
                 return Err(format!(
-                    "unknown argument for check-social-plan: {other}\n{USAGE}"
+                    "unknown argument for check-social-plan: {}\n{USAGE}",
+                    escape_display_text(other)
                 ));
             }
         }
@@ -289,9 +293,13 @@ fn assign_path_flag(
 }
 
 fn read_regular_utf8_file(path: &Path, flag_name: &str) -> Result<String, String> {
-    let display = path.display();
-    let symlink_meta = fs::symlink_metadata(path)
-        .map_err(|error| format!("failed to inspect {flag_name} ({display}): {error}"))?;
+    let display = escape_display_text(&path.to_string_lossy());
+    let symlink_meta = fs::symlink_metadata(path).map_err(|error| {
+        format!(
+            "failed to inspect {flag_name} ({display}): {}",
+            escape_display_text(&error.to_string())
+        )
+    })?;
     if symlink_meta.file_type().is_symlink() {
         return Err(format!("{flag_name} must not be a symlink: {display}"));
     }
@@ -304,11 +312,18 @@ fn read_regular_utf8_file(path: &Path, flag_name: &str) -> Result<String, String
         ));
     }
 
-    let file = File::open(path)
-        .map_err(|error| format!("failed to open {flag_name} ({display}): {error}"))?;
-    let file_meta = file
-        .metadata()
-        .map_err(|error| format!("failed to inspect {flag_name} ({display}): {error}"))?;
+    let file = File::open(path).map_err(|error| {
+        format!(
+            "failed to open {flag_name} ({display}): {}",
+            escape_display_text(&error.to_string())
+        )
+    })?;
+    let file_meta = file.metadata().map_err(|error| {
+        format!(
+            "failed to inspect {flag_name} ({display}): {}",
+            escape_display_text(&error.to_string())
+        )
+    })?;
     if !file_meta.is_file() {
         return Err(format!("{flag_name} must be a regular file: {display}"));
     }
@@ -317,15 +332,24 @@ fn read_regular_utf8_file(path: &Path, flag_name: &str) -> Result<String, String
     let mut bytes = Vec::new();
     file.take(max_read_bytes)
         .read_to_end(&mut bytes)
-        .map_err(|error| format!("failed to read {flag_name} ({display}): {error}"))?;
+        .map_err(|error| {
+            format!(
+                "failed to read {flag_name} ({display}): {}",
+                escape_display_text(&error.to_string())
+            )
+        })?;
     if bytes.len() > MAX_INPUT_FILE_BYTES {
         return Err(format!(
             "{flag_name} exceeds maximum file size of {MAX_INPUT_FILE_BYTES} bytes: {display}"
         ));
     }
 
-    String::from_utf8(bytes)
-        .map_err(|error| format!("{flag_name} must be valid UTF-8 ({display}): {error}"))
+    String::from_utf8(bytes).map_err(|error| {
+        format!(
+            "{flag_name} must be valid UTF-8 ({display}): {}",
+            escape_display_text(&error.to_string())
+        )
+    })
 }
 
 /// Parse fact definitions from a Markdown facts document.
@@ -351,7 +375,10 @@ pub fn parse_facts(contents: &str) -> Result<BTreeMap<String, Fact>, String> {
 
         if let Some((fact_id, fact_text, is_bullet)) = extract_fact_definition(trimmed) {
             if facts.contains_key(&fact_id) {
-                return Err(format!("duplicate fact ID \"{fact_id}\""));
+                return Err(format!(
+                    "duplicate fact ID \"{}\"",
+                    escape_display_text(&fact_id)
+                ));
             }
             let numbers = collect_normalized_numbers(&fact_text, false);
             facts.insert(
@@ -690,7 +717,7 @@ fn build_platform_limit(
     if platform.is_empty() || platform.chars().any(char::is_whitespace) {
         return Err(format!(
             "unverified platform limit entry: invalid platform name \"{}\"",
-            raw_platform.trim()
+            escape_display_text(raw_platform.trim())
         ));
     }
 
@@ -698,22 +725,27 @@ fn build_platform_limit(
     let max_chars = cleaned_max.parse::<usize>().ok().filter(|value| *value > 0);
     let Some(max_chars) = max_chars else {
         return Err(format!(
-            "unverified platform limit entry for \"{platform}\": max_chars must be a positive integer, got \"{}\"",
-            raw_max_chars.trim()
+            "unverified platform limit entry for \"{}\": max_chars must be a positive integer, got \"{}\"",
+            escape_display_text(&platform),
+            escape_display_text(raw_max_chars.trim())
         ));
     };
 
     let verified_date = strip_inline_wrappers(raw_verified_date);
     if !is_valid_iso_date(verified_date) {
         return Err(format!(
-            "unverified platform limit entry for \"{platform}\": missing or invalid verified_date \"{verified_date}\" (expected YYYY-MM-DD)"
+            "unverified platform limit entry for \"{}\": missing or invalid verified_date \"{}\" (expected YYYY-MM-DD)",
+            escape_display_text(&platform),
+            escape_display_text(verified_date)
         ));
     }
 
     let source_url = extract_markdown_link_url(strip_inline_wrappers(raw_source_url));
     if !is_valid_https_url(source_url) {
         return Err(format!(
-            "unverified platform limit entry for \"{platform}\": source_url must be a valid https:// URL, got \"{source_url}\""
+            "unverified platform limit entry for \"{}\": source_url must be a valid https:// URL, got \"{}\"",
+            escape_display_text(&platform),
+            escape_display_text(source_url)
         ));
     }
 
@@ -732,7 +764,7 @@ fn insert_unique_limit(
     if limits.contains_key(&limit.platform) {
         return Err(format!(
             "duplicate verified platform limit entry for \"{}\"",
-            limit.platform
+            escape_display_text(&limit.platform)
         ));
     }
     limits.insert(limit.platform.clone(), limit);
@@ -1107,6 +1139,7 @@ pub fn validate_plan(
     let mut needs_source_markers = Vec::new();
 
     for post in posts {
+        validate_post_hidden_unicode(post, &mut violations);
         validate_post_platform_and_limit(post, limits, &mut violations);
         validate_post_facts_and_numbers(post, facts, &mut violations);
         validate_post_growth_claims(post, &mut violations);
@@ -1132,6 +1165,165 @@ pub fn validate_plan(
         needs_source_markers,
         violations,
     }
+}
+
+fn is_terminal_control(ch: char) -> bool {
+    matches!(ch as u32, 0x00..=0x1F | 0x7F..=0x9F)
+}
+
+fn is_invisible_bidi_or_tag(ch: char) -> bool {
+    matches!(
+        ch as u32,
+        0x00AD
+            | 0x061C
+            | 0x180E
+            | 0x200B..=0x200F
+            | 0x202A..=0x202E
+            | 0x2060..=0x2069
+            | 0x3164
+            | 0xFEFF
+            | 0xE0000..=0xE007F
+            | 0xE0100..=0xE01EF
+    )
+}
+
+fn is_emoji_base_or_modifier(ch: char) -> bool {
+    matches!(
+        ch as u32,
+        0x2194..=0x2199
+            | 0x21A9..=0x21AA
+            | 0x231A..=0x231B
+            | 0x2328
+            | 0x23CF
+            | 0x23E9..=0x23F3
+            | 0x23F8..=0x23FA
+            | 0x2600..=0x27BF
+            | 0x2934..=0x2935
+            | 0x2B05..=0x2B07
+            | 0x2B1B..=0x2B1C
+            | 0x2B50
+            | 0x2B55
+            | 0x3030
+            | 0x303D
+            | 0x3297
+            | 0x3299
+            | 0x1F000..=0x1FAFF
+    )
+}
+
+fn is_emoji_zwj_at(chars: &[char], index: usize) -> bool {
+    if chars[index] != '\u{200D}' || index == 0 || index + 1 >= chars.len() {
+        return false;
+    }
+    let mut prev_index = index - 1;
+    if chars[prev_index] == '\u{FE0F}' {
+        if prev_index == 0 {
+            return false;
+        }
+        prev_index -= 1;
+    }
+    is_emoji_base_or_modifier(chars[prev_index]) && is_emoji_base_or_modifier(chars[index + 1])
+}
+
+fn format_code_point(ch: char) -> String {
+    let code = ch as u32;
+    if code <= 0xFFFF {
+        format!("<U+{code:04X}>")
+    } else {
+        format!("<U+{code:05X}>")
+    }
+}
+
+fn escape_display_text(text: &str) -> String {
+    if !text
+        .chars()
+        .any(|ch| is_terminal_control(ch) || is_invisible_bidi_or_tag(ch))
+    {
+        return text.to_owned();
+    }
+    let chars: Vec<char> = text.chars().collect();
+    let mut output = String::with_capacity(text.len());
+    for (index, &ch) in chars.iter().enumerate() {
+        let is_hidden = is_invisible_bidi_or_tag(ch) && !is_emoji_zwj_at(&chars, index);
+        if is_terminal_control(ch) || is_hidden {
+            output.push_str(&format_code_point(ch));
+        } else {
+            output.push(ch);
+        }
+    }
+    output
+}
+
+fn strip_hidden_unicode(text: &str) -> String {
+    if !text.chars().any(is_invisible_bidi_or_tag) {
+        return text.to_owned();
+    }
+    let chars: Vec<char> = text.chars().collect();
+    let mut output = String::with_capacity(text.len());
+    for (index, &ch) in chars.iter().enumerate() {
+        if is_invisible_bidi_or_tag(ch) && !is_emoji_zwj_at(&chars, index) {
+            continue;
+        }
+        output.push(ch);
+    }
+    output
+}
+
+fn collect_hidden_unicode(text: &str, unique: &mut BTreeSet<char>, total_count: &mut usize) {
+    if !text.chars().any(is_invisible_bidi_or_tag) {
+        return;
+    }
+    let chars: Vec<char> = text.chars().collect();
+    for (index, &ch) in chars.iter().enumerate() {
+        if is_invisible_bidi_or_tag(ch) && !is_emoji_zwj_at(&chars, index) {
+            *total_count += 1;
+            unique.insert(ch);
+        }
+    }
+}
+
+fn validate_post_hidden_unicode(post: &PostEntry, violations: &mut Vec<Violation>) {
+    let mut unique: BTreeSet<char> = BTreeSet::new();
+    let mut total_count = 0usize;
+
+    collect_hidden_unicode(&post.id, &mut unique, &mut total_count);
+    if let Some(platform) = post.platform.as_deref() {
+        collect_hidden_unicode(platform, &mut unique, &mut total_count);
+    }
+    for source in &post.sources {
+        collect_hidden_unicode(source, &mut unique, &mut total_count);
+    }
+    collect_hidden_unicode(&post.body, &mut unique, &mut total_count);
+
+    if total_count == 0 {
+        return;
+    }
+
+    let mut labels: Vec<String> = unique
+        .iter()
+        .take(MAX_REPORTED_HIDDEN_CODE_POINTS)
+        .map(|&ch| format_code_point(ch))
+        .collect();
+    if unique.len() > MAX_REPORTED_HIDDEN_CODE_POINTS {
+        labels.push(format!(
+            "... (+{} more unique)",
+            unique.len() - MAX_REPORTED_HIDDEN_CODE_POINTS
+        ));
+    }
+
+    let noun = if total_count == 1 {
+        "character"
+    } else {
+        "characters"
+    };
+    violations.push(Violation {
+        post_id: post.id.clone(),
+        rule: "hidden_unicode".to_owned(),
+        message: format!(
+            "contains {total_count} hidden non-emoji invisible/bidi/tag Unicode {noun}: {}",
+            labels.join(", ")
+        ),
+    });
 }
 
 fn validate_post_platform_and_limit(
@@ -1202,7 +1394,8 @@ fn validate_post_facts_and_numbers(
         }
     }
 
-    let body_without_citations = strip_fact_citation_tags(&post.body);
+    let normalized_body = strip_hidden_unicode(&post.body);
+    let body_without_citations = strip_fact_citation_tags(&normalized_body);
     let mut reported_numbers: BTreeSet<String> = BTreeSet::new();
     for line in body_without_citations.lines() {
         for number in extract_numbers(line, true) {
@@ -1234,7 +1427,8 @@ fn validate_post_facts_and_numbers(
 }
 
 fn validate_post_growth_claims(post: &PostEntry, violations: &mut Vec<Violation>) {
-    let normalized = collapse_whitespace_lowercase(&post.body);
+    let without_hidden = strip_hidden_unicode(&post.body);
+    let normalized = collapse_whitespace_lowercase(&without_hidden);
     for phrase in FORBIDDEN_UNBACKED_CLAIMS {
         if contains_phrase_with_leading_boundary(&normalized, phrase) {
             violations.push(Violation {
@@ -1557,11 +1751,11 @@ fn format_report_json(report: &ValidationReport) -> Result<String, String> {
             let mut obj = BTreeMap::new();
             obj.insert(
                 "detail".to_owned(),
-                JsonValue::String(marker.detail.clone()),
+                JsonValue::String(escape_display_text(&marker.detail)),
             );
             obj.insert(
                 "post_id".to_owned(),
-                JsonValue::String(marker.post_id.clone()),
+                JsonValue::String(escape_display_text(&marker.post_id)),
             );
             JsonValue::Object(obj)
         })
@@ -1590,21 +1784,27 @@ fn format_report_json(report: &ValidationReport) -> Result<String, String> {
             let mut obj = BTreeMap::new();
             obj.insert(
                 "message".to_owned(),
-                JsonValue::String(violation.message.clone()),
+                JsonValue::String(escape_display_text(&violation.message)),
             );
             obj.insert(
                 "post_id".to_owned(),
-                JsonValue::String(violation.post_id.clone()),
+                JsonValue::String(escape_display_text(&violation.post_id)),
             );
-            obj.insert("rule".to_owned(), JsonValue::String(violation.rule.clone()));
+            obj.insert(
+                "rule".to_owned(),
+                JsonValue::String(escape_display_text(&violation.rule)),
+            );
             JsonValue::Object(obj)
         })
         .collect();
     root.insert("violations".to_owned(), JsonValue::Array(violations));
 
-    let encoded = JsonValue::Object(root)
-        .to_json()
-        .map_err(|error| format!("failed to serialize validation report JSON: {error}"))?;
+    let encoded = JsonValue::Object(root).to_json().map_err(|error| {
+        format!(
+            "failed to serialize validation report JSON: {}",
+            escape_display_text(&error.to_string())
+        )
+    })?;
     if encoded.len() > MAX_JSON_OUTPUT_BYTES {
         return Err(format!(
             "validation report JSON ({} bytes) exceeds maximum CLI output size of {MAX_JSON_OUTPUT_BYTES} bytes",
@@ -1631,13 +1831,16 @@ fn format_report_text(report: &ValidationReport) -> String {
     for violation in &report.violations {
         lines.push(format!(
             "- [{}] {}: {}",
-            violation.post_id, violation.rule, violation.message
+            escape_display_text(&violation.post_id),
+            escape_display_text(&violation.rule),
+            escape_display_text(&violation.message)
         ));
     }
     for marker in &report.needs_source_markers {
         lines.push(format!(
             "needs-source [{}]: {}",
-            marker.post_id, marker.detail
+            escape_display_text(&marker.post_id),
+            escape_display_text(&marker.detail)
         ));
     }
     lines.join("\n")

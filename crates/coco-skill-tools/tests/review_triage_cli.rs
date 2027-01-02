@@ -88,6 +88,10 @@ impl TempDirGuard {
     }
 
     fn write_file(&self, relative_path: &str, contents: &str) -> PathBuf {
+        self.write_bytes(relative_path, contents.as_bytes())
+    }
+
+    fn write_bytes(&self, relative_path: &str, contents: &[u8]) -> PathBuf {
         let file_path = self.path.join(relative_path);
         if let Some(parent) = file_path.parent() {
             fs::create_dir_all(parent).expect("failed to create parent directory");
@@ -592,4 +596,432 @@ fn symlink_diff_file_and_symlink_out_fail_closed() {
         .to_ascii_lowercase()
         .contains("symlink"));
     assert_eq!(fs::read_to_string(&sentinel).unwrap(), "KEEP ME");
+}
+
+fn is_forbidden_rendered_char(ch: char) -> bool {
+    let code = ch as u32;
+    matches!(
+        code,
+        0x00..=0x1F
+            | 0x7F..=0x9F
+            | 0x00AD
+            | 0x061C
+            | 0x180E
+            | 0x200B..=0x200F
+            | 0x202A..=0x202E
+            | 0x2060..=0x2069
+            | 0x3164
+            | 0xFEFF
+            | 0xE0000..=0xE007F
+            | 0xE0100..=0xE01EF
+    )
+}
+
+fn count_unescaped_pipes(line: &str) -> usize {
+    let bytes = line.as_bytes();
+    let mut count = 0usize;
+    let mut index = 0usize;
+    while index < bytes.len() {
+        if bytes[index] == b'|' && (index == 0 || bytes[index - 1] != b'\\') {
+            count += 1;
+        }
+        index += 1;
+    }
+    count
+}
+
+#[test]
+fn hostile_control_and_invisible_unicode_paths_are_escaped_in_markdown_and_json() {
+    let invisible_samples = [
+        '\u{0007}',
+        '\u{001B}',
+        '\u{007F}',
+        '\u{0085}',
+        '\u{009B}',
+        '\u{00AD}',
+        '\u{061C}',
+        '\u{180E}',
+        '\u{200B}',
+        '\u{200F}',
+        '\u{202A}',
+        '\u{202E}',
+        '\u{2060}',
+        '\u{2069}',
+        '\u{3164}',
+        '\u{FEFF}',
+        '\u{E0000}',
+        '\u{E007F}',
+        '\u{E0100}',
+        '\u{E01EF}',
+    ];
+    let mut invisible_name = String::from("src/inv_");
+    for ch in invisible_samples {
+        invisible_name.push(ch);
+    }
+    invisible_name.push_str(".js");
+
+    let diff = format!(
+        "\
+diff --git a/src/\x1b[31mred.js b/src/\x1b[31mred.js
+index 1111111..2222222 100644
+--- a/src/\x1b[31mred.js
++++ b/src/\x1b[31mred.js
+@@ -1,1 +1,2 @@
+ const a = 1;
++const b = 2;
+diff --git a/hooks/\x1b[31mpre.sh b/hooks/\x1b[31mpre.sh
+index 1111111..2222222 100644
+--- a/hooks/\x1b[31mpre.sh
++++ b/hooks/\x1b[31mpre.sh
+@@ -1,1 +1,2 @@
+ #!/bin/sh
++echo ok
+diff --git \"a/src/line1\\nline2\\r.js\" \"b/src/line1\\nline2\\r.js\"
+index 1111111..2222222 100644
+--- \"a/src/line1\\nline2\\r.js\"
++++ \"b/src/line1\\nline2\\r.js\"
+@@ -1,1 +1,2 @@
+ const x = 1;
++const y = 2;
+diff --git a/{invisible_name} b/{invisible_name}
+index 1111111..2222222 100644
+--- a/{invisible_name}
++++ b/{invisible_name}
+@@ -1,1 +1,2 @@
+ const m = 1;
++const n = 2;
+diff --git a/src/col|break`tick.js b/src/col|break`tick.js
+index 1111111..2222222 100644
+--- a/src/col|break`tick.js
++++ b/src/col|break`tick.js
+@@ -1,1 +1,2 @@
+ const p = 1;
++const q = 2;
+"
+    );
+
+    let temp = TempDirGuard::new("control-escape");
+    let diff_path = temp.write_file("hostile.diff", &diff);
+    let out_path = temp.path().join("review-triage.md");
+    let diff_arg = diff_path.to_str().expect("utf8 path");
+    let out_arg = out_path.to_str().expect("utf8 path");
+
+    let md_output = run_cli(&["review-triage", "--diff-file", diff_arg, "--out", out_arg]);
+    assert_eq!(
+        exit_code(&md_output),
+        0,
+        "stderr: {}",
+        stderr_text(&md_output)
+    );
+    assert!(
+        !md_output.stdout.contains(&0x1B),
+        "raw ESC byte leaked into markdown stdout"
+    );
+    let markdown = fs::read_to_string(&out_path).expect("markdown file should exist");
+    assert!(
+        !markdown.as_bytes().contains(&0x1B),
+        "raw ESC byte leaked into markdown file"
+    );
+    assert_no_forbidden_phrases("hostile markdown", &markdown);
+    assert!(markdown.contains("src/<U+001B>[31mred.js"));
+    assert!(markdown.contains("hooks/<U+001B>[31mpre.sh"));
+    assert!(markdown.contains("src/line1<U+000A>line2<U+000D>.js"));
+
+    for ch in invisible_samples {
+        let marker = format!("<U+{:04X}>", ch as u32);
+        assert!(
+            markdown.contains(&marker),
+            "markdown missing escape marker {marker}"
+        );
+        assert!(
+            !markdown.contains(ch),
+            "markdown leaked raw forbidden char {marker}"
+        );
+    }
+
+    let table_section = markdown
+        .split("## File Classifications")
+        .nth(1)
+        .expect("missing table section");
+    let pipe_row = table_section
+        .lines()
+        .find(|line| line.contains("col\\|break'tick.js"))
+        .expect("pipe and backtick filename must be safely escaped in table");
+    assert_eq!(
+        count_unescaped_pipes(pipe_row),
+        7,
+        "hostile filename must not break markdown table columns: {pipe_row}"
+    );
+
+    let json_output = run_cli(&["review-triage", "--diff-file", diff_arg, "--json"]);
+    assert_eq!(
+        exit_code(&json_output),
+        0,
+        "stderr: {}",
+        stderr_text(&json_output)
+    );
+    assert!(
+        !json_output.stdout.contains(&0x1B),
+        "raw ESC byte leaked into JSON stdout"
+    );
+    let json_stdout = stdout_text(&json_output);
+    assert_no_forbidden_phrases("hostile json", &json_stdout);
+
+    let parsed = parse_json(json_stdout.trim_end().as_bytes(), MAX_CLI_JSON_BYTES)
+        .expect("JSON output must be valid RFC 8259 JSON");
+    let files = parsed.as_object().unwrap()["files"].as_array().unwrap();
+    assert_eq!(files.len(), 5);
+
+    for entry in files {
+        let row = entry.as_object().unwrap();
+        let path = row["path"].as_str().unwrap();
+        let evidence = row["evidence"].as_str().unwrap();
+        for (field, value) in [("path", path), ("evidence", evidence)] {
+            if let Some(bad) = value.chars().find(|ch| is_forbidden_rendered_char(*ch)) {
+                panic!(
+                    "JSON {field} leaked forbidden char <U+{:04X}>: {value:?}",
+                    bad as u32
+                );
+            }
+        }
+    }
+
+    let ansi_entry = file_entry(files, "src/<U+001B>[31mred.js")
+        .as_object()
+        .unwrap();
+    assert_eq!(ansi_entry["risk"].as_str(), Some("MEDIUM"));
+
+    let hook_entry = file_entry(files, "hooks/<U+001B>[31mpre.sh")
+        .as_object()
+        .unwrap();
+    assert_eq!(hook_entry["risk"].as_str(), Some("HIGH"));
+    assert_eq!(
+        hook_entry["rule"].as_str(),
+        Some("agent_instruction_or_hook")
+    );
+    assert!(
+        hook_entry["evidence"]
+            .as_str()
+            .unwrap()
+            .contains("hooks/<U+001B>[31mpre.sh"),
+        "evidence must escape path control bytes: {:?}",
+        hook_entry["evidence"]
+    );
+
+    let newline_entry = file_entry(files, "src/line1<U+000A>line2<U+000D>.js")
+        .as_object()
+        .unwrap();
+    assert_eq!(newline_entry["risk"].as_str(), Some("MEDIUM"));
+}
+
+#[test]
+fn agent_instruction_and_hook_files_classify_as_high_while_docs_stay_low() {
+    let diff = "\
+diff --git a/AGENTS.md b/AGENTS.md
+index 1111111..2222222 100644
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -1,1 +1,2 @@
+ # Rules
++New agent directive.
+diff --git a/CLAUDE.md b/CLAUDE.md
+index 1111111..2222222 100644
+--- a/CLAUDE.md
++++ b/CLAUDE.md
+@@ -1,1 +1,2 @@
+ # Guide
++Follow new instruction.
+diff --git a/skills/foo/SKILL.md b/skills/foo/SKILL.md
+index 1111111..2222222 100644
+--- a/skills/foo/SKILL.md
++++ b/skills/foo/SKILL.md
+@@ -1,1 +1,2 @@
+ # Skill
++Run helper command.
+diff --git a/nested/agents.md b/nested/agents.md
+index 1111111..2222222 100644
+--- a/nested/agents.md
++++ b/nested/agents.md
+@@ -1,1 +1,2 @@
+ # Nested
++Lowercase agent file.
+diff --git a/hooks/pre.sh b/hooks/pre.sh
+index 1111111..2222222 100644
+--- a/hooks/pre.sh
++++ b/hooks/pre.sh
+@@ -1,1 +1,2 @@
+ #!/bin/sh
++echo hook
+diff --git a/.claude/settings.json b/.claude/settings.json
+index 1111111..2222222 100644
+--- a/.claude/settings.json
++++ b/.claude/settings.json
+@@ -1,1 +1,2 @@
+ {}
++// setting
+diff --git a/README.md b/README.md
+index 1111111..2222222 100644
+--- a/README.md
++++ b/README.md
+@@ -1,1 +1,2 @@
+ # Demo
++Docs note.
+diff --git a/docs/overview.md b/docs/overview.md
+index 1111111..2222222 100644
+--- a/docs/overview.md
++++ b/docs/overview.md
+@@ -1,1 +1,2 @@
+ # Overview
++More prose.
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 1111111..2222222 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -1,1 +1,2 @@
+ # Changelog
++- Note.
+diff --git a/LICENSE.md b/LICENSE.md
+index 1111111..2222222 100644
+--- a/LICENSE.md
++++ b/LICENSE.md
+@@ -1,1 +1,2 @@
+ MIT
++Copyright line.
+";
+    let temp = TempDirGuard::new("agent-files");
+    let diff_path = temp.write_file("agent.diff", diff);
+
+    let output = run_cli(&[
+        "review-triage",
+        "--diff-file",
+        diff_path.to_str().expect("utf8 path"),
+        "--json",
+    ]);
+    assert_eq!(exit_code(&output), 0, "stderr: {}", stderr_text(&output));
+    let json_stdout = stdout_text(&output);
+    assert_no_forbidden_phrases("agent files json", &json_stdout);
+
+    let parsed =
+        parse_json(json_stdout.trim_end().as_bytes(), MAX_CLI_JSON_BYTES).expect("valid JSON");
+    let files = parsed.as_object().unwrap()["files"].as_array().unwrap();
+    assert_eq!(files.len(), 10);
+
+    for high_path in [
+        "AGENTS.md",
+        "CLAUDE.md",
+        "skills/foo/SKILL.md",
+        "nested/agents.md",
+        "hooks/pre.sh",
+        ".claude/settings.json",
+    ] {
+        let entry = file_entry(files, high_path).as_object().unwrap();
+        assert_eq!(
+            entry["risk"].as_str(),
+            Some("HIGH"),
+            "expected HIGH for {high_path}: {entry:?}"
+        );
+        assert_eq!(
+            entry["rule"].as_str(),
+            Some("agent_instruction_or_hook"),
+            "expected agent_instruction_or_hook for {high_path}: {entry:?}"
+        );
+    }
+
+    for low_path in [
+        "README.md",
+        "docs/overview.md",
+        "CHANGELOG.md",
+        "LICENSE.md",
+    ] {
+        let entry = file_entry(files, low_path).as_object().unwrap();
+        assert_eq!(
+            entry["risk"].as_str(),
+            Some("LOW"),
+            "expected LOW for {low_path}: {entry:?}"
+        );
+        assert_eq!(
+            entry["rule"].as_str(),
+            Some("documentation_only"),
+            "expected documentation_only for {low_path}: {entry:?}"
+        );
+    }
+}
+
+#[test]
+fn diff_headers_with_timestamps_and_invalid_utf8_with_drop_table_classify_high() {
+    let mut raw_diff = Vec::new();
+    raw_diff.extend_from_slice(
+        concat!(
+            "--- a/db/migrations/001.sql\t2027-01-01\n",
+            "+++ b/db/migrations/001.sql\t2027-01-01\n",
+            "@@ -0,0 +1 @@\n",
+            "+CREATE TABLE items (id INT);\n",
+            "diff --git a/src/raw_query.js b/src/raw_query.js\n",
+            "index 1111111..2222222 100644\n",
+            "--- a/src/raw_query.js\n",
+            "+++ b/src/raw_query.js\n",
+            "@@ -1,1 +1,2 @@\n",
+            " const ok = 1;\n",
+            "+",
+        )
+        .as_bytes(),
+    );
+    raw_diff.push(0xFF);
+    raw_diff.extend_from_slice(b"DROP TABLE users;\n");
+    raw_diff.extend_from_slice(
+        concat!(
+            "diff --git a/src/split_query.js b/src/split_query.js\n",
+            "index 1111111..2222222 100644\n",
+            "--- a/src/split_query.js\n",
+            "+++ b/src/split_query.js\n",
+            "@@ -1,1 +1,3 @@\n",
+            " const ok = 1;\n",
+            "+DROP \\\n",
+            "+  TABLE sessions;\n",
+            "diff --git a/docs/after.md b/docs/after.md\n",
+            "index 1111111..2222222 100644\n",
+            "--- a/docs/after.md\n",
+            "+++ b/docs/after.md\n",
+            "@@ -1,1 +1,2 @@\n",
+            " # After\n",
+            "+Clean trailing file.\n",
+        )
+        .as_bytes(),
+    );
+
+    let temp = TempDirGuard::new("timestamp-utf8");
+    let diff_path = temp.write_bytes("raw.diff", &raw_diff);
+
+    let output = run_cli(&[
+        "review-triage",
+        "--diff-file",
+        diff_path.to_str().expect("utf8 path"),
+        "--json",
+    ]);
+    assert_eq!(exit_code(&output), 0, "stderr: {}", stderr_text(&output));
+    let json_stdout = stdout_text(&output);
+    assert_no_forbidden_phrases("timestamp utf8 json", &json_stdout);
+
+    let parsed =
+        parse_json(json_stdout.trim_end().as_bytes(), MAX_CLI_JSON_BYTES).expect("valid JSON");
+    let files = parsed.as_object().unwrap()["files"].as_array().unwrap();
+    assert_eq!(files.len(), 4);
+
+    let migration = file_entry(files, "db/migrations/001.sql")
+        .as_object()
+        .unwrap();
+    assert_eq!(migration["risk"].as_str(), Some("HIGH"));
+    assert_eq!(migration["rule"].as_str(), Some("database_migration"));
+
+    let raw_query = file_entry(files, "src/raw_query.js").as_object().unwrap();
+    assert_eq!(raw_query["risk"].as_str(), Some("HIGH"));
+    assert_eq!(raw_query["rule"].as_str(), Some("high_risk_diff_content"));
+
+    let split_query = file_entry(files, "src/split_query.js").as_object().unwrap();
+    assert_eq!(split_query["risk"].as_str(), Some("HIGH"));
+    assert_eq!(split_query["rule"].as_str(), Some("high_risk_diff_content"));
+
+    let after = file_entry(files, "docs/after.md").as_object().unwrap();
+    assert_eq!(after["risk"].as_str(), Some("LOW"));
+    assert_eq!(after["rule"].as_str(), Some("documentation_only"));
 }

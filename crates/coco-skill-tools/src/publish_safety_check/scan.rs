@@ -150,6 +150,37 @@ pub fn norm_view(line: &str) -> (String, Vec<Span>) {
     (out, sp)
 }
 
+#[derive(Clone, Copy)]
+struct RunInfo {
+    has_slash: bool,
+    len: usize,
+    first: u8,
+    last: u8,
+}
+
+impl RunInfo {
+    fn from_tok(tok: &str) -> Self {
+        let b = tok.as_bytes();
+        Self {
+            has_slash: b.iter().any(|&c| c == b'/' || c == b'\\'),
+            len: b.len(),
+            first: b[0],
+            last: b[b.len() - 1],
+        }
+    }
+
+    fn push_tok(&mut self, tok: &str) {
+        let b = tok.as_bytes();
+        self.has_slash |= b.iter().any(|&c| c == b'/' || c == b'\\');
+        self.len += b.len();
+        self.last = b[b.len() - 1];
+    }
+
+    fn is_drive(&self) -> bool {
+        self.len == 2 && self.last == b':' && self.first.is_ascii_alphabetic()
+    }
+}
+
 /// Collapse single-character spaced runs and isolated separators on a normalized view.
 pub fn despace_view(norm: &str, nsp: &[Span]) -> (String, Vec<Span>) {
     let (mut toks, mut pos) = (Vec::new(), 0);
@@ -165,7 +196,7 @@ pub fn despace_view(norm: &str, nsp: &[Span]) -> (String, Vec<Span>) {
     let (mut drop, bytes, mut idx) = (vec![false; toks.len() - 1], norm.as_bytes(), 0);
     while idx < toks.len() {
         let mut end = idx;
-        while end < toks.len() && norm[toks[end].0..toks[end].1].chars().count() == 1 {
+        while end < toks.len() && nsp[toks[end].0] == nsp[toks[end].1 - 1] {
             end += 1;
         }
         if end - idx >= 3 {
@@ -179,6 +210,7 @@ pub fn despace_view(norm: &str, nsp: &[Span]) -> (String, Vec<Span>) {
         }
         idx = end.max(idx + 1);
     }
+    let mut prev_run: Option<RunInfo> = None;
     for (k, &(ts, te)) in toks.iter().enumerate() {
         let tok = &norm[ts..te];
         let mid = k > 0 && k + 1 < toks.len();
@@ -198,19 +230,18 @@ pub fn despace_view(norm: &str, nsp: &[Span]) -> (String, Vec<Span>) {
             if k + 1 < toks.len() {
                 drop[k] = true;
             }
-            if k > 0 {
-                let mut g = k - 1;
-                while g > 0 && drop[g - 1] {
-                    g -= 1;
-                }
-                let prev: String = toks[g..k].iter().map(|&(a, b)| &norm[a..b]).collect();
-                let drv = prev.len() == 2
-                    && prev.ends_with(':')
-                    && prev.as_bytes()[0].is_ascii_alphabetic();
-                if prev.contains(['/', '\\']) || drv {
-                    drop[k - 1] = true;
-                }
+            if k > 0 && !drop[k - 1] && prev_run.is_some_and(|r| r.has_slash || r.is_drive()) {
+                drop[k - 1] = true;
             }
+        }
+        if k > 0 && drop[k - 1] {
+            if let Some(run) = &mut prev_run {
+                run.push_tok(tok);
+            } else {
+                prev_run = Some(RunInfo::from_tok(tok));
+            }
+        } else {
+            prev_run = Some(RunInfo::from_tok(tok));
         }
     }
     let mut out = String::with_capacity(norm.len());
@@ -344,7 +375,7 @@ pub fn find_win_paths(s: &str, ci: bool) -> Vec<Span> {
     out
 }
 
-/// Find email address spans (`local@domain.tld`).
+/// Find email address spans (`local@domain.tld`), capping domain scans at 255 bytes past `@`.
 pub fn find_emails(s: &str) -> Vec<Span> {
     let (mut out, b, mut min_st) = (Vec::new(), s.as_bytes(), 0);
     for (i, _) in s.match_indices('@') {
@@ -358,20 +389,30 @@ pub fn find_emails(s: &str) -> Vec<Span> {
         while st < i && !is_word_boundary(s, st) {
             st += 1;
         }
-        let mut en = take_while(b, i + 1, |c| {
+        let dom_lim = b.len().min(i + 1 + 255);
+        let mut en = take_while(&b[..dom_lim], i + 1, |c| {
             c.is_ascii_alphanumeric() || matches!(c, b'.' | b'-')
         });
         let mut best = None;
-        while en > i + 1 {
-            if is_word_boundary(s, en) {
-                let dom = &b[i + 1..en];
-                if let Some(dot) = dom.iter().rposition(|&c| c == b'.') {
-                    let tld = &dom[dot + 1..];
-                    if dot > 0 && tld.len() >= 2 && tld.iter().all(u8::is_ascii_alphabetic) {
-                        best = Some(en);
-                        break;
-                    }
-                }
+        let mut dot = b[i + 1..en]
+            .iter()
+            .rposition(|&c| c == b'.')
+            .map(|d| i + 1 + d);
+        while let Some(dp) = dot {
+            if en <= dp {
+                dot = b[i + 1..en]
+                    .iter()
+                    .rposition(|&c| c == b'.')
+                    .map(|d| i + 1 + d);
+                continue;
+            }
+            if let Some(bad) = b[dp + 1..en].iter().position(|c| !c.is_ascii_alphabetic()) {
+                en = dp + 1 + bad;
+                continue;
+            }
+            if dp > i + 1 && is_word_boundary(s, en) && en - (dp + 1) >= 2 {
+                best = Some(en);
+                break;
             }
             en -= 1;
         }
@@ -537,5 +578,26 @@ mod tests {
         assert_eq!(tok_hit, tok_raw);
         let (wn, wsp) = norm_view("W: d : \\ u s e r s \\ u \\ config.json");
         assert_eq!(find_win_paths(&despace_view(&wn, &wsp).0, true).len(), 1);
+        let spaced_sharp = "S t r a ß e";
+        let (ssn, sssp) = norm_view(spaced_sharp);
+        assert_eq!(despace_view(&ssn, &sssp).0, "strasse");
+        assert_eq!(
+            orig(spaced_sharp, &despace_view(&ssn, &sssp).1, (0, 7)),
+            spaced_sharp
+        );
+        let (drn, drsp) = norm_view("c: \\ users \\ u \\ f");
+        assert_eq!(despace_view(&drn, &drsp).0, "c:\\users\\u\\f");
+        let (abn, absp) = norm_view("ab / cd / ef");
+        assert_eq!(despace_view(&abn, &absp).0, "ab /cd/ef");
+    }
+
+    #[test]
+    fn email_domain_scan_handles_cap_and_tld_trimming() {
+        let em = "a@b.com-foo c@d.com.123 e@f.com123 g@.com";
+        assert_eq!(slice(em, &find_emails(em)), ["a@b.com", "c@d.com"]);
+        let over = format!("u@{}.com", "a".repeat(255));
+        assert!(find_emails(&over).is_empty());
+        let fits = format!("u@{}.com", "a".repeat(251));
+        assert_eq!(slice(&fits, &find_emails(&fits)), [fits.as_str()]);
     }
 }

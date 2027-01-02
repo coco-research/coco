@@ -57,14 +57,22 @@ fn visible_chars(s: &str) -> String {
         .collect()
 }
 
+const MAX_REDACT_ROUNDS: usize = 8;
+
 fn mask_secret(s: &str) -> String {
     let vis = visible_chars(s);
-    if vis.chars().count() <= 4 {
+    if vis.chars().count() < 12 {
         "****".to_owned()
     } else {
         let prefix: String = vis.chars().take(4).collect();
         format!("{prefix}****")
     }
+}
+
+fn has_long_dotless_seg(s: &str) -> bool {
+    visible_chars(s)
+        .split(['.', '/', '\\'])
+        .any(|seg| seg.chars().count() >= 20)
 }
 
 fn fs_err(err: io::Error, label: &str) -> String {
@@ -215,13 +223,13 @@ fn merge_spans(mut spans: Vec<Span>) -> Vec<Span> {
 }
 
 fn resolve_line(lineno: usize, line: &str, raw: Vec<Raw>) -> Vec<Hit> {
-    let prot: Vec<(OptSpan, usize)> = raw
+    let prot: Vec<(OptSpan, usize, bool)> = raw
         .iter()
         .filter(|f| f.4)
         .map(|f| {
             let vlen = valid_span(line, f.0)
                 .map_or(0, |(s, e)| visible_chars(&line[s..e]).chars().count());
-            (f.0, vlen)
+            (f.0, vlen, f.1 == Kind::Blocklist)
         })
         .collect();
     let mut dedup: BTreeMap<(OptSpan, Kind, usize), Raw> = BTreeMap::new();
@@ -251,8 +259,13 @@ fn resolve_line(lineno: usize, line: &str, raw: Vec<Raw>) -> Vec<Hit> {
         .map(|f| {
             let sp = valid_span(line, f.0);
             let orig = sp.map_or("", |(s, e)| &line[s..e]);
-            let (hit, sensitive) = if !f.4 {
-                if sp.is_none() || prot.iter().any(|&(ps, _)| overlaps(f.0, ps)) {
+            let (hit, sensitive) = if f.1 == Kind::Blocklist {
+                (format!("**** (#{})", f.2), true)
+            } else if !f.4 {
+                if sp.is_none()
+                    || prot.iter().any(|&(ps, _, _)| overlaps(f.0, ps))
+                    || has_long_dotless_seg(orig)
+                {
                     ("****".to_owned(), true)
                 } else {
                     let clean: String = orig.chars().filter(|&c| !is_zero_width(c)).collect();
@@ -260,10 +273,10 @@ fn resolve_line(lineno: usize, line: &str, raw: Vec<Raw>) -> Vec<Hit> {
                 }
             } else {
                 let conflict = sp.is_some()
-                    && prot
-                        .iter()
-                        .any(|&(ps, pv)| overlaps(f.0, ps) && (ps.0 != f.0 .0 || pv <= 4));
-                let short = visible_chars(orig).chars().count() <= 4;
+                    && prot.iter().any(|&(ps, pv, is_bl)| {
+                        overlaps(f.0, ps) && (is_bl || ps.0 != f.0 .0 || pv < 12)
+                    });
+                let short = visible_chars(orig).chars().count() < 12;
                 let disp = if sp.is_none() || short || conflict {
                     "****".to_owned()
                 } else {
@@ -290,35 +303,38 @@ fn strip_eol(raw_line: &str) -> &str {
         .unwrap_or(raw_line)
 }
 
+fn scan_line(lineno: usize, line: &str, blocklist: &[BlocklistEntry]) -> Vec<Hit> {
+    let mut raw = Vec::new();
+    scan_view(&mut raw, line.len(), line, None, blocklist, 0);
+    let (norm, nsp) = norm_view(line);
+    if !norm.is_empty() {
+        scan_view(&mut raw, line.len(), &norm, Some(&nsp), blocklist, 1);
+        let (desp, dsp) = despace_view(&norm, &nsp);
+        if !desp.is_empty() {
+            scan_view(&mut raw, line.len(), &desp, Some(&dsp), blocklist, 2);
+        }
+    }
+    let (zw, zsp) = zw_view(line);
+    let views: [(&str, Option<&[Span]>, &str); 2] =
+        [(line, None, ""), (&zw, Some(&zsp), " (normalized)")];
+    for (vi, (vt, vsp, suf)) in views.into_iter().enumerate() {
+        if vi == 1 && vt == line {
+            continue;
+        }
+        for (s, e) in find_entropy(vt) {
+            let osp = map_span(vsp, s, e, line.len());
+            let rule = format!("secret: high-entropy token{suf}");
+            raw.push(Raw(osp, Kind::Entropy, 0, rule, true));
+        }
+    }
+    resolve_line(lineno, line, raw)
+}
+
 /// Scan `text` line-by-line across raw, normalized, and de-spaced passes.
 pub fn scan_text(text: &str, blocklist: &[BlocklistEntry]) -> Vec<Hit> {
     let mut hits = Vec::new();
     for (idx, raw_line) in text.split_inclusive('\n').enumerate() {
-        let line = strip_eol(raw_line);
-        let mut raw = Vec::new();
-        scan_view(&mut raw, line.len(), line, None, blocklist, 0);
-        let (norm, nsp) = norm_view(line);
-        if !norm.is_empty() {
-            scan_view(&mut raw, line.len(), &norm, Some(&nsp), blocklist, 1);
-            let (desp, dsp) = despace_view(&norm, &nsp);
-            if !desp.is_empty() {
-                scan_view(&mut raw, line.len(), &desp, Some(&dsp), blocklist, 2);
-            }
-        }
-        let (zw, zsp) = zw_view(line);
-        let views: [(&str, Option<&[Span]>, &str); 2] =
-            [(line, None, ""), (&zw, Some(&zsp), " (normalized)")];
-        for (vi, (vt, vsp, suf)) in views.into_iter().enumerate() {
-            if vi == 1 && vt == line {
-                continue;
-            }
-            for (s, e) in find_entropy(vt) {
-                let osp = map_span(vsp, s, e, line.len());
-                let rule = format!("secret: high-entropy token{suf}");
-                raw.push(Raw(osp, Kind::Entropy, 0, rule, true));
-            }
-        }
-        hits.extend(resolve_line(idx + 1, line, raw));
+        hits.extend(scan_line(idx + 1, strip_eol(raw_line), blocklist));
     }
     hits
 }
@@ -342,36 +358,64 @@ pub fn format_report(hits: &[Hit]) -> String {
     lines.join("\n")
 }
 
+fn redact_line(line: &str, pending: &[OptSpan]) -> (String, bool) {
+    let spans: Vec<Span> = pending
+        .iter()
+        .filter_map(|&sp| valid_span(line, sp))
+        .collect();
+    if spans.len() != pending.len() {
+        return ("[REDACTED]".to_owned(), true);
+    }
+    let mut out = String::with_capacity(line.len());
+    let mut cur = 0;
+    for (s, e) in merge_spans(spans) {
+        out.push_str(&line[cur..s]);
+        out.push_str("[REDACTED]");
+        cur = e;
+    }
+    out.push_str(&line[cur..]);
+    (out, false)
+}
+
 /// Produce a redacted copy of `text` replacing every hit span with `[REDACTED]`.
-pub fn build_redacted_copy(text: &str, hits: &[Hit]) -> String {
-    let mut by_line: BTreeMap<usize, Vec<&Hit>> = BTreeMap::new();
+///
+/// Re-scans modified lines for up to 8 rounds so newly exposed boundary hits are also redacted;
+/// any line that still has hits after 8 rounds (or an invalid span) becomes `[REDACTED]`.
+pub fn build_redacted_copy(text: &str, hits: &[Hit], blocklist: &[BlocklistEntry]) -> String {
+    if hits.is_empty() {
+        return text.to_owned();
+    }
+    let mut by_line: BTreeMap<usize, Vec<OptSpan>> = BTreeMap::new();
     for h in hits {
-        by_line.entry(h.line).or_default().push(h);
+        by_line.entry(h.line).or_default().push((h.start, h.end));
     }
     let mut out = String::with_capacity(text.len());
     for (idx, raw_line) in text.split_inclusive('\n').enumerate() {
-        let line = strip_eol(raw_line);
-        let eol = &raw_line[line.len()..];
-        let Some(lh) = by_line.get(&(idx + 1)) else {
+        let lineno = idx + 1;
+        let Some(mut pending) = by_line.remove(&lineno) else {
             out.push_str(raw_line);
             continue;
         };
-        let spans: Vec<Span> = lh
-            .iter()
-            .filter_map(|h| valid_span(line, (h.start, h.end)))
-            .collect();
-        if spans.len() != lh.len() {
-            out.push_str("[REDACTED]");
-            out.push_str(eol);
-            continue;
+        let mut cur = strip_eol(raw_line).to_owned();
+        let eol = &raw_line[cur.len()..];
+        for round in 0..MAX_REDACT_ROUNDS {
+            let (next, forced_whole) = redact_line(&cur, &pending);
+            cur = next;
+            if forced_whole {
+                break;
+            }
+            pending = scan_line(lineno, &cur, blocklist)
+                .into_iter()
+                .map(|h| (h.start, h.end))
+                .collect();
+            if pending.is_empty() {
+                break;
+            }
+            if round + 1 == MAX_REDACT_ROUNDS {
+                cur = "[REDACTED]".to_owned();
+            }
         }
-        let mut cur = 0;
-        for (s, e) in merge_spans(spans) {
-            out.push_str(&line[cur..s]);
-            out.push_str("[REDACTED]");
-            cur = e;
-        }
-        out.push_str(&line[cur..]);
+        out.push_str(&cur);
         out.push_str(eol);
     }
     out
@@ -425,10 +469,13 @@ mod tests {
         let report = format_report(&hits);
         assert_eq!(hits.len(), 9, "{report}");
         assert!(report.contains("9 hits. Nothing was changed."));
-        for s in secrets {
+        for s in &secrets[..4] {
             assert!(!report.contains(s) && report.contains(&format!("{}****", &s[..4])));
         }
-        assert!(scan_text(&build_redacted_copy(&sample, &hits), &entries).is_empty());
+        assert!(
+            !report.contains("STAN") && report.contains("| 9 | **** (#1) | project blocklist |")
+        );
+        assert!(scan_text(&build_redacted_copy(&sample, &hits, &entries), &entries).is_empty());
     }
 
     #[test]
@@ -449,11 +496,11 @@ mod tests {
         let report = format_report(&hits);
         assert_eq!(hits.len(), 14, "{report}");
         assert!(hits.iter().all(|h| h.rule.contains("(normalized)")));
-        for leak in ["tW6yZ1cB5hJ0dS8u", "STANDIN-TERM-B", "Straße-Term"] {
+        for leak in ["tW6yZ1cB5hJ0dS8u", "STANDIN-TERM-B", "Straße-Term", "STAN"] {
             assert!(!report.contains(leak));
         }
         assert!(!report.contains("alphabeta"));
-        let red = build_redacted_copy(sample, &hits);
+        let red = build_redacted_copy(sample, &hits, &entries);
         assert!(scan_text(&red, &entries).is_empty());
         for k in 1..=14 {
             assert!(red.contains(&format!("(k{k})")));
@@ -468,7 +515,7 @@ mod tests {
                 sensitive: true,
             };
             assert_eq!(
-                build_redacted_copy("Safe\nSecret\nEnd\n", &[h]),
+                build_redacted_copy("Safe\nSecret\nEnd\n", &[h], &[]),
                 "Safe\n[REDACTED]\nEnd\n"
             );
         }
@@ -492,11 +539,8 @@ mod tests {
         );
         let hits = scan_text(&sample, &entries);
         let report = format_report(&hits);
-        for s in [tok_a, tok_b, ent, "ZETA", "P9_"] {
-            assert!(!report.contains(s));
-        }
-        for s in ["STANDIN-TERM-A", "DUP-CODE-4821"] {
-            assert!(!report.contains(s));
+        for s in [tok_a, tok_b, ent, "ZETA", "P9_", "STAN", "DUP-"] {
+            assert!(!report.contains(s), "leaked {s}:\n{report}");
         }
         assert!(report.contains(&format!("/{ur}/u/ok.txt")));
         for row in [
@@ -504,19 +548,252 @@ mod tests {
             "| 2 | **** | email address |",
             "| 3 | **** | machine path |",
             "| 4 | **** | email address |",
-            "| 4 | **** | project blocklist |",
+            "| 4 | **** (#3) | project blocklist |",
             "| 5 | **** | email address |",
-            "| 10 | **** | project blocklist |",
+            "| 9 | **** | secret: high-entropy token |",
+            "| 10 | **** (#4) | project blocklist |",
             "| 10 | **** | secret: high-entropy token |",
+            "| 13 | **** (#5) | project blocklist |",
+            "| 13 | **** (#6) | project blocklist |",
         ] {
             assert!(report.contains(row), "missing {row}:\n{report}");
         }
-        let same_row = "| 13 | DUP-**** | project blocklist |";
-        assert_eq!(report.matches(same_row).count(), 2);
         let on = |ln: usize| hits.iter().filter(|h| h.line == ln).count();
         assert_eq!((on(7), on(8), on(9), on(10), on(11)), (2, 2, 3, 2, 2));
-        let red = build_redacted_copy(&sample, &hits);
+        let red = build_redacted_copy(&sample, &hits, &entries);
         assert!(red.contains("Delim: `[REDACTED]` and path=[REDACTED]\n"));
         assert!(scan_text(&red, &entries).is_empty());
+    }
+
+    #[test]
+    fn hold_p1_masking_rules_and_glued_dotless_snippets() {
+        let bl = load_entries("p1", "Acmex\nZenith\nCorvus\nStraße\n");
+        for (idx, t) in ["Acmex", "Zenith", "Corvus"].iter().enumerate() {
+            let rep = format_report(&scan_text(&format!("by {t} today\n"), &bl));
+            let expected = format!("| 1 | **** (#{}) | project blocklist |", idx + 1);
+            assert!(rep.contains(&expected), "{t}: {rep}");
+            assert!(!rep.contains(&t[..4]), "{t}: {rep}");
+        }
+        assert_eq!(mask_secret("12345678901"), "****");
+        assert_eq!(mask_secret("12345\u{200b}678901"), "****");
+        assert_eq!(mask_secret("123456789012"), "1234****");
+        let glued = concat!(
+            "xSTND1111222233334444db.prod.internal\n",
+            "xSTND1111222233334444@example.invalid\n",
+            "/Users/u/xSTND1111222233334444\n",
+            "ok user@example.invalid db.prod.internal\n",
+        );
+        let hits = scan_text(glued, &[]);
+        let rep = format_report(&hits);
+        assert!(!rep.contains("STND1111222233334444"), "{rep}");
+        assert!(rep.contains("| 1 | **** | internal host |"), "{rep}");
+        assert!(rep.contains("| 2 | **** | email address |"), "{rep}");
+        assert!(rep.contains("| 3 | **** | machine path |"), "{rep}");
+        assert!(rep.contains("user@example.invalid") && rep.contains("db.prod.internal"));
+        let sharp = "by S t r a ß e today\n";
+        let sh_hits = scan_text(sharp, &bl);
+        let sh_rep = format_report(&sh_hits);
+        assert!(
+            sh_rep.contains("| 1 | **** (#4) | project blocklist (normalized) |"),
+            "{sh_rep}"
+        );
+        assert!(!sh_rep.to_lowercase().contains("stra"), "{sh_rep}");
+        assert!(scan_text(&build_redacted_copy(sharp, &sh_hits, &bl), &bl).is_empty());
+        let short_ent = resolve_line(
+            1,
+            "12345678901",
+            vec![Raw((Some(0), Some(11)), Kind::Entropy, 0, "s".into(), true)],
+        );
+        assert_eq!(short_ent[0].hit, "****");
+        let twelve_ent = resolve_line(
+            1,
+            "123456789012",
+            vec![Raw((Some(0), Some(12)), Kind::Entropy, 0, "s".into(), true)],
+        );
+        assert_eq!(twelve_ent[0].hit, "1234****");
+        let bl_prefix_ent = resolve_line(
+            1,
+            "Acmex67890123456",
+            vec![
+                Raw(
+                    (Some(0), Some(5)),
+                    Kind::Blocklist,
+                    1,
+                    "project blocklist".into(),
+                    true,
+                ),
+                Raw((Some(0), Some(16)), Kind::Entropy, 0, "s".into(), true),
+            ],
+        );
+        assert_eq!(bl_prefix_ent[0].hit, "**** (#1)");
+        assert_eq!(bl_prefix_ent[1].hit, "****");
+    }
+
+    #[test]
+    fn hold_p2_iterative_redaction_and_eight_round_fallback() {
+        let bl = load_entries("p2", "Acmex\n");
+        for line in [
+            "db.prod.internal-----BEGIN STANDIN RSA BLOCK KEY-----\n",
+            "tok_00001111222233334444Acmex\n",
+            "9fK3mP8xQ2vL7nR4tW6yZ1cB5hJ0dS8uxuser@example.com\n",
+        ] {
+            let hits = scan_text(line, &bl);
+            let red = build_redacted_copy(line, &hits, &bl);
+            assert!(scan_text(&red, &bl).is_empty(), "leftover in {red:?}");
+        }
+        let self_hit = load_entries("p2fb", "ACT\n");
+        let crlf = "safe line\nkeep tok_00001111222233334444\r\nend\n";
+        let hits_crlf = scan_text(crlf, &self_hit);
+        assert_eq!(
+            build_redacted_copy(crlf, &hits_crlf, &self_hit),
+            "safe line\n[REDACTED]\r\nend\n"
+        );
+        let no_eol = "keep tok_00001111222233334444";
+        let hits_no = scan_text(no_eol, &self_hit);
+        assert_eq!(
+            build_redacted_copy(no_eol, &hits_no, &self_hit),
+            "[REDACTED]"
+        );
+        assert_eq!(build_redacted_copy("", &[], &bl), "");
+        assert_eq!(
+            read_utf8_file(Path::new("/definitely-missing-coco-psc/file"), "input").unwrap_err(),
+            "input file not found"
+        );
+        assert_eq!(
+            load_blocklist(Path::new("/definitely-missing-coco-psc/bl"), true, true).unwrap_err(),
+            "blocklist file not found"
+        );
+        let dir_err = read_utf8_file(&std::env::temp_dir(), "input").unwrap_err();
+        assert_eq!(dir_err, "input path is not a regular file");
+        let bad_p = std::env::temp_dir().join(format!("coco-psc-bad-{}.txt", std::process::id()));
+        fs::write(&bad_p, [0xffu8, 0xfe, 0x80]).unwrap();
+        let utf8_err = read_utf8_file(&bad_p, "input").unwrap_err();
+        let _ = fs::remove_file(&bad_p);
+        assert_eq!(utf8_err, "input file is not valid UTF-8");
+    }
+
+    #[test]
+    fn hold_p2_fuzz_random_lines_never_leak_or_leave_hits() {
+        let mut s = 732u64;
+        let mut next = |m: usize| {
+            s ^= s << 13;
+            s ^= s >> 7;
+            s ^= s << 17;
+            (s % m as u64) as usize
+        };
+        let terms = ["Acmex", "Blue Harbor", "STANDIN-TERM-A", "Straße", "P9_"];
+        let bl = load_entries("fuzz", &format!("{}\n", terms.join("\n")));
+        let secrets = [
+            "tok_00001111222233334444",
+            "STND1111222233334444",
+            "9fK3mP8xQ2vL7nR4tW6yZ1cB5hJ0dS8u",
+            "-----BEGIN STANDIN RSA BLOCK KEY-----",
+        ];
+        let glue = [
+            " ",
+            "",
+            "\u{200b}",
+            "@",
+            "/",
+            "-",
+            "_",
+            ".",
+            "x",
+            "user@example.com",
+            "db.prod.internal",
+            "/Users/u/",
+            "[REDACTED]",
+            "İ",
+        ];
+        let squash = |x: &str| {
+            x.chars()
+                .filter(|&c| !is_zero_width(c) && !c.is_whitespace())
+                .flat_map(|c| c.to_lowercase())
+                .collect::<String>()
+                .replace('ß', "ss")
+        };
+        for _ in 0..5_000 {
+            let mut line = String::new();
+            let mut planted = Vec::new();
+            for _ in 0..1 + next(6) {
+                if next(5) < 2 {
+                    let t = if next(2) == 0 {
+                        terms[next(terms.len())]
+                    } else {
+                        secrets[next(secrets.len())]
+                    };
+                    let clean = (line.is_empty() || line.ends_with(' ')) && next(2) == 0;
+                    let t2: String = match next(4) {
+                        0 => t.to_owned(),
+                        1 => t
+                            .chars()
+                            .map(|c| {
+                                if next(6) == 0 {
+                                    format!("{c}\u{200b}")
+                                } else {
+                                    c.to_string()
+                                }
+                            })
+                            .collect(),
+                        2 => t
+                            .chars()
+                            .map(|c| c.to_string())
+                            .collect::<Vec<_>>()
+                            .join(" "),
+                        _ => t.to_uppercase(),
+                    };
+                    line.push_str(&t2);
+                    if clean {
+                        line.push(' ');
+                    }
+                    planted.push((t, clean));
+                } else {
+                    line.push_str(glue[next(glue.len())]);
+                }
+            }
+            let text = format!("{line}\n");
+            let hits = scan_text(&text, &bl);
+            let rep = squash(&format_report(&hits));
+            for (t, clean) in planted {
+                let q = squash(t);
+                assert!(
+                    !(q.chars().count() > 4 && rep.contains(&q) && !hits.is_empty()),
+                    "leak {t:?} in {line:?}: {rep}"
+                );
+                if clean && terms.contains(&t) {
+                    assert!(
+                        hits.iter().any(|h| h.rule.starts_with("project")),
+                        "miss {t:?} in {line:?}"
+                    );
+                }
+            }
+            let red = build_redacted_copy(&text, &hits, &bl);
+            assert!(
+                scan_text(&red, &bl).is_empty(),
+                "leftover {line:?} -> {red:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn hold_p3_one_mb_long_lines_stay_linear() {
+        let bl = load_entries("p3", "Acmex\n");
+        let at_line = format!("@{}", "a-".repeat(500_000));
+        let slash_line = "/ ".repeat(500_000);
+        for (name, line) in [("at-dashes", at_line), ("slashes", slash_line)] {
+            let t0 = std::time::Instant::now();
+            let hits = scan_text(&line, &bl);
+            let scan_dt = t0.elapsed();
+            let t1 = std::time::Instant::now();
+            let red = build_redacted_copy(&line, &hits, &bl);
+            let red_dt = t1.elapsed();
+            println!("1MB {name}: scan {scan_dt:?}, redact {red_dt:?}");
+            assert!(hits.is_empty() && red.len() == line.len(), "{name}");
+            assert!(
+                scan_dt + red_dt < std::time::Duration::from_secs(5),
+                "{name} took {:?}",
+                scan_dt + red_dt
+            );
+        }
     }
 }

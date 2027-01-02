@@ -15,13 +15,15 @@ pub const EMPTY_DIFF_SHA256: &str =
 /// Environment variable names forwarded into sanitized git subprocesses.
 pub const SAFE_ENV_KEYS: [&str; 5] = ["PATH", "HOME", "TMPDIR", "LANG", "LC_ALL"];
 
-const DIFF_COMMON: [&str; 6] = [
+// Known limit: a reader's own .git/info/attributes can still affect diff output.
+const DIFF_COMMON: [&str; 7] = [
     "diff",
     "--no-ext-diff",
     "--no-textconv",
     "--no-color",
     "--diff-algorithm=myers",
     "--find-renames=50%",
+    "-O/dev/null",
 ];
 const DIFF_PATCH_FLAGS: [&str; 6] = [
     "--full-index",
@@ -190,6 +192,7 @@ pub fn git_command(repo: &Path, args: &[&str]) -> Command {
         .args(["-c", "diff.noprefix=false"])
         .args(["-c", "diff.mnemonicPrefix=false"])
         .args(["-c", "diff.renames=true"])
+        .args(["-c", "diff.suppressBlankEmpty=false"])
         .args(["-c", "fetch.negotiationAlgorithm=noop"])
         .args(["-c", "extensions.partialClone="])
         .args(args)
@@ -474,6 +477,7 @@ mod tests {
             "diff.noprefix=false",
             "diff.mnemonicPrefix=false",
             "diff.renames=true",
+            "diff.suppressBlankEmpty=false",
             "fetch.negotiationAlgorithm=noop",
             "extensions.partialClone=",
         ];
@@ -675,7 +679,13 @@ mod tests {
         fs::create_dir_all(&repo).unwrap();
         init_repo(&repo);
         let original = (1..=16)
-            .map(|n| format!("line-{n:02}\n"))
+            .map(|n| {
+                if n == 7 {
+                    "\n".to_owned()
+                } else {
+                    format!("line-{n:02}\n")
+                }
+            })
             .collect::<String>();
         fs::write(repo.join("sample.txt"), &original).unwrap();
         fs::write(
@@ -689,7 +699,9 @@ mod tests {
         g(&repo, &["switch", "-c", "feature"], None);
         let updated = (1..=16)
             .map(|n| {
-                if n == 8 {
+                if n == 7 {
+                    "\n".to_owned()
+                } else if n == 8 {
                     "line-08-modified\n".to_owned()
                 } else {
                     format!("line-{n:02}\n")
@@ -740,6 +752,9 @@ mod tests {
         );
         assert_eq!(global_json, default_json);
 
+        let order_file = td.0.join("diff.order");
+        fs::write(&order_file, "sample.txt\nrenamed_new.txt\n").unwrap();
+        let order_file_str = order_file.to_str().unwrap();
         for (key, value) in [
             ("diff.noprefix", "true"),
             ("diff.context", "5"),
@@ -748,6 +763,8 @@ mod tests {
             ("diff.renames", "false"),
             ("diff.mnemonicPrefix", "true"),
             ("diff.submodule", "diff"),
+            ("diff.suppressBlankEmpty", "true"),
+            ("diff.orderFile", order_file_str),
         ] {
             g(&repo, &["config", key, value], None);
         }

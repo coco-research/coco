@@ -394,6 +394,7 @@ fn guard_config_blocks_protected_edits_and_bash_writes_and_allows_safe_calls() {
         bash_payload("ls .github/workflows"),
         bash_payload("git status"),
         bash_payload("echo ok > src/app.rs"),
+        bash_payload("sed -i '' 's/a/b/' src/app.rs"),
         bash_payload("cat .eslintrc.json > /dev/null"),
     ];
     for payload in allowed_calls {
@@ -475,6 +476,9 @@ fn guard_destructive_blocks_dangerous_commands_and_allows_safe_ones() {
         "terraform destroy",
         "kubectl --context prod-cluster get pods",
         "sh -c \"git reset --hard\"",
+        "git -C subdir reset --hard",
+        "eval git reset --hard",
+        "rm -rf .",
         "cd /tmp && rm -rf anything",
     ];
     for command in blocked_commands {

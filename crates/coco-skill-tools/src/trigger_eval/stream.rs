@@ -1,6 +1,6 @@
 //! Strict NDJSON stream classification, eval case parsing, and summary metrics.
 //!
-//! File loading stays in `sandbox.rs` (`read_regular_nofollow`) so callers read
+//! File loading lives in `inputs.rs` (`load_cases` / `read_regular_nofollow`) so callers read
 //! bounded regular files there and pass the raw bytes to [`parse_cases_bytes`].
 #![forbid(unsafe_code)]
 

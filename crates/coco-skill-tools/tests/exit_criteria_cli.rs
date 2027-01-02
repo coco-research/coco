@@ -36,6 +36,10 @@ impl TempDirGuard {
     }
 
     fn write_file(&self, relative_path: &str, contents: &str) -> PathBuf {
+        self.write_bytes(relative_path, contents.as_bytes())
+    }
+
+    fn write_bytes(&self, relative_path: &str, contents: &[u8]) -> PathBuf {
         let full_path = self.path.join(relative_path);
         if let Some(parent) = full_path.parent() {
             fs::create_dir_all(parent).expect("failed to create parent directory");
@@ -453,4 +457,272 @@ Run checks.
     assert!(stderr_text(&sub_dir_output)
         .to_ascii_lowercase()
         .contains("symlink"));
+}
+
+#[cfg(unix)]
+#[test]
+fn control_characters_and_invisible_unicode_in_filename_are_escaped() {
+    let temp = TempDirGuard::new("escaped-filenames");
+    let control_name = "a\x1b[31m\nb.md";
+    let invisible_name = "c\u{200B}\u{202E}d.md";
+    temp.write_file(control_name, "Audit SQL migrations in db/migrations/.\n");
+    temp.write_file(invisible_name, "You are a helpful assistant.\n");
+
+    let target = temp.path().to_str().expect("temp path must be UTF-8");
+    let expected_control = "a<U+001B>[31m<U+000A>b.md";
+    let expected_invisible = "c<U+200B><U+202E>d.md";
+
+    let text_output = run_cli(&["lint-exit-criteria", target]);
+    assert_eq!(
+        exit_code(&text_output),
+        1,
+        "stderr: {}",
+        stderr_text(&text_output)
+    );
+    assert!(
+        !text_output.stdout.contains(&0x1Bu8),
+        "raw ESC byte leaked in text stdout: {:?}",
+        text_output.stdout
+    );
+    let text_stdout = stdout_text(&text_output);
+    assert!(
+        !text_stdout.contains('\u{200B}') && !text_stdout.contains('\u{202E}'),
+        "raw invisible Unicode leaked in text stdout: {text_stdout:?}"
+    );
+    assert_eq!(
+        text_stdout.lines().count(),
+        3,
+        "unexpected extra lines in text stdout: {text_stdout:?}"
+    );
+    assert!(
+        text_stdout.contains(&format!("{expected_control}: FAIL")),
+        "stdout: {text_stdout}"
+    );
+    assert!(
+        text_stdout.contains(&format!("{expected_invisible}: FAIL")),
+        "stdout: {text_stdout}"
+    );
+
+    let json_output = run_cli(&["lint-exit-criteria", target, "--json"]);
+    assert_eq!(
+        exit_code(&json_output),
+        1,
+        "stderr: {}",
+        stderr_text(&json_output)
+    );
+    assert!(
+        !json_output.stdout.contains(&0x1Bu8),
+        "raw ESC byte leaked in JSON stdout: {:?}",
+        json_output.stdout
+    );
+    let json_stdout = stdout_text(&json_output);
+    assert!(
+        !json_stdout.contains('\u{200B}') && !json_stdout.contains('\u{202E}'),
+        "raw invisible Unicode leaked in JSON stdout: {json_stdout:?}"
+    );
+    assert!(
+        json_stdout.contains(expected_control),
+        "expected escaped control filename in JSON stdout: {json_stdout}"
+    );
+    assert!(
+        json_stdout.contains(expected_invisible),
+        "expected escaped invisible filename in JSON stdout: {json_stdout}"
+    );
+
+    let parsed = parse_json(&json_output.stdout, MAX_CLI_JSON_BYTES)
+        .expect("JSON output with escaped filenames must parse");
+    let root = parsed.as_object().expect("JSON root must be an object");
+    let by_path = index_files_by_path(root);
+    assert!(
+        by_path.contains_key(expected_control),
+        "missing {expected_control} in {by_path:?}"
+    );
+    assert!(
+        by_path.contains_key(expected_invisible),
+        "missing {expected_invisible} in {by_path:?}"
+    );
+}
+
+#[test]
+fn invisible_and_tag_unicode_cannot_bypass_vague_word_detection() {
+    let temp = TempDirGuard::new("invisible-vague-bypass");
+    let file_path = temp.write_file(
+        "bypass.md",
+        "\
+# Release agent
+Check release readiness.
+
+## Done when
+- `cargo test` exits 0 and looks g\u{200B}ood
+- `cargo clippy` exits 0 after tho\u{E0041}rough review
+- writes report to docs/release.md
+- 0 compiler warnings on stderr
+",
+    );
+
+    let target = file_path.to_str().expect("fixture path must be UTF-8");
+    let text_output = run_cli(&["lint-exit-criteria", target]);
+    assert_eq!(
+        exit_code(&text_output),
+        1,
+        "stdout: {}\nstderr: {}",
+        stdout_text(&text_output),
+        stderr_text(&text_output)
+    );
+    let text_stdout = stdout_text(&text_output);
+    let text_stderr = stderr_text(&text_output);
+    assert!(
+        !text_stdout.contains('\u{200B}') && !text_stdout.contains('\u{E0041}'),
+        "raw invisible Unicode leaked in text stdout: {text_stdout:?}"
+    );
+    assert!(
+        !text_stderr.contains('\u{200B}') && !text_stderr.contains('\u{E0041}'),
+        "raw invisible Unicode leaked in text stderr: {text_stderr:?}"
+    );
+    assert!(text_stdout.contains("FAIL"), "stdout: {text_stdout}");
+    assert!(text_stdout.contains("good"), "stdout: {text_stdout}");
+    assert!(text_stdout.contains("thorough"), "stdout: {text_stdout}");
+    assert!(
+        text_stdout.contains("hidden invisible or bidi Unicode"),
+        "stdout: {text_stdout}"
+    );
+
+    let json_output = run_cli(&["lint-exit-criteria", target, "--json"]);
+    assert_eq!(
+        exit_code(&json_output),
+        1,
+        "stdout: {}\nstderr: {}",
+        stdout_text(&json_output),
+        stderr_text(&json_output)
+    );
+    let json_stdout = stdout_text(&json_output);
+    assert!(
+        !json_stdout.contains('\u{200B}') && !json_stdout.contains('\u{E0041}'),
+        "raw invisible Unicode leaked in JSON stdout: {json_stdout:?}"
+    );
+    let parsed =
+        parse_json(&json_output.stdout, MAX_CLI_JSON_BYTES).expect("JSON output must parse");
+    let root = parsed.as_object().expect("JSON root must be an object");
+    let file = root["files"].as_array().expect("files must be an array")[0]
+        .as_object()
+        .expect("file entry must be an object");
+    assert_eq!(file["status"].as_str(), Some("FAIL"));
+    assert_eq!(file["vague_count"].as_u64(), Some(2));
+    assert_eq!(file["checkable_count"].as_u64(), Some(2));
+    let terms: Vec<&str> = file["vague_terms"]
+        .as_array()
+        .expect("vague_terms must be an array")
+        .iter()
+        .map(|item| item.as_str().expect("term must be a string"))
+        .collect();
+    assert_eq!(terms, vec!["good", "thorough"]);
+    let reasons: Vec<&str> = file["reasons"]
+        .as_array()
+        .expect("reasons must be an array")
+        .iter()
+        .map(|item| item.as_str().expect("reason must be a string"))
+        .collect();
+    assert!(
+        reasons
+            .iter()
+            .any(|reason| reason.contains("hidden invisible or bidi Unicode")),
+        "expected hidden invisible Unicode reason, got: {reasons:?}"
+    );
+}
+
+#[test]
+fn invalid_utf8_file_fails_individually_without_aborting_directory() {
+    let temp = TempDirGuard::new("bad-utf8-dir");
+    temp.write_file(
+        "good_agent.md",
+        "\
+# Good agent
+Verify workspace checks.
+
+## Done when
+- `cargo test` exits 0
+- writes summary to docs/report.md
+- 0 compiler warnings on stderr
+",
+    );
+    temp.write_bytes(
+        "bad_utf8.md",
+        b"# Bad agent\nCheck output.\n\n## Done when\n- \xFF output is good\n- `cargo test` exits 0\n- writes docs/out.md\n- 0 warnings\n",
+    );
+
+    let target = temp.path().to_str().expect("temp path must be UTF-8");
+    let text_output = run_cli(&["lint-exit-criteria", target]);
+    assert_eq!(
+        exit_code(&text_output),
+        1,
+        "stdout: {}\nstderr: {}",
+        stdout_text(&text_output),
+        stderr_text(&text_output)
+    );
+    assert!(
+        stderr_text(&text_output).is_empty(),
+        "stderr must be empty: {}",
+        stderr_text(&text_output)
+    );
+    let text_stdout = stdout_text(&text_output);
+    assert!(
+        text_stdout.contains("good_agent.md: PASS"),
+        "stdout: {text_stdout}"
+    );
+    assert!(
+        text_stdout.contains("bad_utf8.md: FAIL"),
+        "stdout: {text_stdout}"
+    );
+    assert!(
+        text_stdout.contains("not valid UTF-8"),
+        "stdout: {text_stdout}"
+    );
+    assert!(text_stdout.contains("good"), "stdout: {text_stdout}");
+
+    let json_output = run_cli(&["lint-exit-criteria", target, "--json"]);
+    assert_eq!(
+        exit_code(&json_output),
+        1,
+        "stdout: {}\nstderr: {}",
+        stdout_text(&json_output),
+        stderr_text(&json_output)
+    );
+    assert!(
+        stderr_text(&json_output).is_empty(),
+        "stderr must be empty: {}",
+        stderr_text(&json_output)
+    );
+    let parsed =
+        parse_json(&json_output.stdout, MAX_CLI_JSON_BYTES).expect("JSON output must parse");
+    let root = parsed.as_object().expect("JSON root must be an object");
+    assert_eq!(root["passed"].as_bool(), Some(false));
+    assert_eq!(root["total_files"].as_u64(), Some(2));
+    assert_eq!(root["passed_files"].as_u64(), Some(1));
+    assert_eq!(root["failed_files"].as_u64(), Some(1));
+
+    let by_path = index_files_by_path(root);
+    assert_eq!(by_path["good_agent.md"]["status"].as_str(), Some("PASS"));
+
+    let bad = by_path["bad_utf8.md"];
+    assert_eq!(bad["status"].as_str(), Some("FAIL"));
+    assert_eq!(bad["vague_count"].as_u64(), Some(1));
+    let bad_terms: Vec<&str> = bad["vague_terms"]
+        .as_array()
+        .expect("vague_terms must be an array")
+        .iter()
+        .map(|item| item.as_str().expect("term must be a string"))
+        .collect();
+    assert_eq!(bad_terms, vec!["good"]);
+    let bad_reasons: Vec<&str> = bad["reasons"]
+        .as_array()
+        .expect("reasons must be an array")
+        .iter()
+        .map(|item| item.as_str().expect("reason must be a string"))
+        .collect();
+    assert!(
+        bad_reasons
+            .iter()
+            .any(|reason| reason.contains("not valid UTF-8")),
+        "expected invalid UTF-8 reason, got: {bad_reasons:?}"
+    );
 }

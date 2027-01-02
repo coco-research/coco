@@ -397,16 +397,16 @@ fn base_ref_mode_is_read_only_and_rejects_option_injection() {
 
     run_git(repo, &["init", "-b", "main"]);
     temp.write_file("README.md", "# Demo\n");
-    temp.write_file("src/util.js", "function add(a, b) {\n  return a + b;   \n}\n");
+    temp.write_file(
+        "src/util.js",
+        "function add(a, b) {\n  return a + b;   \n}\n",
+    );
     run_git(repo, &["add", "."]);
     run_git(repo, &["commit", "-m", "initial commit"]);
 
     run_git(repo, &["checkout", "-b", "feature"]);
     temp.write_file("README.md", "# Demo\n\nUpdated.\n");
-    temp.write_file(
-        "src/util.js",
-        "function add(a, b) {\n  return a + b;\n}\n",
-    );
+    temp.write_file("src/util.js", "function add(a, b) {\n  return a + b;\n}\n");
     temp.write_file(
         "src/auth/middleware.js",
         "export function guard() { return true; }\n",
@@ -1219,11 +1219,7 @@ index 1111111..2222222 100644
     .expect("valid JSON");
     let files = parsed.as_object().unwrap()["files"].as_array().unwrap();
 
-    for path in [
-        "src/dedent.py",
-        "src/comment_join.js",
-        "src/blank_added.rs",
-    ] {
+    for path in ["src/dedent.py", "src/comment_join.js", "src/blank_added.rs"] {
         let entry = file_entry(files, path).as_object().unwrap();
         assert_eq!(
             entry["risk"].as_str(),
@@ -1486,7 +1482,9 @@ index 1111111..2222222 100644
         );
     }
 
-    let added = file_entry(files, "tests/added.test.js").as_object().unwrap();
+    let added = file_entry(files, "tests/added.test.js")
+        .as_object()
+        .unwrap();
     assert_eq!(added["risk"].as_str(), Some("LOW"));
     assert_eq!(added["rule"].as_str(), Some("test_only_change"));
 }
@@ -1558,7 +1556,12 @@ index 1111111..2222222 100644
         whitespace_only.to_str().expect("utf8 path"),
         "--json",
     ]);
-    assert_eq!(exit_code(&blank_out), 0, "stderr: {}", stderr_text(&blank_out));
+    assert_eq!(
+        exit_code(&blank_out),
+        0,
+        "stderr: {}",
+        stderr_text(&blank_out)
+    );
 
     let no_newline_diff = "\
 diff --git a/docs/a.md b/docs/a.md

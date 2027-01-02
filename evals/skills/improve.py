@@ -41,6 +41,7 @@ MIN_HELDOUT = 20  # below this, the held-out bootstrap p is noise; pilot skills 
 MAX_CHANGED_LINES, MAX_GROWTH_BYTES = 30, 4000
 MAX_FAILURES, CASE_CHARS = 6, 2000
 PROPOSER_TIMEOUT, PROPOSER_MAX_BYTES = 900, 200_000
+PROPOSER_EXIT_ABORT = 4  # terminal proposer stop (non-retryable); halts round and inner turn
 ALPHA, N_BOOT, BOOT_SEED = 0.05, 10000, 0
 MAX_TOTAL_PEEKS = 5  # life-time peeks per held-out set (items.jsonl hash); stub rounds do not count
 PEEK_ALPHA = ALPHA / MAX_TOTAL_PEEKS  # Bonferroni split across those peeks
@@ -422,7 +423,7 @@ def run_proposer(argv, prompt, ws, index, state):
 
 
 def propose_all(skill, skill_md, dev_rows, dev_record, out, argv, k, max_changed, state):
-    """Call the proposer k times on dev material only. Returns one dict per call, p1 to pk."""
+    """Call the proposer up to k times on dev material only; stop on PROPOSER_EXIT_ABORT."""
     _require_dev(dev_rows, dev_record)
     out = pathlib.Path(out)
     failures = failures_from(dev_rows, dev_record)
@@ -465,6 +466,9 @@ def propose_all(skill, skill_md, dev_rows, dev_record, out, argv, k, max_changed
                 else:
                     seen[new] = pid
                     _write(out / "proposals" / pid / "SKILL.md", new)
+        if why == "exit %d" % PROPOSER_EXIT_ABORT:
+            state["proposer_stop"] = pid
+            break
     return results
 
 
@@ -824,7 +828,7 @@ def run_round(cfg):
         rec["proposals"] = [_public_proposal(p) for p in proposals]
         write_json_atomic(ledger_path, rec)
 
-    def finish(outcome, reason):
+    def finish(outcome, reason, code=1):
         rec["outcome"] = outcome
         rec["reason"] = reason
         save()
@@ -837,7 +841,7 @@ def run_round(cfg):
                           "reason": reason, "peek_count": rec["peek_count"],
                           "total_peeks": rec["total_peeks"], "out": cfg.out.as_posix()}))
         if outcome == "aborted":
-            die(reason, code=1)
+            die(reason, code=code)
 
     base_dev = score_split(cfg, "dev", cfg.skill_md_path)
     _write(cfg.out / "records" / "base-dev.json", score.record_json(base_dev))
@@ -863,6 +867,10 @@ def run_round(cfg):
     cache1 = snapshot(cache_path) if cache_path.is_dir() else {}
     if cache1 != cache0:
         finish("aborted", "eval cache changed during the round: " + _rel_to(cfg.root, cache_path))
+        return
+    if state.get("proposer_stop"):
+        msg = "proposer terminal stop (exit %d) at %s" % (PROPOSER_EXIT_ABORT, state["proposer_stop"])
+        finish("aborted", msg, code=PROPOSER_EXIT_ABORT)
         return
     save()
     if not any(p["status"] == "ok" for p in proposals):

@@ -1,4 +1,4 @@
-//! Parity and fail-closed tests for `coco-skill-tools run-budget` (`AC-19`).
+//! Parity and fail-closed tests for `coco-skill-tools run-budget`.
 #![forbid(unsafe_code)]
 
 use std::fs::{self, read_dir, read_to_string, write};

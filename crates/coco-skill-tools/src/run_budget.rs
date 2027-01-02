@@ -1,4 +1,4 @@
-//! PreToolUse runtime budget guard (`AC-19`, strict fail-closed policy enforcement).
+//! PreToolUse runtime budget guard (strict fail-closed policy enforcement).
 #![forbid(unsafe_code)]
 
 use std::collections::BTreeMap;

@@ -95,7 +95,7 @@ impl JsonValue {
     /// Serialize this value to compact canonical RFC 8259 JSON.
     pub fn to_json(&self) -> Result<String, JsonError> {
         let mut output = String::new();
-        write_json_value(self, &mut output)?;
+        write_json_value(self, &mut output, 0)?;
         Ok(output)
     }
 }
@@ -206,7 +206,7 @@ fn write_quoted_string(value: &str, output: &mut String) {
     output.push('"');
 }
 
-fn write_json_value(value: &JsonValue, output: &mut String) -> Result<(), JsonError> {
+fn write_json_value(value: &JsonValue, output: &mut String, depth: usize) -> Result<(), JsonError> {
     match value {
         JsonValue::Null => output.push_str("null"),
         JsonValue::Bool(true) => output.push_str("true"),
@@ -221,20 +221,36 @@ fn write_json_value(value: &JsonValue, output: &mut String) -> Result<(), JsonEr
             if !number.is_finite() {
                 return Err(JsonError::NonFiniteNumber);
             }
-            let _ = write!(output, "{number}");
+            let formatted = number.to_string();
+            output.push_str(&formatted);
+            if !formatted.contains(['.', 'e', 'E']) {
+                output.push_str(".0");
+            }
         }
         JsonValue::String(text) => write_quoted_string(text, output),
         JsonValue::Array(items) => {
+            let next_depth = depth + 1;
+            if next_depth > MAX_JSON_DEPTH {
+                return Err(JsonError::MaxDepthExceeded {
+                    limit: MAX_JSON_DEPTH,
+                });
+            }
             output.push('[');
             for (index, item) in items.iter().enumerate() {
                 if index > 0 {
                     output.push(',');
                 }
-                write_json_value(item, output)?;
+                write_json_value(item, output, next_depth)?;
             }
             output.push(']');
         }
         JsonValue::Object(entries) => {
+            let next_depth = depth + 1;
+            if next_depth > MAX_JSON_DEPTH {
+                return Err(JsonError::MaxDepthExceeded {
+                    limit: MAX_JSON_DEPTH,
+                });
+            }
             output.push('{');
             for (index, (key, entry_value)) in entries.iter().enumerate() {
                 if index > 0 {
@@ -242,7 +258,7 @@ fn write_json_value(value: &JsonValue, output: &mut String) -> Result<(), JsonEr
                 }
                 write_quoted_string(key, output);
                 output.push(':');
-                write_json_value(entry_value, output)?;
+                write_json_value(entry_value, output, next_depth)?;
             }
             output.push('}');
         }

@@ -1,6 +1,7 @@
 //! Social-plan verification helpers for Coco skills.
 #![forbid(unsafe_code)]
 
+pub mod claim_words;
 pub mod fact_markers;
 pub mod fact_state;
 pub mod facts;

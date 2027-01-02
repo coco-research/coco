@@ -68,16 +68,12 @@ coco install
 
 ## When to also publish to npmjs.com
 
-GitHub Packages is great for internal/scoped distribution. For maximum discoverability and frictionless install (no auth), also publish to npm registry:
+Publishing `cocosuperintelligence` to the public npmjs.com registry is already active via **npm Trusted Publishing (GitHub OIDC)** with provenance and requires no `NPM_TOKEN` secret:
 
-1. Create npm account at https://www.npmjs.com/signup
-2. Create access token: `npm token create`
-3. Add as `NPM_TOKEN` secret in repo settings
-4. Add a parallel workflow that publishes to npmjs.com (omit `publishConfig` or override at publish time)
-
-For Coco's scope:
-- v0.1.0 → GitHub Packages (this setup) — gates installs to people willing to authenticate
-- v0.2.0+ → also publish to npmjs.com for `npx coco-cli` to work without auth
+1. `.github/workflows/release-please.yml` creates the release on `main` and calls the reusable `.github/workflows/publish-npmjs.yml` workflow (`workflow_call`) with `id-token: write`.
+2. `.github/workflows/publish-npmjs.yml` runs `npm publish --provenance --access public` on Node 24 (`npm >= 11.5.1`) using the GitHub OIDC token bound to `release-please.yml`.
+3. No long-lived npm token or `NPM_TOKEN` repository secret is needed.
+4. To retry a failed publish, re-run the failed job of the Release Please workflow run in GitHub Actions.
 
 ## Troubleshooting
 

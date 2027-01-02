@@ -1,8 +1,10 @@
-//! Trigger-eval sandbox, subprocess isolation, and stream-json evaluation helpers.
+//! Trigger evaluation helpers for Coco skills.
 #![forbid(unsafe_code)]
 
 pub mod env;
 pub mod exec;
+pub mod inputs;
 pub mod proc_group;
+pub mod report;
 pub mod sandbox;
 pub mod stream;

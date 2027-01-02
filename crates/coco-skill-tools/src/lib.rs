@@ -1,6 +1,7 @@
-//! Native Rust helper subcommands for Coco skills (`wcag-contrast`, `run-budget`, `run`, `out`).
+//! Native Rust helper subcommands for Coco skills (`wcag-contrast`, `run-budget`, `run`, `out`, `lint-exit-criteria`).
 #![forbid(unsafe_code)]
 
+pub mod exit_criteria;
 pub mod offload;
 pub mod pr_split;
 pub mod publish_safety_check;
@@ -15,12 +16,13 @@ subcommands:
   wcag-contrast <fg> <bg> [--json]
   run-budget [--project-root <dir>]
   run [--out-dir <dir>] [--summary-lines <N>] -- <cmd> [args...]
-  out [--out-dir <dir>] <grep <id> <pat> | lines <id> <from> <to> | list | clean>";
+  out [--out-dir <dir>] <grep <id> <pat> | lines <id> <from> <to> | list | clean>
+  lint-exit-criteria <path-or-dir> [--json]";
 
 /// Structured result produced by dispatching a CLI subcommand.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct CliOutput {
-    /// Process exit status code (`0` on success or allow, `2` on error or block).
+    /// Process exit status code (`0` on success or allow, `1` on lint failure, `2` on error or block).
     pub exit_code: u8,
     /// Text to write to standard output when non-empty.
     pub stdout: String,
@@ -91,6 +93,7 @@ pub fn dispatch(args: &[String], stdin: &[u8]) -> CliOutput {
         "run-budget" => run_budget::run_cli(rest, stdin),
         "run" => offload::run_command(rest),
         "out" => offload::out_command(rest),
+        "lint-exit-criteria" => exit_criteria::run_cli(rest),
         other => CliOutput::error(format!("unknown subcommand: {other}\n{USAGE}")),
     }
 }
@@ -127,6 +130,7 @@ mod tests {
         assert!(help.contains("run-budget"));
         assert!(help.contains("run [--out-dir <dir>]"));
         assert!(help.contains("out [--out-dir <dir>]"));
+        assert!(help.contains("lint-exit-criteria"));
         assert_eq!(alias_subcommand("coco-run"), Some("run"));
         assert_eq!(alias_subcommand("/usr/local/bin/coco-out"), Some("out"));
         assert_eq!(alias_subcommand("coco-skill-tools"), None);

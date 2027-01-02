@@ -490,12 +490,28 @@ fn strip_comment_from_line(
     out
 }
 
+fn leading_indent(line: &str) -> (usize, usize) {
+    let mut cols = 0usize;
+    let mut bytes = 0usize;
+    for b in line.bytes() {
+        match b {
+            b' ' => {
+                cols += 1;
+                bytes += 1;
+            }
+            b'\t' => {
+                cols += 4 - (cols % 4);
+                bytes += 1;
+            }
+            _ => break,
+        }
+    }
+    (cols, bytes)
+}
+
 fn list_item_indent(line: &str) -> Option<usize> {
-    let indent = line
-        .bytes()
-        .take_while(|&b| b == b' ' || b == b'\t')
-        .count();
-    let rest = &line[indent..];
+    let (cols, bytes) = leading_indent(line);
+    let rest = &line[bytes..];
     let is_unordered = rest
         .strip_prefix(['-', '*', '+'])
         .is_some_and(|tail| tail.starts_with([' ', '\t']));
@@ -504,34 +520,27 @@ fn list_item_indent(line: &str) -> Option<usize> {
         && rest[digit_len..]
             .strip_prefix(['.', ')'])
             .is_some_and(|tail| tail.starts_with([' ', '\t']));
-    (is_unordered || is_ordered).then_some(indent)
+    (is_unordered || is_ordered).then_some(cols)
 }
 
 fn parse_heading_line(trimmed: &str) -> Option<(usize, &str)> {
     let level = trimmed.bytes().take_while(|&b| b == b'#').count();
-    let title = (1..=6)
-        .contains(&level)
-        .then(|| {
-            trimmed[level..]
-                .strip_prefix(' ')
-                .or_else(|| trimmed[level..].strip_prefix('\t'))
-        })??
-        .trim();
-    Some((level, title))
+    if !(1..=6).contains(&level) {
+        return None;
+    }
+    let title = &trimmed[level..];
+    (title.is_empty() || title.starts_with([' ', '\t'])).then(|| (level, title.trim()))
 }
 
 fn extract_line_fact(raw_line: &str) -> Option<(String, String, usize)> {
-    let indent = raw_line
-        .bytes()
-        .take_while(|&b| b == b' ' || b == b'\t')
-        .count();
-    let trimmed = raw_line[indent..].trim();
+    let (cols, bytes) = leading_indent(raw_line);
+    let trimmed = raw_line[bytes..].trim();
     let rest = trimmed
         .strip_prefix(['-', '*', '+'])
         .filter(|tail| tail.starts_with([' ', '\t']))
         .map_or(trimmed, str::trim_start);
     let (id, text) = parse_fact_prefix(rest)?;
-    Some((id.to_owned(), text.to_owned(), indent))
+    Some((id.to_owned(), text.to_owned(), cols))
 }
 
 fn parse_fact_prefix(line: &str) -> Option<(&str, &str)> {
@@ -567,24 +576,28 @@ fn find_rejected_marker(text: &str) -> Option<&'static str> {
             cleaned.extend(ch.to_lowercase());
         }
     }
-    let joined = cleaned.replace('-', "");
-    if let Some(m) = joined
-        .split(|c: char| !c.is_alphanumeric())
-        .find_map(|w| REJECTED_MARKERS.iter().copied().find(|&m| m == w))
-    {
-        return Some(m);
+    for token in cleaned.split(|c: char| !c.is_alphanumeric() && c != '-') {
+        let parts: Vec<&str> = token.split('-').filter(|p| !p.is_empty()).collect();
+        for start in 0..parts.len() {
+            let mut combined = String::new();
+            let max_end = parts.len().min(start + 12);
+            for part in &parts[start..max_end] {
+                combined.push_str(part);
+                if let Some(m) = REJECTED_MARKERS
+                    .iter()
+                    .copied()
+                    .find(|&m| m == combined.as_str())
+                {
+                    return Some(m);
+                }
+            }
+        }
     }
     let spaced = cleaned
         .split(|c: char| !c.is_alphanumeric())
         .filter(|w| !w.is_empty())
         .collect::<Vec<_>>()
         .join(" ");
-    if let Some(m) = spaced
-        .split(' ')
-        .find_map(|w| REJECTED_MARKERS.iter().copied().find(|&m| m == w))
-    {
-        return Some(m);
-    }
     let padded = format!(" {spaced} ");
     REJECTED_PHRASES
         .iter()
@@ -1159,5 +1172,20 @@ mod tests {
         assert_eq!(fence_tbl_sheet.facts.keys().collect::<Vec<_>>(), vec!["F1"]);
         assert_eq!(fence_tbl_sheet.rejected.len(), 1);
         assert_eq!(fence_tbl_sheet.rejected[0].id, "F2");
+
+        let tab_nest = "  - [F1] 10 users\n\t- unverified\n";
+        let tab_nest_sheet = parse_fact_sheet(tab_nest).expect("tab column indent parses");
+        assert!(tab_nest_sheet.facts.is_empty());
+        assert_eq!(tab_nest_sheet.rejected[0].id, "F1");
+
+        let compound = "F1: un-verified-claim\nF2: undrafted clean fact\n";
+        let compound_sheet = parse_fact_sheet(compound).expect("hyphen compound parses");
+        assert_eq!(compound_sheet.facts.keys().collect::<Vec<_>>(), vec!["F2"]);
+        assert_eq!(compound_sheet.rejected[0].id, "F1");
+
+        let empty_hd = "## Draft\nF1: first\n##\nF2: second\n";
+        let empty_hd_sheet = parse_fact_sheet(empty_hd).expect("empty ATX heading parses");
+        assert_eq!(empty_hd_sheet.facts.keys().collect::<Vec<_>>(), vec!["F2"]);
+        assert_eq!(empty_hd_sheet.rejected[0].id, "F1");
     }
 }

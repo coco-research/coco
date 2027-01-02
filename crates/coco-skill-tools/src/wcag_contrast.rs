@@ -224,8 +224,8 @@ pub fn run_cli(args: &[String]) -> Result<String, String> {
     let v = evaluate_str(raw_fg, raw_bg).map_err(|e| e.to_string())?;
     let d = format_ratio(v.ratio);
     if json {
-        let e = |s: &str| s.replace('\\', "\\\\").replace('"', "\\\"");
-        let (fg, bg) = (e(raw_fg), e(raw_bg));
+        let fg = coco_core::json::escape_json_string(raw_fg);
+        let bg = coco_core::json::escape_json_string(raw_bg);
         return Ok(format!(
             "{{\"foreground\":\"{fg}\",\"background\":\"{bg}\",\"ratio\":{:.4},\"display\":\"{d}\",\
              \"aa_normal\":{},\"aa_large\":{},\"aa_ui\":{},\"aaa_normal\":{},\"aaa_large\":{}}}",
@@ -404,6 +404,42 @@ mod tests {
             [&["#000"][..], &["#000", "#fff", "--nope"], &["bad", "#fff"]]
                 .into_iter()
                 .all(|x| run_cli(&a(x)).is_err())
+        );
+    }
+
+    #[test]
+    fn case_21_json_escapes_control_chars() {
+        let raw_fg = "\u{000B}\u{000C}\t\n\r #000000";
+        let raw_bg = "\n #ffffff\r";
+        let args = vec![raw_fg.to_owned(), raw_bg.to_owned(), "--json".to_owned()];
+        let output =
+            run_cli(&args).expect("wcag-contrast should accept whitespace-padded color inputs");
+
+        assert!(
+            output.bytes().all(|byte| byte >= 0x20),
+            "JSON output contained raw control byte: {output:?}"
+        );
+        assert!(output.contains("\\u000b"));
+        assert!(output.contains("\\f"));
+        assert!(output.contains("\\t"));
+        assert!(output.contains("\\n"));
+        assert!(output.contains("\\r"));
+
+        let parsed =
+            coco_core::json::parse_json(output.as_bytes(), coco_core::json::MAX_CLI_JSON_BYTES)
+                .expect("JSON output must parse strictly");
+        let object = parsed.as_object().expect("JSON root must be an object");
+        assert_eq!(
+            object
+                .get("foreground")
+                .and_then(coco_core::json::JsonValue::as_str),
+            Some(raw_fg)
+        );
+        assert_eq!(
+            object
+                .get("background")
+                .and_then(coco_core::json::JsonValue::as_str),
+            Some(raw_bg)
         );
     }
 }

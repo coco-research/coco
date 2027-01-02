@@ -555,3 +555,265 @@ fn symlinked_inputs_are_refused_with_exit_two() {
     assert_eq!(fs::read_to_string(&limits).unwrap(), BASE_LIMITS);
     assert_eq!(fs::read_to_string(&plan).unwrap(), PASSING_PLAN);
 }
+
+fn is_disallowed_raw_output_char(ch: char) -> bool {
+    matches!(
+        ch as u32,
+        0x00..=0x09
+            | 0x0B..=0x1F
+            | 0x7F..=0x9F
+            | 0x00AD
+            | 0x061C
+            | 0x180E
+            | 0x200B..=0x200F
+            | 0x202A..=0x202E
+            | 0x2060..=0x2069
+            | 0x3164
+            | 0xFEFF
+            | 0xE0000..=0xE007F
+            | 0xE0100..=0xE01EF
+    )
+}
+
+fn assert_no_raw_control_or_invisible(bytes: &[u8], label: &str) {
+    assert!(
+        !bytes.contains(&0x1B),
+        "{label} leaked raw ESC (0x1B): {:?}",
+        String::from_utf8_lossy(bytes)
+    );
+    let text = std::str::from_utf8(bytes).expect("output must be valid UTF-8");
+    for ch in text.chars() {
+        assert!(
+            !is_disallowed_raw_output_char(ch),
+            "{label} leaked raw control or invisible char U+{:04X}: {text:?}",
+            ch as u32
+        );
+    }
+}
+
+#[test]
+fn ansi_and_control_chars_in_heading_and_filename_are_escaped() {
+    let temp = TempDirGuard::new("ansi-escape");
+    let facts = temp.write_file("facts.md", BASE_FACTS);
+    let limits = temp.write_file("platform-limits.md", BASE_LIMITS);
+    let plan = temp.write_file(
+        "plan-\x1b[31mred.md",
+        "\
+## Post \x1b[31m1\u{009B}2\u{007F}\u{202E}
+Platform: mastodon
+Sources: F1
+
+[NEEDS SOURCE: verify \x1b[31mterm\u{202E}] Cold builds take 14 seconds. [F1]
+",
+    );
+
+    let json_output = run_check(&facts, &plan, &limits, true);
+    assert_eq!(exit_code(&json_output), 1);
+    assert_no_raw_control_or_invisible(&json_output.stdout, "json stdout");
+    assert_no_raw_control_or_invisible(&json_output.stderr, "json stderr");
+    let json_text = stdout_text(&json_output);
+    assert!(json_text.contains("<U+001B>"), "json stdout: {json_text}");
+    assert!(json_text.contains("<U+009B>"), "json stdout: {json_text}");
+    assert!(json_text.contains("<U+007F>"), "json stdout: {json_text}");
+    assert!(json_text.contains("<U+202E>"), "json stdout: {json_text}");
+    let parsed = parse_json_output(&json_output);
+    assert!(has_violation(
+        &parsed,
+        "<U+001B>[31m1<U+009B>2<U+007F><U+202E>",
+        "unverified_platform",
+        "mastodon"
+    ));
+
+    let text_output = run_check(&facts, &plan, &limits, false);
+    assert_eq!(exit_code(&text_output), 1);
+    assert_no_raw_control_or_invisible(&text_output.stdout, "text stdout");
+    assert_no_raw_control_or_invisible(&text_output.stderr, "text stderr");
+    let text = stdout_text(&text_output);
+    assert!(text.contains("<U+001B>"), "text stdout: {text}");
+    assert!(text.contains("<U+009B>"), "text stdout: {text}");
+    assert!(text.contains("<U+007F>"), "text stdout: {text}");
+    assert!(text.contains("<U+202E>"), "text stdout: {text}");
+
+    let missing_plan = temp.path().join("missing-\x1b[31m-\u{200B}.md");
+    let missing_output = run_check(&facts, &missing_plan, &limits, true);
+    assert_eq!(exit_code(&missing_output), 2);
+    assert_no_raw_control_or_invisible(&missing_output.stderr, "missing-file stderr");
+    let missing_stderr = stderr_text(&missing_output);
+    assert!(
+        missing_stderr.contains("<U+001B>") && missing_stderr.contains("<U+200B>"),
+        "missing-file stderr: {missing_stderr}"
+    );
+
+    let bad_limits = temp.write_file(
+        "limits-ansi.md",
+        "\
+| platform | max_chars | verified_date | source_url |
+| --- | ---: | --- | --- |
+| x\x1b[31m | 0 | 2026-01-15 | https://developer.x.com/en/docs |
+",
+    );
+    let bad_limits_output = run_check(&facts, &plan, &bad_limits, true);
+    assert_eq!(exit_code(&bad_limits_output), 2);
+    assert_no_raw_control_or_invisible(&bad_limits_output.stderr, "bad-limits stderr");
+    assert!(stderr_text(&bad_limits_output).contains("<U+001B>"));
+}
+
+#[test]
+fn hidden_unicode_cannot_bypass_growth_claims_or_split_numbers() {
+    let temp = TempDirGuard::new("hidden-unicode");
+    let facts = temp.write_file("facts.md", BASE_FACTS);
+    let limits = temp.write_file("platform-limits.md", BASE_LIMITS);
+    let plan = temp.write_file(
+        "plan.md",
+        "\
+## Post 1: Obfuscated Viral Claim
+Platform: x
+Sources: F1
+
+Watch this go v\u{200B}iral with 9\u{200B}9 users!\u{E0041} [F1]
+
+## Post 2: More Invisible Characters
+Platform: bluesky
+Sources: F1
+
+Try 1\u{00AD}0x your reach with \u{061C}\u{180E}\u{2060}\u{3164}\u{FEFF}\u{E0100}notes. [F1]
+
+## Post 3: Non-Emoji ZWJ
+Platform: x
+Sources: F1
+
+This will go v\u{200D}iral with 8\u{200D}8 readers. [F1]
+",
+    );
+
+    let json_output = run_check(&facts, &plan, &limits, true);
+    assert_eq!(exit_code(&json_output), 1);
+    assert_no_raw_control_or_invisible(&json_output.stdout, "json stdout");
+    assert_no_raw_control_or_invisible(&json_output.stderr, "json stderr");
+    let parsed = parse_json_output(&json_output);
+    assert!(
+        has_violation(&parsed, "Post 1", "unbacked_growth_claim", "go viral"),
+        "stdout: {}",
+        stdout_text(&json_output)
+    );
+    assert!(
+        has_violation(&parsed, "Post 1", "ungrounded_number", "99"),
+        "stdout: {}",
+        stdout_text(&json_output)
+    );
+    assert!(
+        has_violation(&parsed, "Post 1", "hidden_unicode", "<U+200B>"),
+        "stdout: {}",
+        stdout_text(&json_output)
+    );
+    assert!(
+        has_violation(&parsed, "Post 1", "hidden_unicode", "<U+E0041>"),
+        "stdout: {}",
+        stdout_text(&json_output)
+    );
+    assert!(
+        has_violation(&parsed, "Post 2", "unbacked_growth_claim", "10x your"),
+        "stdout: {}",
+        stdout_text(&json_output)
+    );
+    assert!(
+        has_violation(&parsed, "Post 2", "hidden_unicode", "<U+00AD>"),
+        "stdout: {}",
+        stdout_text(&json_output)
+    );
+    assert!(
+        has_violation(&parsed, "Post 3", "unbacked_growth_claim", "go viral"),
+        "stdout: {}",
+        stdout_text(&json_output)
+    );
+    assert!(
+        has_violation(&parsed, "Post 3", "ungrounded_number", "88"),
+        "stdout: {}",
+        stdout_text(&json_output)
+    );
+    assert!(
+        has_violation(&parsed, "Post 3", "hidden_unicode", "<U+200D>"),
+        "stdout: {}",
+        stdout_text(&json_output)
+    );
+
+    let text_output = run_check(&facts, &plan, &limits, false);
+    assert_eq!(exit_code(&text_output), 1);
+    assert_no_raw_control_or_invisible(&text_output.stdout, "text stdout");
+    assert_no_raw_control_or_invisible(&text_output.stderr, "text stderr");
+    let text = stdout_text(&text_output);
+    assert!(text.contains("hidden_unicode"), "text stdout: {text}");
+    assert!(text.contains("<U+200B>"), "text stdout: {text}");
+    assert!(text.contains("<U+E0041>"), "text stdout: {text}");
+}
+
+#[test]
+fn emoji_zwj_sequence_is_allowed_without_false_positive() {
+    let temp = TempDirGuard::new("emoji-zwj");
+    let facts = temp.write_file("facts.md", BASE_FACTS);
+    let limits = temp.write_file("platform-limits.md", BASE_LIMITS);
+    let plan = temp.write_file(
+        "plan.md",
+        "\
+## Post 1: Builder Launch \u{1F469}\u{200D}\u{1F4BB}
+Platform: x
+Sources: F1
+
+Built for teams \u{1F469}\u{200D}\u{1F4BB} with \u{2764}\u{FE0F}\u{200D}\u{1F525} focus: 14 seconds and 0 external crates. [F1]
+",
+    );
+
+    let json_output = run_check(&facts, &plan, &limits, true);
+    assert_eq!(
+        exit_code(&json_output),
+        0,
+        "stdout: {}\nstderr: {}",
+        stdout_text(&json_output),
+        stderr_text(&json_output)
+    );
+    let parsed = parse_json_output(&json_output);
+    assert_eq!(parsed.as_object().unwrap()["ok"].as_bool(), Some(true));
+    assert_eq!(
+        parsed.as_object().unwrap()["violation_count"].as_u64(),
+        Some(0)
+    );
+
+    let text_output = run_check(&facts, &plan, &limits, false);
+    assert_eq!(
+        exit_code(&text_output),
+        0,
+        "stdout: {}\nstderr: {}",
+        stdout_text(&text_output),
+        stderr_text(&text_output)
+    );
+}
+
+#[test]
+fn invalid_utf8_inputs_produce_clean_escaped_errors() {
+    let temp = TempDirGuard::new("invalid-utf8");
+    let facts = temp.write_file("facts.md", BASE_FACTS);
+    let limits = temp.write_file("platform-limits.md", BASE_LIMITS);
+    let plan = temp.write_file("plan.md", PASSING_PLAN);
+
+    let raw_bytes: &[u8] = &[0xFF, 0x1B, 0x07, 0xFE];
+    let bad_plan = temp.path().join("bad-\x1b[31m-\u{200B}-plan.md");
+    let bad_facts = temp.path().join("bad-\x1b[31m-\u{200B}-facts.md");
+    let bad_limits = temp.path().join("bad-\x1b[31m-\u{200B}-limits.md");
+    fs::write(&bad_plan, raw_bytes).expect("failed to write bad plan");
+    fs::write(&bad_facts, raw_bytes).expect("failed to write bad facts");
+    fs::write(&bad_limits, raw_bytes).expect("failed to write bad limits");
+
+    for (f, p, l, label) in [
+        (&bad_facts, &plan, &limits, "--facts"),
+        (&facts, &bad_plan, &limits, "--plan"),
+        (&facts, &plan, &bad_limits, "--limits"),
+    ] {
+        let output = run_check(f, p, l, true);
+        assert_eq!(exit_code(&output), 2, "expected exit 2 for {label}");
+        assert_no_raw_control_or_invisible(&output.stderr, label);
+        let stderr = stderr_text(&output);
+        assert!(stderr.contains("valid UTF-8"), "{label} stderr: {stderr}");
+        assert!(stderr.contains("<U+001B>"), "{label} stderr: {stderr}");
+        assert!(stderr.contains("<U+200B>"), "{label} stderr: {stderr}");
+    }
+}

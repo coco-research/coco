@@ -272,6 +272,7 @@ jobs:
       - name: Persona checker and batch gate fire on planted defects
         run: |
           bash tests/check-personas-test.sh
+          python3 -m unittest tests/test_check_personas_summary.py
           bash tests/check-persona-batch-check.sh
       - name: Persona evidence gate tools pass offline checks
         run: bash tests/check-persona-evidence.sh

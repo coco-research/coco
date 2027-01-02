@@ -4,6 +4,22 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 ---
 
+## [2.12.0](https://github.com/coco-research/coco/compare/v2.11.0...v2.12.0) (2027-01-02)
+
+
+### Features
+
+* **core:** add strict bounded RFC 8259 JSON parser and control-char escaping ([#743](https://github.com/coco-research/coco/issues/743)) ([a9a1663](https://github.com/coco-research/coco/commit/a9a16636f6fe019d2767ea0ee52b7fd10fcdca9d))
+* **skill-tools:** add pr-split core parser, classifiers, and graph ordering ([#735](https://github.com/coco-research/coco/issues/735)) ([b8b5bfe](https://github.com/coco-research/coco/commit/b8b5bfe6d4e1e9477adb6eded6380f42ecfc3a19))
+* **skill-tools:** add review-pin core SHA-256, git helpers, and compute_pin ([#736](https://github.com/coco-research/coco/issues/736)) ([d317866](https://github.com/coco-research/coco/commit/d317866333e3c74895e0192126390d7915151202))
+
+
+### Bug Fixes
+
+* **bash32:** count only real codex/install.sh calls and update bash 3.2 task row ([#738](https://github.com/coco-research/coco/issues/738)) ([3c8b9db](https://github.com/coco-research/coco/commit/3c8b9dbf74c6e82c94c2641be70b09c90fe6462e))
+* **skills:** flatten first-party block-scalar descriptions and guard frontmatter ([#741](https://github.com/coco-research/coco/issues/741)) ([70fb1ba](https://github.com/coco-research/coco/commit/70fb1babe6eb5b906535c8bea403a1a54c591c7c))
+* **skills:** halt round and turn on non-retryable proposer exit code 4 ([#742](https://github.com/coco-research/coco/issues/742)) ([669f538](https://github.com/coco-research/coco/commit/669f53897820872bfaac58332fa0a3fced3b3b37))
+
 ## [2.11.0](https://github.com/coco-research/coco/compare/v2.10.2...v2.11.0) (2026-12-27)
 
 

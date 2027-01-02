@@ -44,7 +44,7 @@ jobs:
       - name: Validate frontmatter
         run: |
           python3 <<'PY'
-          import sys, pathlib, re, yaml
+          import fnmatch, json, pathlib, re, sys, yaml
 
           REQUIRED_FIELDS = ['name', 'description']
           OPTIONAL_DOMAINS = ['foundational', 'pm', 'engineering', 'design', 'ops', 'meta']
@@ -76,9 +76,25 @@ jobs:
           # is genuinely required.
           COMMAND_REQUIRED_FIELDS = ['description']
 
+          # Guard against YAML block-scalar descriptions in first-party skills
+          # and duplicate names across default-installed skill bundles.
+          VENDOR_LOCK_GLOBS = [g for row in json.loads(pathlib.Path('data/vendor-lock.json').read_text(encoding='utf-8')) for g in (row.get('paths') or [])]
+          BLOCK_SCALAR_RE = re.compile(r'^[|>][0-9+-]*(?:\s+#.*)?$')
+
+          def is_vendor_locked(path):
+              rel = path.as_posix()
+              return any(fnmatch.fnmatchcase(rel, g) or (g.endswith('/**') and rel.startswith(g[:-2])) for g in VENDOR_LOCK_GLOBS)
+
+          def raw_description_value(path):
+              for line in path.read_text(encoding='utf-8').split('---', 2)[1].splitlines():
+                  if line.startswith('description:'):
+                      return line.split(':', 1)[1].strip()
+              return ''
+
           errors = []
           checked = 0
           seen = set()
+          seen_default_names = {}
 
           def parse_frontmatter(path):
               text = path.read_text()
@@ -138,6 +154,15 @@ jobs:
                       for adapter in fm['supports']:
                           if adapter not in KNOWN_ADAPTERS:
                               errors.append(f'{p}: unknown adapter "{adapter}" in supports (allowed: {KNOWN_ADAPTERS})')
+                  if not is_vendor_locked(p) and BLOCK_SCALAR_RE.match(raw_description_value(p)):
+                      errors.append(f'{p}: first-party skill uses YAML block scalar description; use a single-line string')
+                  rel = p.as_posix()
+                  if not rel.startswith('systems/reverse-skill/') and isinstance(fm.get('name'), str):
+                      skill_name = fm['name']
+                      if skill_name in seen_default_names:
+                          errors.append(f'duplicate default skill name "{skill_name}" in {seen_default_names[skill_name]} and {p}')
+                      else:
+                          seen_default_names[skill_name] = p
 
           # Superintelligence team catalog files:
           # systems/superintelligence/<team>/SKILL.md.

@@ -1,10 +1,12 @@
 //! End-to-end CLI tests for `coco-skill-tools run` and `coco-skill-tools out`.
 #![forbid(unsafe_code)]
 
-use std::fs;
+use std::fs::{self, File};
+use std::io::{BufWriter, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::{Duration, Instant};
 
 const BIN_PATH: &str = env!("CARGO_BIN_EXE_coco-skill-tools");
 const HEADER_PREFIX: &str = "# coco-skill-tools:run-log v1 id=";
@@ -81,6 +83,8 @@ fn help_exits_zero_for_run_and_out() {
     assert_eq!(exit_code(&run_help), 0);
     assert!(stdout_text(&run_help).contains("--out-dir"));
     assert!(stdout_text(&run_help).contains("--summary-lines"));
+    assert!(stdout_text(&run_help).contains(".gitignore"));
+    assert!(stdout_text(&run_help).contains("*"));
 
     let out_help = Command::new(BIN_PATH)
         .args(["out", "--help"])
@@ -91,6 +95,8 @@ fn help_exits_zero_for_run_and_out() {
     assert!(stdout_text(&out_help).contains("lines"));
     assert!(stdout_text(&out_help).contains("list"));
     assert!(stdout_text(&out_help).contains("clean"));
+    assert!(stdout_text(&out_help).contains("200"));
+    assert!(stdout_text(&out_help).contains("64"));
 }
 
 #[cfg(unix)]
@@ -581,5 +587,464 @@ fn run_handles_empty_output_and_unterminated_last_line_and_tight_summary_cap() {
     assert_eq!(
         parse_metric(&unterminated_summary, "printed_bytes"),
         unterminated.stdout.len().to_string()
+    );
+}
+
+#[test]
+fn run_creates_out_dir_gitignore_preventing_git_add_and_clean_preserves_it() {
+    let temp = TempDirGuard::new("gitignore-repo");
+    let repo_dir = temp.path();
+
+    let init = Command::new("git")
+        .args(["-c", "core.hooksPath=/dev/null", "init", "-q"])
+        .current_dir(repo_dir)
+        .output()
+        .expect("failed to run git init");
+    assert_eq!(exit_code(&init), 0, "stderr: {}", stderr_text(&init));
+
+    fs::write(repo_dir.join("README.md"), "repo fixture\n").expect("failed to write README");
+
+    let add_init = Command::new("git")
+        .args(["-c", "core.hooksPath=/dev/null", "add", "README.md"])
+        .current_dir(repo_dir)
+        .output()
+        .expect("failed to stage README");
+    assert_eq!(exit_code(&add_init), 0);
+
+    let commit_init = Command::new("git")
+        .args([
+            "-c",
+            "core.hooksPath=/dev/null",
+            "-c",
+            "user.name=Test User",
+            "-c",
+            "user.email=test@example.com",
+            "commit",
+            "-q",
+            "-m",
+            "init",
+        ])
+        .current_dir(repo_dir)
+        .output()
+        .expect("failed to create initial commit");
+    assert_eq!(
+        exit_code(&commit_init),
+        0,
+        "stderr: {}",
+        stderr_text(&commit_init)
+    );
+
+    let run_output = Command::new(BIN_PATH)
+        .args(["run", "--", "echo", "SECRET_TOKEN_123"])
+        .current_dir(repo_dir)
+        .output()
+        .expect("failed to execute run in git repo");
+    assert_eq!(
+        exit_code(&run_output),
+        0,
+        "stderr: {}",
+        stderr_text(&run_output)
+    );
+
+    let out_dir = repo_dir.join(".coco/out");
+    let gitignore_path = out_dir.join(".gitignore");
+    assert_eq!(
+        fs::read_to_string(&gitignore_path).expect("expected .coco/out/.gitignore"),
+        "*\n"
+    );
+
+    let has_run_log = fs::read_dir(&out_dir)
+        .expect("failed to read .coco/out")
+        .filter_map(Result::ok)
+        .any(|entry| {
+            entry
+                .file_name()
+                .to_str()
+                .is_some_and(|name| name.starts_with("coco-run-") && name.ends_with(".log"))
+        });
+    assert!(has_run_log, "expected a saved coco-run-*.log file");
+
+    let add_all = Command::new("git")
+        .args(["-c", "core.hooksPath=/dev/null", "add", "-A"])
+        .current_dir(repo_dir)
+        .output()
+        .expect("failed to run git add -A");
+    assert_eq!(exit_code(&add_all), 0, "stderr: {}", stderr_text(&add_all));
+
+    let status = Command::new("git")
+        .args(["-c", "core.hooksPath=/dev/null", "status", "--porcelain"])
+        .current_dir(repo_dir)
+        .output()
+        .expect("failed to run git status");
+    assert_eq!(exit_code(&status), 0);
+    let status_text = stdout_text(&status);
+    assert!(
+        !status_text.contains(".coco/out/coco-run-"),
+        "saved run log must not be staged or untracked:\n{status_text}"
+    );
+    assert!(
+        status_text.trim().is_empty(),
+        "expected clean git status after git add -A, got:\n{status_text}"
+    );
+
+    let list_output = Command::new(BIN_PATH)
+        .args(["out", "list"])
+        .current_dir(repo_dir)
+        .output()
+        .expect("failed to execute out list");
+    assert_eq!(exit_code(&list_output), 0);
+    assert!(!stdout_text(&list_output).contains(".gitignore"));
+
+    let clean_output = Command::new(BIN_PATH)
+        .args(["out", "clean"])
+        .current_dir(repo_dir)
+        .output()
+        .expect("failed to execute out clean");
+    assert_eq!(exit_code(&clean_output), 0);
+    assert_eq!(
+        fs::read_to_string(&gitignore_path).expect("out clean must keep .gitignore"),
+        "*\n"
+    );
+}
+
+#[test]
+fn run_preserves_existing_gitignore_and_refuses_symlinked_gitignore() {
+    let temp = TempDirGuard::new("gitignore-existing");
+    let out_dir = temp.path().join("out");
+    fs::create_dir_all(&out_dir).expect("failed to create out dir");
+    let gitignore_path = out_dir.join(".gitignore");
+    let custom_rules = "# custom rules\n*.keep\n";
+    fs::write(&gitignore_path, custom_rules).expect("failed to write custom .gitignore");
+
+    let run_output = Command::new(BIN_PATH)
+        .arg("run")
+        .arg("--out-dir")
+        .arg(&out_dir)
+        .args(["--", "echo", "hello"])
+        .output()
+        .expect("failed to run with existing .gitignore");
+    assert_eq!(
+        exit_code(&run_output),
+        0,
+        "stderr: {}",
+        stderr_text(&run_output)
+    );
+    assert_eq!(
+        fs::read_to_string(&gitignore_path).expect("failed to read .gitignore"),
+        custom_rules
+    );
+
+    #[cfg(unix)]
+    {
+        let sym_out_dir = temp.path().join("sym-out");
+        fs::create_dir_all(&sym_out_dir).expect("failed to create sym-out dir");
+        let target_path = temp.path().join("target-gitignore");
+        fs::write(&target_path, "keep\n").expect("failed to write target file");
+        std::os::unix::fs::symlink(&target_path, sym_out_dir.join(".gitignore"))
+            .expect("failed to symlink .gitignore");
+
+        let refused = Command::new(BIN_PATH)
+            .arg("run")
+            .arg("--out-dir")
+            .arg(&sym_out_dir)
+            .args(["--", "echo", "blocked"])
+            .output()
+            .expect("failed to run with symlinked .gitignore");
+        assert_eq!(exit_code(&refused), 2);
+        assert!(stderr_text(&refused)
+            .to_ascii_lowercase()
+            .contains("symlink"));
+        assert_eq!(
+            fs::read_to_string(&target_path).expect("failed to read target file"),
+            "keep\n"
+        );
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn run_does_not_hang_when_background_child_inherits_pipes() {
+    let temp = TempDirGuard::new("bg-child-drain");
+    let out_dir = temp.path().join("out");
+
+    let started = Instant::now();
+    let output = Command::new(BIN_PATH)
+        .arg("run")
+        .arg("--out-dir")
+        .arg(&out_dir)
+        .args(["--", "sh", "-c", "sleep 6 & echo started"])
+        .output()
+        .expect("failed to execute run with background child");
+    let elapsed = started.elapsed();
+
+    assert!(
+        elapsed < Duration::from_millis(4500),
+        "run waited too long for background child: {elapsed:?}"
+    );
+    assert_eq!(exit_code(&output), 0, "stderr: {}", stderr_text(&output));
+
+    let summary = stdout_text(&output);
+    assert!(
+        summary.lines().count() <= 60,
+        "summary exceeded 60 lines:\n{summary}"
+    );
+    assert!(
+        summary.contains("started"),
+        "summary missed child output:\n{summary}"
+    );
+    assert!(
+        summary.contains(
+            "a background program is still writing, output after this point is not saved"
+        ),
+        "summary missed background writer warning:\n{summary}"
+    );
+    assert_eq!(
+        parse_metric(&summary, "printed_bytes"),
+        output.stdout.len().to_string()
+    );
+}
+
+#[test]
+fn out_grep_and_lines_cap_output_to_200_lines_and_64_kib_with_remaining_count() {
+    let temp = TempDirGuard::new("out-caps");
+    let out_dir = temp.path().join("out");
+    fs::create_dir_all(&out_dir).expect("failed to create out dir");
+
+    let id = "big-200k";
+    let log_path = out_dir.join(format!("coco-run-{id}.log"));
+    {
+        let file = File::create(&log_path).expect("failed to create 200k log");
+        let mut writer = BufWriter::new(file);
+        writeln!(writer, "{HEADER_PREFIX}{id}").expect("failed to write header");
+        for index in 1..=200_000u64 {
+            writeln!(writer, "line {index} payload example").expect("failed to write log line");
+        }
+        writer.flush().expect("failed to flush 200k log");
+    }
+
+    let grep_output = Command::new(BIN_PATH)
+        .arg("out")
+        .arg("--out-dir")
+        .arg(&out_dir)
+        .args(["grep", id, "e"])
+        .output()
+        .expect("failed to run capped out grep");
+    assert_eq!(exit_code(&grep_output), 0);
+    let grep_stdout = stdout_text(&grep_output);
+    let grep_lines: Vec<&str> = grep_stdout.lines().collect();
+    assert!(
+        grep_lines.len() <= 201,
+        "expected <= 201 grep lines, got {}",
+        grep_lines.len()
+    );
+    assert!(
+        grep_output.stdout.len() <= 66_000,
+        "expected <= 66000 grep bytes, got {}",
+        grep_output.stdout.len()
+    );
+    assert_eq!(
+        grep_lines.last().copied(),
+        Some("199800 more matches, narrow the pattern or use out lines")
+    );
+
+    let slice_output = Command::new(BIN_PATH)
+        .arg("out")
+        .arg("--out-dir")
+        .arg(&out_dir)
+        .args(["lines", id, "1", "200000"])
+        .output()
+        .expect("failed to run capped out lines");
+    assert_eq!(exit_code(&slice_output), 0);
+    let slice_stdout = stdout_text(&slice_output);
+    let slice_lines: Vec<&str> = slice_stdout.lines().collect();
+    assert!(
+        slice_lines.len() <= 201,
+        "expected <= 201 slice lines, got {}",
+        slice_lines.len()
+    );
+    assert!(
+        slice_output.stdout.len() <= 66_000,
+        "expected <= 66000 slice bytes, got {}",
+        slice_output.stdout.len()
+    );
+    assert_eq!(
+        slice_lines.last().copied(),
+        Some("199800 more lines in range, request a smaller range with out lines")
+    );
+
+    let wide_id = "wide-bytes";
+    let wide_path = out_dir.join(format!("coco-run-{wide_id}.log"));
+    {
+        let file = File::create(&wide_path).expect("failed to create wide log");
+        let mut writer = BufWriter::new(file);
+        writeln!(writer, "{HEADER_PREFIX}{wide_id}").expect("failed to write header");
+        let filler = "e".repeat(390);
+        for index in 1..=250u64 {
+            writeln!(writer, "{index:03} {filler}").expect("failed to write wide line");
+        }
+        writer.flush().expect("failed to flush wide log");
+    }
+
+    let wide_grep = Command::new(BIN_PATH)
+        .arg("out")
+        .arg("--out-dir")
+        .arg(&out_dir)
+        .args(["grep", wide_id, "e"])
+        .output()
+        .expect("failed to run byte-capped out grep");
+    assert_eq!(exit_code(&wide_grep), 0);
+    assert!(wide_grep.stdout.len() <= 66_000);
+    let wide_grep_stdout = stdout_text(&wide_grep);
+    let wide_grep_lines: Vec<&str> = wide_grep_stdout.lines().collect();
+    assert!(
+        wide_grep_lines.len() < 201,
+        "expected byte cap to trigger before 200 lines, got {}",
+        wide_grep_lines.len()
+    );
+    let expected_grep_rem = 250 - (wide_grep_lines.len() - 1);
+    let expected_grep_footer =
+        format!("{expected_grep_rem} more matches, narrow the pattern or use out lines");
+    assert_eq!(
+        wide_grep_lines.last().copied(),
+        Some(expected_grep_footer.as_str())
+    );
+
+    let wide_slice = Command::new(BIN_PATH)
+        .arg("out")
+        .arg("--out-dir")
+        .arg(&out_dir)
+        .args(["lines", wide_id, "1", "250"])
+        .output()
+        .expect("failed to run byte-capped out lines");
+    assert_eq!(exit_code(&wide_slice), 0);
+    assert!(wide_slice.stdout.len() <= 66_000);
+    let wide_slice_stdout = stdout_text(&wide_slice);
+    let wide_slice_lines: Vec<&str> = wide_slice_stdout.lines().collect();
+    assert!(wide_slice_lines.len() < 201);
+    let expected_slice_rem = 250 - (wide_slice_lines.len() - 1);
+    let expected_slice_footer =
+        format!("{expected_slice_rem} more lines in range, request a smaller range with out lines");
+    assert_eq!(
+        wide_slice_lines.last().copied(),
+        Some(expected_slice_footer.as_str())
+    );
+}
+
+#[test]
+fn out_grep_and_lines_truncate_huge_single_line() {
+    let temp = TempDirGuard::new("huge-single-line");
+    let out_dir = temp.path().join("out");
+    fs::create_dir_all(&out_dir).expect("failed to create out dir");
+
+    let id = "single-100k";
+    let log_path = out_dir.join(format!("coco-run-{id}.log"));
+    let huge = format!("{} TAIL_MARKER", "x".repeat(100_000));
+    fs::write(&log_path, format!("{HEADER_PREFIX}{id}\n{huge}\n"))
+        .expect("failed to write 100k single-line log");
+
+    let grep_output = Command::new(BIN_PATH)
+        .arg("out")
+        .arg("--out-dir")
+        .arg(&out_dir)
+        .args(["grep", id, "TAIL_MARKER"])
+        .output()
+        .expect("failed to grep 100k line");
+    assert_eq!(exit_code(&grep_output), 0);
+    let grep_stdout = stdout_text(&grep_output);
+    assert!(
+        grep_output.stdout.len() < 1024,
+        "expected truncated grep output, got {} bytes",
+        grep_output.stdout.len()
+    );
+    assert!(grep_stdout.contains("... [truncated]"));
+
+    let slice_output = Command::new(BIN_PATH)
+        .arg("out")
+        .arg("--out-dir")
+        .arg(&out_dir)
+        .args(["lines", id, "1", "1"])
+        .output()
+        .expect("failed to slice 100k line");
+    assert_eq!(exit_code(&slice_output), 0);
+    let slice_stdout = stdout_text(&slice_output);
+    assert!(
+        slice_output.stdout.len() < 1024,
+        "expected truncated lines output, got {} bytes",
+        slice_output.stdout.len()
+    );
+    assert!(slice_stdout.contains("... [truncated]"));
+}
+
+#[cfg(unix)]
+#[test]
+fn control_characters_are_escaped_in_summary_grep_and_lines() {
+    let temp = TempDirGuard::new("ansi-escape");
+    let out_dir = temp.path().join("out");
+
+    let run_output = Command::new(BIN_PATH)
+        .arg("run")
+        .arg("--out-dir")
+        .arg(&out_dir)
+        .args([
+            "--",
+            "sh",
+            "-c",
+            "printf '\\033[31mERROR boom\\033[0m\\007\\177\\n'",
+        ])
+        .output()
+        .expect("failed to execute run with control characters");
+    assert_eq!(
+        exit_code(&run_output),
+        0,
+        "stderr: {}",
+        stderr_text(&run_output)
+    );
+    for forbidden in [0x1Bu8, 0x07u8, 0x7Fu8] {
+        assert!(
+            !run_output.stdout.contains(&forbidden),
+            "summary emitted raw control byte 0x{forbidden:02X}"
+        );
+    }
+    let summary = stdout_text(&run_output);
+    assert_eq!(parse_metric(&summary, "error_fail_warn_count"), "1");
+    assert!(summary.contains("<U+001B>[31mERROR boom<U+001B>[0m<U+0007><U+007F>"));
+    let run_id = parse_metric(&summary, "id");
+
+    let grep_output = Command::new(BIN_PATH)
+        .arg("out")
+        .arg("--out-dir")
+        .arg(&out_dir)
+        .args(["grep", run_id, "boom"])
+        .output()
+        .expect("failed to grep control-character log");
+    assert_eq!(exit_code(&grep_output), 0);
+    for forbidden in [0x1Bu8, 0x07u8, 0x7Fu8] {
+        assert!(
+            !grep_output.stdout.contains(&forbidden),
+            "out grep emitted raw control byte 0x{forbidden:02X}"
+        );
+    }
+    assert_eq!(
+        stdout_text(&grep_output),
+        "1: <U+001B>[31mERROR boom<U+001B>[0m<U+0007><U+007F>\n"
+    );
+
+    let slice_output = Command::new(BIN_PATH)
+        .arg("out")
+        .arg("--out-dir")
+        .arg(&out_dir)
+        .args(["lines", run_id, "1", "1"])
+        .output()
+        .expect("failed to slice control-character log");
+    assert_eq!(exit_code(&slice_output), 0);
+    for forbidden in [0x1Bu8, 0x07u8, 0x7Fu8] {
+        assert!(
+            !slice_output.stdout.contains(&forbidden),
+            "out lines emitted raw control byte 0x{forbidden:02X}"
+        );
+    }
+    assert_eq!(
+        stdout_text(&slice_output),
+        "1: <U+001B>[31mERROR boom<U+001B>[0m<U+0007><U+007F>\n"
     );
 }

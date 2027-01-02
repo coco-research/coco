@@ -3,22 +3,13 @@ name: Publish to npmjs.com
 # Publishes cocosuperintelligence to the public npmjs.com registry.
 # Frictionless install for users — no auth required: `npm install -g cocosuperintelligence`.
 #
-# Setup (one-time):
-#   1. Create npm account at https://www.npmjs.com/signup
-#   2. Generate token: https://www.npmjs.com/settings/<username>/tokens (type: Automation)
-#   3. Add as repo secret named NPM_TOKEN: Settings → Secrets and variables → Actions → New
-#   4. Trigger this workflow on a release or manually
-#
 # Trusted Publishing (OIDC): npm binds the trusted publisher to the CALLING (top-level)
 # workflow, i.e. release-please.yml, not this file. id-token: write must be granted in both
 # the caller job and this reusable workflow. Needs Node >= 22.14 and npm >= 11.5.1.
-# A manual workflow_dispatch run of this file does not match the trusted publisher and
-# falls back to the NPM_TOKEN secret.
+# To retry a failed publish, re-run the failed job of the Release Please workflow.
 
 on:
   workflow_call:
-  # Release-please now calls this workflow when it creates a release, so a release trigger could publish the same version twice.
-  workflow_dispatch:
 
 permissions:
   contents: read
@@ -40,7 +31,6 @@ jobs:
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: '24'
-          registry-url: ${{ github.event_name == 'workflow_dispatch' && 'https://registry.npmjs.org' || '' }}
 
       - name: Ensure npm >= 11.5.1 (Trusted Publishing)
         run: |
@@ -65,17 +55,5 @@ jobs:
       - name: Confirm bin/coco.js syntax
         run: node --check bin/coco.js
 
-      # In a called workflow github.event_name is the caller event; release-please.yml triggers on push only; if a manual trigger is ever added there, this test must change.
       - name: Publish (Trusted Publishing / OIDC)
-        if: github.event_name != 'workflow_dispatch'
         run: npm publish --provenance --access public
-
-      - name: Publish (token fallback, manual dispatch only)
-        if: github.event_name == 'workflow_dispatch'
-        run: npm publish --provenance --access public
-        env:
-          # ponytail: NPM_TOKEN is a fallback for manual workflow_dispatch until the first OIDC
-          # publish is verified (registry shows the provenance attestation and the run log shows
-          # no token auth). Then delete this fallback step and the NPM_TOKEN repo secret, and
-          # revoke the token on npmjs.com.
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

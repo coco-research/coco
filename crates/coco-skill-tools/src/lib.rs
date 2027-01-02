@@ -1,7 +1,9 @@
 //! Native Rust helper subcommands for Coco skills (`wcag-contrast`, etc.).
 #![forbid(unsafe_code)]
 
+pub mod pr_split;
 pub mod publish_safety_check;
+pub mod review_pin;
 pub mod wcag_contrast;
 
 const USAGE: &str = "usage: coco-skill-tools <subcommand> [args...]\n\nsubcommands:\n  wcag-contrast <fg> <bg> [--json]";

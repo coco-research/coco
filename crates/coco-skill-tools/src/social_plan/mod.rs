@@ -6,3 +6,4 @@ pub mod fact_state;
 pub mod facts;
 pub mod gap_scan;
 pub mod parse;
+pub mod plan_parse;

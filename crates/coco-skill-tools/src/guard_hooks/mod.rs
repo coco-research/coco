@@ -1,7 +1,8 @@
-//! Guard-hooks command-line lexing and destructive-command helpers.
+//! Fail-closed shell and config guard hooks (`guard-destructive`, `guard-config`).
 #![forbid(unsafe_code)]
 
 pub mod cmdline;
+pub mod cmdline_scan;
 pub mod lex;
 pub mod lex_cmd;
 pub mod lex_core;

@@ -1,4 +1,4 @@
-//! Offline, read-only fact-sheet Markdown parser (`fact-sheet.md`, stdlib only) isolating unverified or draft facts.
+//! Offline, read-only fact-sheet Markdown parser (`fact-sheet.md`, stdlib only) isolating unverified or draft facts in a single linear pass.
 #![forbid(unsafe_code)]
 
 use super::fact_markers::{

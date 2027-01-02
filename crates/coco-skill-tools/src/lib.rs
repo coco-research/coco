@@ -1,6 +1,7 @@
 //! Native Rust helper subcommands for Coco skills (`wcag-contrast`, `run-budget`, etc.).
 #![forbid(unsafe_code)]
 
+pub mod guard_hooks;
 pub mod publish_safety_check;
 pub mod run_budget;
 pub mod wcag_contrast;

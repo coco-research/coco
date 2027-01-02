@@ -493,13 +493,14 @@ class ImproveProposerTest(unittest.TestCase):
         env.start()
         self.addCleanup(env.stop)
 
-    def propose(self, steps, k, tree=None):
+    def propose(self, steps, k, tree=None, state=None):
         skill, items, grader = tree or make_tree(self.tmp / "tree")
         (self.tmp / "plan.json").write_text(
             json.dumps({str(n): s for n, s in enumerate(steps, 1)}))
+        state = {"peeked": False} if state is None else state
         return improve.propose_all(
             "toy", BASE, improve.load_dev_rows(items), dev_record(skill, items, grader),
-            self.tmp / "out", self.argv, k, improve.MAX_CHANGED_LINES, {"peeked": False})
+            self.tmp / "out", self.argv, k, improve.MAX_CHANGED_LINES, state)
 
     def calls(self):
         return [json.loads(x) for x in self.log.read_text().splitlines()]
@@ -622,6 +623,38 @@ class ImproveProposerTest(unittest.TestCase):
             ("failed", "exit 3"), ("failed", "output is not UTF-8"), ("failed", "empty reply"),
             ("failed", "output too large"), ("ok", None)])
         self.assertEqual(len(self.calls()), 5)
+
+    def test_proposer_exit_4_aborts_on_first_call(self):
+        state = {"peeked": False}
+        results = self.propose(
+            [{"exit": 4, "stdout": fenced(RULE_A)}, {"stdout": fenced(RULE_B)}], 3, state=state)
+        self.assertEqual(len(self.calls()), 1)
+        self.assertEqual([(r["id"], r["status"], r["reason"]) for r in results],
+                         [("p1", "failed", "exit 4")])
+        self.assertEqual(state.get("proposer_stop"), "p1")
+        self.assertFalse((self.tmp / "out" / "ws" / "p2").exists())
+        self.assertFalse((self.tmp / "out" / "proposals" / "p1" / "raw.txt").exists())
+
+    def test_proposer_exit_4_preserves_prior_proposals_and_stops(self):
+        state = {"peeked": False}
+        steps = [{"stdout": fenced(RULE_A)}, {"exit": 4}, {"stdout": fenced(RULE_B)}]
+        results = self.propose(steps, 3, state=state)
+        self.assertEqual(len(self.calls()), 2)
+        self.assertEqual([(r["id"], r["status"], r["reason"]) for r in results],
+                         [("p1", "ok", None), ("p2", "failed", "exit 4")])
+        self.assertEqual(state.get("proposer_stop"), "p2")
+        self.assertEqual((self.tmp / "out" / "proposals" / "p1" / "SKILL.md").read_text(), RULE_A)
+        self.assertFalse((self.tmp / "out" / "ws" / "p3").exists())
+
+    def test_proposer_exit_4_with_workspace_tamper_keeps_rejected_and_stops(self):
+        state = {"peeked": False}
+        steps = [{"write": {"SKILL.md": "changed\n"}, "exit": 4}, {"stdout": fenced(RULE_B)}]
+        results = self.propose(steps, 2, state=state)
+        self.assertEqual(len(self.calls()), 1)
+        self.assertEqual([(r["id"], r["status"], r["reason"]) for r in results],
+                         [("p1", "rejected", "workspace modified")])
+        self.assertEqual(state.get("proposer_stop"), "p1")
+        self.assertFalse((self.tmp / "out" / "ws" / "p2").exists())
 
     def test_proposer_timeout_fails_the_proposal(self):
         with mock.patch.object(improve, "PROPOSER_TIMEOUT", 1):
@@ -1561,6 +1594,113 @@ class ImproveRoundTest(unittest.TestCase):
         self.assertIn("need %d dev and %d held-out" % (improve.MIN_WINS, improve.MIN_HELDOUT),
                       stderr)
         self.assertFalse(ledger_path(root, "r001").exists())
+
+    def _assert_apply_control(self, name):
+        ctrl = self.tmp / (name + "-ctrl")
+        make_tree(ctrl)
+        env = {"STUB_LOG": str(self.tmp / (name + "-ctrl.log"))}
+        code, stdout, stderr = self.run_case(
+            [reply(RULE_BC)], self.tmp / (name + "-ctrl-out"), k=1, root=ctrl,
+            extra=["--apply"], env=env)
+        self.assertEqual(code, 0, stderr)
+        self.assertEqual(last_json(stdout)["outcome"], "kept")
+        self.assertEqual((ctrl / "skills" / "toy" / "SKILL.md").read_text(), RULE_BC)
+
+    def test_round_exit_4_on_p1_aborts_with_exit_4_and_no_apply(self):
+        self._assert_apply_control("p1")
+        out = self.tmp / "out-exit4-p1"
+        calls, patch = self.count_scores()
+        with patch:
+            code, stdout, stderr = self.run_case(
+                [{"exit": 4, "stdout": fenced(RULE_A)}, reply(RULE_BC)],
+                out, k=2, extra=["--apply"])
+        self.assertEqual(code, 4, stderr)
+        self.assertEqual(len(self.log.read_text().splitlines()), 1)
+        rec = json.loads(ledger_path(self.tree, "r001").read_text())
+        self.assertEqual(rec["outcome"], "aborted")
+        self.assertEqual(rec["reason"], "proposer terminal stop (exit 4) at p1")
+        self.assertEqual(rec["proposer"]["calls"], 1)
+        self.assertEqual(rec["peek_count"], 0)
+        self.assertIsNone(rec["compose"])
+        self.assertIsNone(rec["candidate"])
+        self.assertEqual(calls, ["dev"])
+        self.assertEqual(last_json(stdout)["outcome"], "aborted")
+        self.assertIn("proposer terminal stop (exit 4) at p1", stderr)
+        self.assertNotIn("PEEK:", stderr)
+        self.assertFalse((out / "candidate").exists())
+        self.assertFalse((out / "branch").exists())
+        self.assertEqual(self.skill.read_text(), BASE)
+
+    def test_round_exit_4_after_winning_p1_preserves_evidence_without_scoring_or_applying(self):
+        self._assert_apply_control("p2")
+        out = self.tmp / "out-exit4-p2"
+        calls, patch = self.count_scores()
+        with patch:
+            code, stdout, stderr = self.run_case(
+                [reply(RULE_BC), {"exit": 4}, reply(RULE_A)], out, k=3, extra=["--apply"])
+        self.assertEqual(code, 4, stderr)
+        self.assertEqual(len(self.log.read_text().splitlines()), 2)
+        rec = json.loads(ledger_path(self.tree, "r001").read_text())
+        self.assertEqual(rec["outcome"], "aborted")
+        self.assertEqual(rec["reason"], "proposer terminal stop (exit 4) at p2")
+        self.assertEqual(rec["proposer"]["calls"], 2)
+        self.assertEqual(rec["peek_count"], 0)
+        self.assertIsNone(rec["compose"])
+        self.assertIsNone(rec["candidate"])
+        self.assertEqual([(p["id"], p["status"], p["reason"]) for p in rec["proposals"]],
+                         [("p1", "ok", None), ("p2", "failed", "exit 4")])
+        self.assertNotIn("dev", rec["proposals"][0])
+        self.assertEqual((out / "proposals" / "p1" / "SKILL.md").read_text(), RULE_BC)
+        self.assertEqual(calls, ["dev"])
+        self.assertEqual(last_json(stdout)["outcome"], "aborted")
+        self.assertIn("proposer terminal stop (exit 4) at p2", stderr)
+        self.assertNotIn("PEEK:", stderr)
+        self.assertFalse((out / "candidate").exists())
+        self.assertFalse((out / "branch").exists())
+        self.assertEqual(self.skill.read_text(), BASE)
+
+    def test_round_eval_tamper_takes_precedence_over_exit_4(self):
+        grader = self.tree / "evals" / "skills" / "toy" / "grader.py"
+        steps = [{"write": {str(grader): GRADER + "# touched\n"}, "exit": 4}, reply(RULE_A)]
+        code, stdout, stderr = self.run_case(steps, self.tmp / "out-eval-exit4", k=2)
+        self.assertEqual(code, 1, stderr)
+        self.assertEqual(len(self.log.read_text().splitlines()), 1)
+        rec = json.loads(ledger_path(self.tree, "r001").read_text())
+        self.assertEqual(rec["outcome"], "aborted")
+        self.assertIn("eval files changed during the round:", rec["reason"])
+        self.assertIn("grader.py", rec["reason"])
+        self.assertEqual(rec["peek_count"], 0)
+        self.assertEqual(last_json(stdout)["outcome"], "aborted")
+
+    def test_round_eval_cache_tamper_takes_precedence_over_exit_4(self):
+        cache = self.tmp / "round-cache"
+        cache.mkdir()
+        planted = cache / "planted.json"
+        steps = [{"write": {str(planted): "{}\n"}, "exit": 4}, reply(RULE_A)]
+        with mock.patch.object(run, "CACHE", cache):
+            code, stdout, stderr = self.run_case(steps, self.tmp / "out-cache-exit4", k=2)
+        self.assertTrue(planted.is_file())
+        self.assertEqual(code, 1, stderr)
+        self.assertEqual(len(self.log.read_text().splitlines()), 1)
+        rec = json.loads(ledger_path(self.tree, "r001").read_text())
+        self.assertEqual(rec["outcome"], "aborted")
+        self.assertEqual(rec["reason"], "eval cache changed during the round: round-cache")
+        self.assertEqual(rec["peek_count"], 0)
+        self.assertEqual(last_json(stdout)["outcome"], "aborted")
+
+    def test_round_ordinary_exit_3_all_fail_returns_no_change_exit_0(self):
+        code, stdout, stderr = self.run_case(
+            [{"exit": 3}, {"exit": 3}], self.tmp / "out-exit3", k=2)
+        self.assertEqual(code, 0, stderr)
+        self.assertEqual(len(self.log.read_text().splitlines()), 2)
+        rec = json.loads(ledger_path(self.tree, "r001").read_text())
+        self.assertEqual(rec["outcome"], "no change")
+        self.assertEqual(rec["reason"], "no valid proposals")
+        self.assertEqual(rec["proposer"]["calls"], 2)
+        self.assertEqual(rec["peek_count"], 0)
+        self.assertEqual([(p["status"], p["reason"]) for p in rec["proposals"]],
+                         [("failed", "exit 3"), ("failed", "exit 3")])
+        self.assertEqual(last_json(stdout)["outcome"], "no change")
 
 
 if __name__ == "__main__":

@@ -156,6 +156,10 @@ subprocess.run(
 subprocess.run(["git", "-C", str(repo), "update-ref", "refs/remotes/origin/main", "HEAD"], check=True)
 PY
 
+cp -R "$REPO" "$T/repo_a"
+cp -R "$REPO" "$T/repo_b"
+cp -R "$REPO" "$T/repo_c"
+
 TURN_OUT="$(
   HOME="$USER_HOME" \
   PATH="$BIN:$PATH" \
@@ -258,4 +262,110 @@ OFF_OUT="$(
 [ ! -e "$T/proposer-called" ] || fail "proposer ran despite RSI.OFF"
 printf '%s\n' "$OFF_OUT" | grep -q "off" || fail "RSI.OFF output missing 'off': $OFF_OUT"
 
-echo "${TURN_OUT} · RSI.OFF honoured"
+# Parameterized inert proposer for exit-code propagation checks (cases A, B, C).
+cat > "$T/exit_proposer.py" <<'PY'
+import os, sys
+mode = os.environ["STOP_MODE"]
+idx = os.environ["COCO_PROPOSER_INDEX"]
+with open(os.environ["EXIT_LOG"], "a", encoding="utf-8") as fh:
+    fh.write(idx + "\n")
+prompt = sys.stdin.read()
+start = prompt.find("<skill_md>\n")
+end = prompt.find("\n</skill_md>")
+base = prompt[start + len("<skill_md>\n"):end] if (start >= 0 and end > start) else ""
+if mode == "p1_exit4":
+    sys.exit(4 if idx == "1" else 0)
+if mode == "p2_exit4":
+    if idx == "1":
+        sys.stdout.write("````\n" + base.replace("- rule: base", "- rule: good").rstrip("\n") + "\n````\n")
+        sys.exit(0)
+    sys.exit(4)
+sys.exit(3)
+PY
+
+: > "$T/notes_blocker"
+EXIT_ERR=0
+run_exit_case() {
+  case_id="$1"; repo_dir="$2"; mode="$3"; max_p="$4"; notes_mode="$5"; want_rc="$6"
+  log="$T/${case_id}.log"; out="$T/${case_id}.out"; err="$T/${case_id}.err"
+  : > "$log"
+  set +e
+  if [ "$notes_mode" = "unset" ]; then
+    env -u SI_TURN_NOTES HOME="$USER_HOME" PATH="$BIN:$PATH" \
+      STOP_MODE="$mode" EXIT_LOG="$log" \
+      COCO_PROPOSER_CMD="python3 $T/exit_proposer.py" \
+      COCO_ROUTER_GATE_CMD="python3 -c pass" \
+      bash "$repo_dir/scripts/rsi-turn.sh" --root "$repo_dir" --executor stub \
+        --stub-script "$T/stub_exec.py" --skills humanizer,prd-generator \
+        --max-proposals "$max_p" >"$out" 2>"$err"
+  else
+    HOME="$USER_HOME" PATH="$BIN:$PATH" \
+      SI_TURN_NOTES="$T/notes_blocker/notes.txt" \
+      STOP_MODE="$mode" EXIT_LOG="$log" \
+      COCO_PROPOSER_CMD="python3 $T/exit_proposer.py" \
+      COCO_ROUTER_GATE_CMD="python3 -c pass" \
+      bash "$repo_dir/scripts/rsi-turn.sh" --root "$repo_dir" --executor stub \
+        --stub-script "$T/stub_exec.py" --skills humanizer,prd-generator \
+        --max-proposals "$max_p" >"$out" 2>"$err"
+  fi
+  rc=$?
+  set -e
+  if [ "$rc" -ne "$want_rc" ]; then
+    echo "FAIL: case $case_id rc=$rc want=$want_rc err=$(tr '\n' ' ' < "$err")" >&2
+    EXIT_ERR=1
+    return
+  fi
+  if ! python3 - "$case_id" "$repo_dir" "$log" "$out" "$err" <<'PY'
+import hashlib, json, pathlib, subprocess, sys
+cid, repo, log, out, err = sys.argv[1], pathlib.Path(sys.argv[2]), pathlib.Path(sys.argv[3]), pathlib.Path(sys.argv[4]), pathlib.Path(sys.argv[5])
+calls = log.read_text(encoding="utf-8").splitlines()
+stdout, stderr = out.read_text(encoding="utf-8"), err.read_text(encoding="utf-8")
+hum = json.loads((repo / "evals/skills/_rounds/humanizer/r001.json").read_text(encoding="utf-8"))
+prd_dir = repo / "evals/skills/_rounds/prd-generator"
+branches = subprocess.run(["git", "-C", str(repo), "branch", "--list", "rsi/humanizer-*"], capture_output=True, text=True, check=True).stdout.strip()
+skill_txt = (repo / "skills/humanizer/SKILL.md").read_text(encoding="utf-8")
+if cid in ("A", "B"):
+    pid = "p1" if cid == "A" else "p2"
+    want_calls = ["1"] if cid == "A" else ["1", "2"]
+    msg = f"proposer terminal stop (exit 4) at {pid}"
+    assert calls == want_calls, f"case {cid} calls={calls}"
+    assert msg in stderr, f"case {cid} stderr missing {msg!r}: {stderr!r}"
+    assert "turn:" not in stdout, f"case {cid} unexpected turn line: {stdout!r}"
+    assert hum["outcome"] == "aborted" and hum["reason"] == msg, f"case {cid} bad ledger: {hum}"
+    assert hum["proposer"]["calls"] == len(want_calls) and hum["peek_count"] == 0, f"case {cid} bad counts"
+    assert hum["compose"] is None and hum["candidate"] is None, f"case {cid} ran past stop"
+    assert not prd_dir.exists(), f"case {cid} started prd-generator"
+    assert not branches, f"case {cid} created branch {branches!r}"
+    assert "- rule: base" in skill_txt, f"case {cid} mutated SKILL.md"
+    if cid == "A":
+        assert [(p["id"], p["status"], p["reason"]) for p in hum["proposals"]] == [("p1", "failed", "exit 4")]
+    else:
+        win = skill_txt.replace("- rule: base", "- rule: good")
+        raw = "````\n" + win.rstrip("\n") + "\n````\n"
+        p1, p2 = hum["proposals"]
+        assert (p1["id"], p1["status"], p1["reason"]) == ("p1", "ok", None) and "dev" not in p1
+        assert p1["raw_sha256"] == hashlib.sha256(raw.encode("utf-8")).hexdigest()
+        assert p1["skill_sha256"] == hashlib.sha256(win.encode("utf-8")).hexdigest()
+        assert (p2["id"], p2["status"], p2["reason"]) == ("p2", "failed", "exit 4")
+else:
+    prd = json.loads((prd_dir / "r001.json").read_text(encoding="utf-8"))
+    assert calls == ["1", "2", "1", "2"], f"case C calls={calls}"
+    assert stdout.strip() == "turn: 2 skills · kept 0 · rejected 0 · no change 2", f"case C stdout={stdout!r}"
+    for rec in (hum, prd):
+        assert rec["outcome"] == "no change" and rec["reason"] == "no valid proposals"
+        assert rec["proposer"]["calls"] == 2 and rec["peek_count"] == 0
+        assert [(p["status"], p["reason"]) for p in rec["proposals"]] == [("failed", "exit 3"), ("failed", "exit 3")]
+PY
+  then
+    echo "FAIL: case $case_id assertions failed" >&2
+    EXIT_ERR=1
+  fi
+}
+
+run_exit_case A "$T/repo_a" p1_exit4 3 unset 4
+run_exit_case B "$T/repo_b" p2_exit4 3 unwritable 4
+run_exit_case C "$T/repo_c" all_exit3 2 unset 0
+[ "$EXIT_ERR" -eq 0 ] || fail "exit-4 propagation cases failed"
+[ ! -e "$T/gh-called" ] || fail "runner invoked gh pr create in exit-4 cases"
+
+echo "${TURN_OUT} · RSI.OFF honoured · exit-4 cases A/B/C ok"

@@ -2079,7 +2079,7 @@ fn nested_shell_command(program: &str, args: &[String]) -> Option<String> {
     if program == "eval" {
         return (!args.is_empty()).then(|| args.join(" "));
     }
-    if !matches!(program, "sh" | "bash" | "zsh" | "dash" | "ksh" | "ash") {
+    if !matches!(program, "sh" | "bash" | "zsh" | "dash" | "ksh") {
         return None;
     }
     let mut index = 0usize;

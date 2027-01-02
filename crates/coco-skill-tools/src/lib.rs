@@ -1,7 +1,8 @@
-//! Native Rust helper subcommands for Coco skills (`wcag-contrast`, `run-budget`, `skill-scan`).
+//! Native Rust helper subcommands for Coco skills (`wcag-contrast`, `run-budget`, `skill-scan`, `review-triage`).
 #![forbid(unsafe_code)]
 
 pub mod publish_safety_check;
+pub mod review_triage;
 pub mod run_budget;
 pub mod shell_patterns;
 pub mod skill_scan;
@@ -13,7 +14,8 @@ usage: coco-skill-tools <subcommand> [args...]
 subcommands:
   wcag-contrast <fg> <bg> [--json]
   run-budget [--project-root <dir>]
-  skill-scan <dir> [--json] [--out <report.md>]";
+  skill-scan <dir> [--json] [--out <report.md>]
+  review-triage [--diff-file <path> | --base <ref>] [--repo <dir>] [--out <review-triage.md>] [--json]";
 
 /// Structured result produced by dispatching a CLI subcommand.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -74,6 +76,7 @@ pub fn dispatch(args: &[String], stdin: &[u8]) -> CliOutput {
         },
         "run-budget" => run_budget::run_cli(rest, stdin),
         "skill-scan" => skill_scan::run_cli(rest),
+        "review-triage" => review_triage::run_cli(rest),
         other => CliOutput::error(format!("unknown subcommand: {other}\n{USAGE}")),
     }
 }
@@ -109,6 +112,7 @@ mod tests {
         assert!(help.contains("wcag-contrast"));
         assert!(help.contains("run-budget"));
         assert!(help.contains("skill-scan"));
+        assert!(help.contains("review-triage"));
         assert!(run_cli(&owned_args(&["--version"]))
             .unwrap()
             .contains("coco-core"));

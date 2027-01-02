@@ -29,8 +29,7 @@ const SCRIPT_EXTENSIONS: &[&str] = &[
 const MARKDOWN_EXTENSIONS: &[&str] = &["md", "markdown", "mdx"];
 const BINARY_EXTENSIONS: &[&str] = &["exe", "dll", "bin", "so", "dylib", "sys", "com"];
 const INTERPRETER_BASES: &[&str] = &[
-    "sh", "bash", "zsh", "dash", "ksh", "fish", "ash", "python", "node", "nodejs", "perl", "ruby",
-    "php",
+    "sh", "bash", "zsh", "dash", "ksh", "fish", "python", "node", "nodejs", "perl", "ruby", "php",
 ];
 const SUDO_VALUE_FLAGS: &[&str] = &[
     "-u",

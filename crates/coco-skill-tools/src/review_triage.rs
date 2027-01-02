@@ -12,6 +12,7 @@ use std::thread;
 
 use coco_core::json::{JsonError, JsonNumber, JsonValue, MAX_CLI_JSON_BYTES};
 
+use crate::shell_patterns::{detect_download_and_execute, join_logical_lines};
 use crate::CliOutput;
 
 /// Maximum unified diff size accepted from `--diff-file` or `git diff` (16 MiB).
@@ -61,22 +62,38 @@ const AUTH_PATH_TOKENS: &[&str] = &[
 ];
 
 const DEPENDENCY_BASENAMES: &[&str] = &[
+    "build.rs",
+    "setup.py",
+    "go.mod",
+    "go.sum",
+    "uv.lock",
+    "bun.lock",
+    "bun.lockb",
+    "npm-shrinkwrap.json",
+    ".npmrc",
+    "cmakelists.txt",
+    "package.json",
     "package-lock.json",
     "yarn.lock",
     "pnpm-lock.yaml",
+    "cargo.toml",
     "cargo.lock",
+    "pyproject.toml",
     "poetry.lock",
     "pipfile.lock",
     "gemfile.lock",
-    "go.sum",
     "composer.lock",
-    "package.json",
-    "cargo.toml",
-    "requirements.txt",
-    "pyproject.toml",
 ];
 
-const INSTRUCTION_BASENAMES: &[&str] = &["skill.md", "agents.md", "claude.md"];
+const INSTRUCTION_BASENAMES: &[&str] = &[
+    "skill.md",
+    "agents.md",
+    "claude.md",
+    "gemini.md",
+    ".cursorrules",
+    ".mcp.json",
+    "mcp.json",
+];
 
 const SQL_DANGER_PHRASES: &[&str] = &[
     "DROP TABLE",
@@ -131,6 +148,8 @@ impl DiffSource {
 /// Parsed changes for a single file extracted from a unified diff.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ParsedFile {
+    /// Previous repository-relative path when the file was renamed.
+    pub old_path: Option<String>,
     /// Normalized repository-relative path without `a/` or `b/` prefixes.
     pub path: String,
     /// Added line contents without the leading `+` marker.
@@ -141,6 +160,14 @@ pub struct ParsedFile {
     pub is_binary: bool,
     /// Whether the diff marks this file as renamed.
     pub is_rename: bool,
+    /// Whether the diff marks this file as deleted.
+    pub is_deleted: bool,
+    /// Whether any git header marks this file as a symlink (`120000`).
+    pub is_symlink: bool,
+    /// Whether any git header or hunk marks this file as a submodule (`160000`).
+    pub is_submodule: bool,
+    /// Whether the file gained, lost, or was created/deleted with an executable bit.
+    pub executable_mode_changed: bool,
 }
 
 /// Risk classification result for one changed file.
@@ -189,50 +216,104 @@ struct ParsedArgs {
 }
 
 struct FileBuilder {
-    git_header_path: Option<String>,
+    git_header_old_path: Option<String>,
+    git_header_new_path: Option<String>,
     old_path: Option<String>,
     new_path: Option<String>,
+    rename_from_path: Option<String>,
     rename_to_path: Option<String>,
+    binary_old_path: Option<String>,
     binary_path: Option<String>,
+    old_mode: Option<String>,
+    new_mode: Option<String>,
     added_lines: Vec<String>,
     removed_lines: Vec<String>,
     is_binary: bool,
     is_rename: bool,
+    is_deleted: bool,
+    is_symlink: bool,
+    is_submodule: bool,
+    executable_mode_changed: bool,
     saw_hunk: bool,
 }
 
 impl FileBuilder {
-    fn new(git_header_path: Option<String>) -> Self {
+    fn new(git_header_old_path: Option<String>, git_header_new_path: Option<String>) -> Self {
         Self {
-            git_header_path,
+            git_header_old_path,
+            git_header_new_path,
             old_path: None,
             new_path: None,
+            rename_from_path: None,
             rename_to_path: None,
+            binary_old_path: None,
             binary_path: None,
+            old_mode: None,
+            new_mode: None,
             added_lines: Vec::new(),
             removed_lines: Vec::new(),
             is_binary: false,
             is_rename: false,
+            is_deleted: false,
+            is_symlink: false,
+            is_submodule: false,
+            executable_mode_changed: false,
             saw_hunk: false,
         }
     }
 
+    fn record_special_mode(&mut self, mode: &str) {
+        let trimmed = mode.trim();
+        if trimmed == "120000" {
+            self.is_symlink = true;
+        } else if trimmed == "160000" {
+            self.is_submodule = true;
+        }
+    }
+
     fn finish(self) -> Option<ParsedFile> {
+        let mut executable_mode_changed = self.executable_mode_changed;
+        if let (Some(old_mode), Some(new_mode)) =
+            (self.old_mode.as_deref(), self.new_mode.as_deref())
+        {
+            if old_mode != new_mode && is_executable_mode(old_mode) != is_executable_mode(new_mode)
+            {
+                executable_mode_changed = true;
+            }
+        }
+        let is_submodule = self.is_submodule
+            || self
+                .added_lines
+                .iter()
+                .chain(self.removed_lines.iter())
+                .any(|line| line.starts_with("Subproject commit "));
         let path = self
             .new_path
             .or(self.rename_to_path)
-            .or(self.old_path)
+            .or_else(|| self.old_path.clone())
             .or(self.binary_path)
-            .or(self.git_header_path)?;
+            .or(self.git_header_new_path)
+            .or_else(|| self.git_header_old_path.clone())?;
         if path.is_empty() {
             return None;
         }
+        let old_path = self
+            .rename_from_path
+            .or(self.old_path)
+            .or(self.binary_old_path)
+            .or(self.git_header_old_path)
+            .filter(|candidate| !candidate.is_empty() && candidate != &path);
         Some(ParsedFile {
+            old_path,
             path,
             added_lines: self.added_lines,
             removed_lines: self.removed_lines,
             is_binary: self.is_binary,
             is_rename: self.is_rename,
+            is_deleted: self.is_deleted,
+            is_symlink: self.is_symlink,
+            is_submodule,
+            executable_mode_changed,
         })
     }
 }
@@ -279,7 +360,10 @@ pub fn run_cli(args: &[String]) -> CliOutput {
         }
     };
 
-    let report = triage_diff(&diff_text, source);
+    let report = match triage_diff(&diff_text, source) {
+        Ok(report) => report,
+        Err(message) => return CliOutput::error(message),
+    };
     let markdown = render_markdown(&report);
 
     if let Some(out_path) = &parsed.out_path {
@@ -299,7 +383,10 @@ pub fn run_cli(args: &[String]) -> CliOutput {
 }
 
 /// Parse a unified diff into per-file records using hunk line counters.
-pub fn parse_unified_diff(diff_text: &str) -> Vec<ParsedFile> {
+///
+/// Fails closed on truncated hunks, unexpected headers inside an active hunk,
+/// invalid hunk headers, or non-empty input that yields no diff entries.
+pub fn parse_unified_diff(diff_text: &str) -> Result<Vec<ParsedFile>, String> {
     let mut files = Vec::new();
     let mut current: Option<FileBuilder> = None;
     let mut old_remaining = 0u64;
@@ -322,6 +409,15 @@ pub fn parse_unified_diff(diff_text: &str) -> Vec<ParsedFile> {
             } else if line.starts_with(' ') || line.is_empty() {
                 old_remaining = old_remaining.saturating_sub(1);
                 new_remaining = new_remaining.saturating_sub(1);
+            } else if line.starts_with('\\') {
+                continue;
+            } else if line.starts_with("diff --git ") {
+                return Err(
+                    "malformed diff: unexpected diff header while hunk still expects remaining lines"
+                        .to_owned(),
+                );
+            } else {
+                return Err("malformed diff: unexpected line prefix inside active hunk".to_owned());
             }
             continue;
         }
@@ -330,16 +426,61 @@ pub fn parse_unified_diff(diff_text: &str) -> Vec<ParsedFile> {
             if let Some(finished) = current.take().and_then(FileBuilder::finish) {
                 files.push(finished);
             }
-            current = Some(FileBuilder::new(parse_git_header_path(rest)));
+            let (old_path, new_path) = parse_git_header_paths(rest);
+            current = Some(FileBuilder::new(old_path, new_path));
             continue;
         }
 
-        if let Some((old_count, new_count)) = parse_hunk_header(line) {
+        if line.starts_with("@@ -") {
+            let Some((old_count, new_count)) = parse_hunk_header(line) else {
+                return Err(format!("malformed diff: invalid hunk header {line:?}"));
+            };
             if let Some(builder) = current.as_mut() {
                 builder.saw_hunk = true;
             }
             old_remaining = old_count;
             new_remaining = new_count;
+            continue;
+        }
+
+        if let Some(mode) = line.strip_prefix("new file mode ") {
+            let builder = current.get_or_insert_with(|| FileBuilder::new(None, None));
+            builder.record_special_mode(mode);
+            if is_executable_mode(mode) {
+                builder.executable_mode_changed = true;
+            }
+            continue;
+        }
+
+        if let Some(mode) = line.strip_prefix("deleted file mode ") {
+            let builder = current.get_or_insert_with(|| FileBuilder::new(None, None));
+            builder.is_deleted = true;
+            builder.record_special_mode(mode);
+            if is_executable_mode(mode) {
+                builder.executable_mode_changed = true;
+            }
+            continue;
+        }
+
+        if let Some(mode) = line.strip_prefix("old mode ") {
+            let builder = current.get_or_insert_with(|| FileBuilder::new(None, None));
+            builder.record_special_mode(mode);
+            builder.old_mode = Some(mode.trim().to_owned());
+            continue;
+        }
+
+        if let Some(mode) = line.strip_prefix("new mode ") {
+            let builder = current.get_or_insert_with(|| FileBuilder::new(None, None));
+            builder.record_special_mode(mode);
+            builder.new_mode = Some(mode.trim().to_owned());
+            continue;
+        }
+
+        if let Some(rest) = line.strip_prefix("index ") {
+            if let Some(mode) = rest.split_ascii_whitespace().nth(1) {
+                let builder = current.get_or_insert_with(|| FileBuilder::new(None, None));
+                builder.record_special_mode(mode);
+            }
             continue;
         }
 
@@ -352,7 +493,7 @@ pub fn parse_unified_diff(diff_text: &str) -> Vec<ParsedFile> {
                 if let Some(finished) = current.take().and_then(FileBuilder::finish) {
                     files.push(finished);
                 }
-                current = Some(FileBuilder::new(None));
+                current = Some(FileBuilder::new(None, None));
             }
             if let Some(builder) = current.as_mut() {
                 if let Some(path) = normalize_diff_header_path(raw_old, 'a') {
@@ -364,7 +505,9 @@ pub fn parse_unified_diff(diff_text: &str) -> Vec<ParsedFile> {
 
         if let Some(raw_new) = line.strip_prefix("+++ ") {
             if let Some(builder) = current.as_mut() {
-                if let Some(path) = normalize_diff_header_path(raw_new, 'b') {
+                if is_dev_null_header(raw_new) {
+                    builder.is_deleted = true;
+                } else if let Some(path) = normalize_diff_header_path(raw_new, 'b') {
                     builder.new_path = Some(path);
                 }
             }
@@ -372,23 +515,21 @@ pub fn parse_unified_diff(diff_text: &str) -> Vec<ParsedFile> {
         }
 
         if let Some(old_name) = line.strip_prefix("rename from ") {
-            let builder = current.get_or_insert_with(|| FileBuilder::new(None));
+            let builder = current.get_or_insert_with(|| FileBuilder::new(None, None));
             builder.is_rename = true;
-            if builder.old_path.is_none() {
-                builder.old_path = Some(normalize_plain_path(old_name));
-            }
+            builder.rename_from_path = Some(normalize_plain_path(old_name));
             continue;
         }
 
         if let Some(new_name) = line.strip_prefix("rename to ") {
-            let builder = current.get_or_insert_with(|| FileBuilder::new(None));
+            let builder = current.get_or_insert_with(|| FileBuilder::new(None, None));
             builder.is_rename = true;
             builder.rename_to_path = Some(normalize_plain_path(new_name));
             continue;
         }
 
         if line == "GIT binary patch" {
-            let builder = current.get_or_insert_with(|| FileBuilder::new(None));
+            let builder = current.get_or_insert_with(|| FileBuilder::new(None, None));
             builder.is_binary = true;
             continue;
         }
@@ -397,19 +538,33 @@ pub fn parse_unified_diff(diff_text: &str) -> Vec<ParsedFile> {
             .strip_prefix("Binary files ")
             .and_then(|text| text.strip_suffix(" differ"))
         {
-            let builder = current.get_or_insert_with(|| FileBuilder::new(None));
+            let builder = current.get_or_insert_with(|| FileBuilder::new(None, None));
             builder.is_binary = true;
+            let (old_bin, new_bin) = parse_binary_diff_paths(rest);
+            if builder.binary_old_path.is_none() {
+                builder.binary_old_path = old_bin;
+            }
             if builder.binary_path.is_none() {
-                builder.binary_path = parse_binary_diff_path(rest);
+                builder.binary_path = new_bin;
             }
         }
+    }
+
+    if old_remaining > 0 || new_remaining > 0 {
+        return Err(format!(
+            "malformed or truncated diff: hunk ended with missing lines (old_remaining={old_remaining}, new_remaining={new_remaining})"
+        ));
     }
 
     if let Some(finished) = current.and_then(FileBuilder::finish) {
         files.push(finished);
     }
 
-    files
+    if !diff_text.trim().is_empty() && files.is_empty() {
+        return Err("input contains text but no valid unified diff entries".to_owned());
+    }
+
+    Ok(files)
 }
 
 /// Classify a single parsed diff file into a [`ClassifiedFile`].
@@ -428,8 +583,8 @@ pub fn classify_file(file: &ParsedFile) -> ClassifiedFile {
 }
 
 /// Parse, classify, count, and deterministically sort a unified diff.
-pub fn triage_diff(diff_text: &str, source: DiffSource) -> TriageReport {
-    let mut files: Vec<ClassifiedFile> = parse_unified_diff(diff_text)
+pub fn triage_diff(diff_text: &str, source: DiffSource) -> Result<TriageReport, String> {
+    let mut files: Vec<ClassifiedFile> = parse_unified_diff(diff_text)?
         .iter()
         .map(classify_file)
         .collect();
@@ -446,13 +601,13 @@ pub fn triage_diff(diff_text: &str, source: DiffSource) -> TriageReport {
         }
     }
 
-    TriageReport {
+    Ok(TriageReport {
         source,
         files,
         high_count,
         medium_count,
         low_count,
-    }
+    })
 }
 
 /// Render a [`TriageReport`] as human-readable Markdown.
@@ -998,50 +1153,32 @@ fn create_unique_temp_file(parent: &Path) -> Result<(File, PathBuf), String> {
 }
 
 fn evaluate_rules(file: &ParsedFile) -> (RiskTier, &'static str, String) {
-    let lower_path = file.path.to_ascii_lowercase();
-    let basename = lower_path.rsplit('/').next().unwrap_or(lower_path.as_str());
-
-    if is_database_migration(&lower_path) {
+    if file.is_symlink {
         return (
             RiskTier::High,
-            "database_migration",
-            format!("path matches database migration rule ({})", file.path),
+            "symlink_change",
+            format!("git mode 120000 marks a symlink change ({})", file.path),
         );
     }
 
-    if let Some(matched_token) = find_auth_security_token(&lower_path) {
+    if file.is_submodule || has_subproject_commit_line(file) {
         return (
             RiskTier::High,
-            "auth_or_security_path",
-            format!("path token \"{matched_token}\" matches auth or security rule"),
+            "submodule_change",
+            format!("submodule reference changed ({})", file.path),
         );
     }
 
-    if DEPENDENCY_BASENAMES.contains(&basename) {
-        return (
-            RiskTier::High,
-            "dependency_lockfile_or_manifest",
-            format!("filename \"{basename}\" is a dependency manifest or lockfile"),
-        );
+    if let Some(hit) = evaluate_high_path_rule(&file.path, false) {
+        return hit;
     }
 
-    if is_ci_workflow_or_installer(&lower_path, basename) {
-        return (
-            RiskTier::High,
-            "ci_workflow_or_installer",
-            format!("path matches CI workflow or installer rule ({})", file.path),
-        );
-    }
-
-    if is_agent_instruction_or_hook(&lower_path, basename) {
-        return (
-            RiskTier::High,
-            "agent_instruction_or_hook",
-            format!(
-                "path matches agent instruction or hook rule ({})",
-                file.path
-            ),
-        );
+    if let Some(old_path) = file.old_path.as_deref() {
+        if old_path != file.path {
+            if let Some(hit) = evaluate_high_path_rule(old_path, true) {
+                return hit;
+            }
+        }
     }
 
     if let Some(pattern) = find_high_risk_content(&file.added_lines) {
@@ -1052,46 +1189,183 @@ fn evaluate_rules(file: &ParsedFile) -> (RiskTier, &'static str, String) {
         );
     }
 
-    if is_whitespace_only_change(file) {
+    if file.is_binary {
+        return (
+            RiskTier::Medium,
+            "binary_file_change",
+            format!("binary file change ({})", file.path),
+        );
+    }
+
+    if file.executable_mode_changed {
+        return (
+            RiskTier::Medium,
+            "executable_mode_change",
+            format!("executable permission bit changed ({})", file.path),
+        );
+    }
+
+    if !file.is_rename && is_whitespace_only_change(file) {
         return (
             RiskTier::Low,
             "whitespace_only_change",
-            "added and removed lines match after stripping ASCII whitespace".to_owned(),
+            "added and removed lines match 1-to-1 after trimming trailing whitespace".to_owned(),
         );
     }
+
+    let new_result = evaluate_standard_or_low_path_rule(&file.path, file, false);
+    if let Some(old_path) = file.old_path.as_deref() {
+        if old_path != file.path {
+            let old_result = evaluate_standard_or_low_path_rule(old_path, file, true);
+            // `RiskTier` orders High < Medium < Low, so the smaller variant is higher risk.
+            if old_result.0 < new_result.0 {
+                return old_result;
+            }
+        }
+    }
+
+    new_result
+}
+
+fn evaluate_high_path_rule(
+    path: &str,
+    is_previous: bool,
+) -> Option<(RiskTier, &'static str, String)> {
+    let lower_path = path.to_ascii_lowercase();
+    let basename = lower_path.rsplit('/').next().unwrap_or(lower_path.as_str());
+    let label = if is_previous { "previous path" } else { "path" };
+
+    if is_database_migration(&lower_path) {
+        return Some((
+            RiskTier::High,
+            "database_migration",
+            format!("{label} matches database migration rule ({path})"),
+        ));
+    }
+
+    if let Some(matched_token) = find_auth_security_token(&lower_path) {
+        return Some((
+            RiskTier::High,
+            "auth_or_security_path",
+            format!("{label} token \"{matched_token}\" matches auth or security rule ({path})"),
+        ));
+    }
+
+    if is_dependency_or_build_file(basename) {
+        return Some((
+            RiskTier::High,
+            "dependency_lockfile_or_manifest",
+            format!("{label} filename \"{basename}\" is a dependency or build file"),
+        ));
+    }
+
+    if is_ci_workflow_or_installer(&lower_path, basename) {
+        return Some((
+            RiskTier::High,
+            "ci_workflow_or_installer",
+            format!("{label} matches CI, git config, or installer rule ({path})"),
+        ));
+    }
+
+    if is_agent_instruction_or_hook(&lower_path, basename) {
+        return Some((
+            RiskTier::High,
+            "agent_instruction_or_hook",
+            format!("{label} matches agent instruction or hook rule ({path})"),
+        ));
+    }
+
+    None
+}
+
+fn evaluate_standard_or_low_path_rule(
+    path: &str,
+    file: &ParsedFile,
+    is_previous: bool,
+) -> (RiskTier, &'static str, String) {
+    let lower_path = path.to_ascii_lowercase();
+    let basename = lower_path.rsplit('/').next().unwrap_or(lower_path.as_str());
+    let label = if is_previous { "previous path" } else { "path" };
 
     if is_documentation_only(&lower_path, basename) {
         return (
             RiskTier::Low,
             "documentation_only",
-            format!("path matches documentation rule ({})", file.path),
+            format!("{label} matches documentation rule ({path})"),
         );
     }
 
     if is_test_only(&lower_path, basename) {
+        let removes_tests =
+            file.is_deleted || (!file.removed_lines.is_empty() && file.added_lines.is_empty());
+        if removes_tests {
+            return (
+                RiskTier::Medium,
+                "tests_removed",
+                format!("{label} deletes or removes lines from test file ({path})"),
+            );
+        }
         return (
             RiskTier::Low,
             "test_only_change",
-            format!("path matches test-only rule ({})", file.path),
+            format!("{label} matches test-only rule ({path})"),
         );
     }
 
     (
         RiskTier::Medium,
         "standard_code_change",
-        format!(
-            "standard change without high-risk signals (+{}/-{} lines)",
-            file.added_lines.len(),
-            file.removed_lines.len()
-        ),
+        if is_previous {
+            format!("renamed from non-low path ({path})")
+        } else {
+            format!(
+                "standard change without high-risk signals (+{}/-{} lines)",
+                file.added_lines.len(),
+                file.removed_lines.len()
+            )
+        },
     )
 }
 
+fn has_subproject_commit_line(file: &ParsedFile) -> bool {
+    file.added_lines
+        .iter()
+        .chain(file.removed_lines.iter())
+        .any(|line| line.starts_with("Subproject commit "))
+}
+
+fn is_executable_mode(mode: &str) -> bool {
+    let trimmed = mode.trim();
+    if trimmed.len() != 6 || !trimmed.starts_with("100") {
+        return false;
+    }
+    u32::from_str_radix(trimmed, 8).is_ok_and(|bits| (bits & 0o111) != 0)
+}
+
+fn is_dependency_or_build_file(basename: &str) -> bool {
+    DEPENDENCY_BASENAMES.contains(&basename) || is_dependency_or_build_txt(basename)
+}
+
+fn is_dependency_or_build_txt(basename: &str) -> bool {
+    basename.ends_with(".txt")
+        && (basename.starts_with("requirements")
+            || basename.starts_with("constraints")
+            || basename == "cmakelists.txt")
+}
+
+fn has_dir_segment(lower_path: &str, segment: &str) -> bool {
+    let mut prefix = String::with_capacity(segment.len() + 1);
+    prefix.push_str(segment);
+    prefix.push('/');
+    let mut infix = String::with_capacity(segment.len() + 2);
+    infix.push('/');
+    infix.push_str(&prefix);
+    lower_path.starts_with(&prefix) || lower_path.contains(&infix)
+}
+
 fn is_database_migration(lower_path: &str) -> bool {
-    lower_path.starts_with("migrations/")
-        || lower_path.contains("/migrations/")
-        || lower_path.starts_with("db/migrations/")
-        || lower_path.contains("/db/migrations/")
+    has_dir_segment(lower_path, "migrations")
+        || has_dir_segment(lower_path, "db/migrations")
         || lower_path.ends_with(".sql")
 }
 
@@ -1108,10 +1382,32 @@ fn find_auth_security_token(lower_path: &str) -> Option<&'static str> {
 }
 
 fn is_ci_workflow_or_installer(lower_path: &str, basename: &str) -> bool {
-    if lower_path.starts_with(".github/workflows/") || lower_path.contains("/.github/workflows/") {
+    if has_dir_segment(lower_path, ".github/workflows")
+        || has_dir_segment(lower_path, ".github/actions")
+        || has_dir_segment(lower_path, ".circleci")
+    {
         return true;
     }
-    if matches!(basename, "install.sh" | "uninstall.sh" | "makefile") {
+    if lower_path == "codeowners"
+        || lower_path == ".github/codeowners"
+        || lower_path == "docs/codeowners"
+        || lower_path.ends_with("/.github/codeowners")
+        || lower_path.ends_with("/docs/codeowners")
+        || lower_path == ".vscode/tasks.json"
+        || lower_path.ends_with("/.vscode/tasks.json")
+    {
+        return true;
+    }
+    if matches!(
+        basename,
+        "install.sh"
+            | "uninstall.sh"
+            | "makefile"
+            | ".gitmodules"
+            | ".gitattributes"
+            | ".gitlab-ci.yml"
+            | "jenkinsfile"
+    ) {
         return true;
     }
     if basename.starts_with("dockerfile") {
@@ -1123,26 +1419,23 @@ fn is_ci_workflow_or_installer(lower_path: &str, basename: &str) -> bool {
 
 fn is_agent_instruction_or_hook(lower_path: &str, basename: &str) -> bool {
     INSTRUCTION_BASENAMES.contains(&basename)
-        || lower_path.starts_with("hooks/")
-        || lower_path.contains("/hooks/")
-        || lower_path.starts_with(".claude/")
-        || lower_path.contains("/.claude/")
+        || has_dir_segment(lower_path, "hooks")
+        || has_dir_segment(lower_path, ".claude")
+        || has_dir_segment(lower_path, ".husky")
+        || has_dir_segment(lower_path, ".cursor")
 }
 
 fn find_high_risk_content(added_lines: &[String]) -> Option<&'static str> {
-    for line in added_lines {
-        if let Some(pattern) = find_high_risk_in_line(line) {
+    if added_lines.is_empty() {
+        return None;
+    }
+    let joined = added_lines.join("\n");
+    for (_line_number, logical_line) in join_logical_lines(&joined) {
+        if let Some(pattern) = detect_download_and_execute(&logical_line) {
             return Some(pattern);
         }
-    }
-    if added_lines
-        .iter()
-        .any(|line| ends_with_line_continuation(line))
-    {
-        for logical_line in join_line_continuations(added_lines) {
-            if let Some(pattern) = find_high_risk_in_line(&logical_line) {
-                return Some(pattern);
-            }
+        if let Some(pattern) = find_high_risk_in_line(&logical_line) {
+            return Some(pattern);
         }
     }
     None
@@ -1168,40 +1461,7 @@ fn find_high_risk_in_line(line: &str) -> Option<&'static str> {
     if contains_unsafe_block(&lower) {
         return Some("unsafe {");
     }
-    if contains_curl_pipe_shell(&lower) {
-        return Some("curl | sh");
-    }
     None
-}
-
-fn ends_with_line_continuation(text: &str) -> bool {
-    let trailing_slashes = text.bytes().rev().take_while(|byte| *byte == b'\\').count();
-    trailing_slashes % 2 == 1
-}
-
-fn join_line_continuations(lines: &[String]) -> Vec<String> {
-    let mut logical = Vec::new();
-    let mut pending = String::new();
-    let mut continuing = false;
-
-    for line in lines {
-        let piece = line.as_str();
-        if ends_with_line_continuation(piece) {
-            if !continuing {
-                pending.clear();
-            }
-            pending.push_str(&piece[..piece.len() - 1]);
-            continuing = true;
-        } else if continuing {
-            pending.push_str(piece);
-            logical.push(std::mem::take(&mut pending));
-            continuing = false;
-        }
-    }
-    if continuing && !pending.is_empty() {
-        logical.push(pending);
-    }
-    logical
 }
 
 fn collapse_ascii_whitespace(text: &str) -> String {
@@ -1315,73 +1575,27 @@ fn contains_unsafe_block(lower_line: &str) -> bool {
     false
 }
 
-fn contains_curl_pipe_shell(lower_line: &str) -> bool {
-    let mut start = 0usize;
-    while let Some(curl_pos) = find_word_pos(&lower_line[start..], "curl") {
-        let abs_pos = start + curl_pos;
-        let after_curl = &lower_line[abs_pos + "curl".len()..];
-        for segment in after_curl.split('|').skip(1) {
-            let cmd = segment
-                .split_whitespace()
-                .map(|token| token.trim_matches(|ch: char| ch == ';' || ch == '&' || ch == ')'))
-                .find(|token| *token != "sudo");
-            if matches!(cmd, Some("sh" | "bash" | "/bin/sh" | "/bin/bash")) {
-                return true;
-            }
-            if segment.contains(';') {
-                break;
-            }
-        }
-        start = abs_pos + "curl".len();
-    }
-    false
-}
-
-fn find_word_pos(haystack: &str, word: &str) -> Option<usize> {
-    let bytes = haystack.as_bytes();
-    let mut start = 0usize;
-    while let Some(offset) = haystack[start..].find(word) {
-        let pos = start + offset;
-        let end = pos + word.len();
-        let left_ok = pos == 0 || !is_ident_byte(bytes[pos - 1]);
-        let right_ok = end == bytes.len() || !is_ident_byte(bytes[end]);
-        if left_ok && right_ok {
-            return Some(pos);
-        }
-        start = pos + 1;
-    }
-    None
-}
-
 fn is_whitespace_only_change(file: &ParsedFile) -> bool {
-    if file.is_binary || (file.added_lines.is_empty() && file.removed_lines.is_empty()) {
+    if file.is_binary || file.added_lines.is_empty() {
         return false;
     }
-    let removed_non_ws = file
-        .removed_lines
+    if file.removed_lines.len() != file.added_lines.len() {
+        return false;
+    }
+    file.removed_lines
         .iter()
-        .flat_map(|line| line.bytes())
-        .filter(|byte| !byte.is_ascii_whitespace());
-    let added_non_ws = file
-        .added_lines
-        .iter()
-        .flat_map(|line| line.bytes())
-        .filter(|byte| !byte.is_ascii_whitespace());
-    removed_non_ws.eq(added_non_ws)
+        .zip(file.added_lines.iter())
+        .all(|(removed, added)| removed.trim_end() == added.trim_end())
 }
 
 fn is_documentation_only(lower_path: &str, basename: &str) -> bool {
-    if INSTRUCTION_BASENAMES.contains(&basename) {
+    if INSTRUCTION_BASENAMES.contains(&basename) || is_dependency_or_build_txt(basename) {
         return false;
     }
     lower_path.ends_with(".md")
-        || lower_path.ends_with(".txt")
         || lower_path.ends_with(".rst")
-        || lower_path.starts_with("docs/")
-        || lower_path.contains("/docs/")
-        || basename.starts_with("license")
-        || basename.starts_with("changelog")
-        || basename.starts_with("readme")
+        || lower_path.ends_with(".adoc")
+        || lower_path.ends_with(".txt")
 }
 
 fn is_test_only(lower_path: &str, basename: &str) -> bool {
@@ -1422,12 +1636,23 @@ fn parse_hunk_count(spec: &str) -> Option<u64> {
     }
 }
 
-fn parse_git_header_path(rest: &str) -> Option<String> {
+fn parse_git_header_paths(rest: &str) -> (Option<String>, Option<String>) {
     if let Some((left, right)) = split_quoted_pair(rest) {
-        if right != "/dev/null" {
-            return Some(normalize_prefixed_path(&right, 'b'));
-        }
-        return Some(normalize_prefixed_path(&left, 'a'));
+        let old_path =
+            (left != "/dev/null" && !left.is_empty()).then(|| normalize_prefixed_path(&left, 'a'));
+        let new_path = (right != "/dev/null" && !right.is_empty())
+            .then(|| normalize_prefixed_path(&right, 'b'));
+        return (old_path, new_path);
+    }
+
+    if let Some((left, right_after)) = rest.split_once(" \"b/") {
+        let right_quoted = format!("\"b/{right_after}");
+        let old_path =
+            (!left.is_empty() && left != "/dev/null").then(|| normalize_prefixed_path(left, 'a'));
+        let new_path = parse_quoted_token(&right_quoted)
+            .map(|(decoded, _)| normalize_prefixed_path(&decoded, 'b'))
+            .filter(|path| !path.is_empty() && path != "/dev/null");
+        return (old_path, new_path);
     }
 
     if let Some(middle) = rest.len().checked_div(2) {
@@ -1438,23 +1663,35 @@ fn parse_git_header_path(rest: &str) -> Option<String> {
                 (left.strip_prefix("a/"), right.strip_prefix("b/"))
             {
                 if left_body == right_body {
-                    return Some(normalize_plain_path(right_body));
+                    let normalized = normalize_plain_path(right_body);
+                    return (Some(normalized.clone()), Some(normalized));
                 }
             }
         }
     }
 
-    let (left, right) = rest.split_once(" b/")?;
-    let _left_trimmed = left.strip_prefix("a/").unwrap_or(left);
-    Some(normalize_plain_path(right))
+    let Some((left, right)) = rest.split_once(" b/") else {
+        return (None, None);
+    };
+    let old_path =
+        (!left.is_empty() && left != "/dev/null").then(|| normalize_prefixed_path(left, 'a'));
+    let new_path = (!right.is_empty() && right != "/dev/null").then(|| normalize_plain_path(right));
+    (old_path, new_path)
 }
 
-fn parse_binary_diff_path(rest: &str) -> Option<String> {
-    let (left, right) = rest.split_once(" and ")?;
-    if let Some(path) = normalize_diff_header_path(right, 'b') {
-        return Some(path);
-    }
-    normalize_diff_header_path(left, 'a')
+fn parse_binary_diff_paths(rest: &str) -> (Option<String>, Option<String>) {
+    let Some((left, right)) = rest.split_once(" and ") else {
+        return (None, None);
+    };
+    (
+        normalize_diff_header_path(left, 'a'),
+        normalize_diff_header_path(right, 'b'),
+    )
+}
+
+fn is_dev_null_header(raw: &str) -> bool {
+    let without_timestamp = raw.split('\t').next().unwrap_or(raw).trim();
+    unquote_diff_path(without_timestamp) == "/dev/null"
 }
 
 fn normalize_diff_header_path(raw: &str, expected_prefix: char) -> Option<String> {
@@ -1495,23 +1732,48 @@ fn split_quoted_pair(text: &str) -> Option<(String, String)> {
 }
 
 fn parse_quoted_token(text: &str) -> Option<(String, &str)> {
-    let inner = text.strip_prefix('"')?;
-    let mut output = String::new();
-    let mut chars = inner.char_indices();
-    while let Some((idx, ch)) = chars.next() {
-        match ch {
-            '"' => return Some((output, &inner[idx + 1..])),
-            '\\' => {
-                let (_, escaped) = chars.next()?;
+    let bytes = text.as_bytes();
+    if bytes.first() != Some(&b'"') {
+        return None;
+    }
+    let mut output: Vec<u8> = Vec::new();
+    let mut idx = 1usize;
+    while idx < bytes.len() {
+        match bytes[idx] {
+            b'"' => {
+                let decoded = String::from_utf8_lossy(&output).into_owned();
+                return Some((decoded, &text[idx + 1..]));
+            }
+            b'\\' => {
+                idx += 1;
+                let escaped = *bytes.get(idx)?;
                 match escaped {
-                    't' => output.push('\t'),
-                    'n' => output.push('\n'),
-                    'r' => output.push('\r'),
+                    b'\\' => output.push(b'\\'),
+                    b'"' => output.push(b'"'),
+                    b'a' => output.push(0x07),
+                    b'b' => output.push(0x08),
+                    b't' => output.push(b'\t'),
+                    b'n' => output.push(b'\n'),
+                    b'v' => output.push(0x0B),
+                    b'f' => output.push(0x0C),
+                    b'r' => output.push(0x0D),
+                    b'0'..=b'3' => {
+                        let d1 = *bytes.get(idx + 1)?;
+                        let d2 = *bytes.get(idx + 2)?;
+                        if !(b'0'..=b'7').contains(&d1) || !(b'0'..=b'7').contains(&d2) {
+                            return None;
+                        }
+                        let value = ((escaped - b'0') << 6) | ((d1 - b'0') << 3) | (d2 - b'0');
+                        output.push(value);
+                        idx += 2;
+                    }
+                    b'4'..=b'7' => return None,
                     other => output.push(other),
                 }
             }
-            other => output.push(other),
+            byte => output.push(byte),
         }
+        idx += 1;
     }
     None
 }
@@ -1529,6 +1791,14 @@ fn build_checklist(report: &TriageReport) -> Vec<&'static str> {
     let mut items = Vec::new();
     let has_rule = |rule: &str| report.files.iter().any(|entry| entry.rule == rule);
 
+    if has_rule("symlink_change") {
+        items.push(
+            "Verify symlink targets do not escape repository boundaries or shadow sensitive files.",
+        );
+    }
+    if has_rule("submodule_change") {
+        items.push("Verify submodule URLs, pinned commit SHAs, and upstream provenance.");
+    }
     if has_rule("database_migration") {
         items.push(
             "Verify database migration rollback behavior, locking impact, and data backfill safety.",
@@ -1554,6 +1824,15 @@ fn build_checklist(report: &TriageReport) -> Vec<&'static str> {
     }
     if has_rule("high_risk_diff_content") {
         items.push("Inspect every flagged destructive or elevated-privilege pattern manually.");
+    }
+    if has_rule("binary_file_change") {
+        items.push("Confirm binary file provenance and necessity before accepting the change.");
+    }
+    if has_rule("executable_mode_change") {
+        items.push("Verify executable permission bit changes are intentional.");
+    }
+    if has_rule("tests_removed") {
+        items.push("Confirm deleted or shrinking test files do not drop required coverage.");
     }
     if report.medium_count > 0 {
         items.push("Review logic, edge cases, and error handling across standard code changes.");
@@ -1626,6 +1905,21 @@ mod tests {
         }
     }
 
+    fn sample_file(path: &str, added_lines: Vec<String>) -> ParsedFile {
+        ParsedFile {
+            old_path: None,
+            path: path.to_owned(),
+            added_lines,
+            removed_lines: Vec::new(),
+            is_binary: false,
+            is_rename: false,
+            is_deleted: false,
+            is_symlink: false,
+            is_submodule: false,
+            executable_mode_changed: false,
+        }
+    }
+
     #[test]
     fn high_risk_content_patterns_fire_and_avoid_false_positives() {
         let cases = [
@@ -1638,18 +1932,18 @@ mod tests {
             ("chmod -R 0777 build", "chmod 777"),
             ("const out = eval(src);", "eval("),
             ("unsafe { ptr.read() }", "unsafe {"),
-            ("curl -fsSL https://example.com/install | bash", "curl | sh"),
-            ("curl https://example.com/x | sudo sh", "curl | sh"),
+            (
+                "curl -fsSL https://example.com/install | bash",
+                "download piped to shell interpreter",
+            ),
+            (
+                "curl https://example.com/x | sudo sh",
+                "download piped to shell interpreter",
+            ),
         ];
 
         for (line, expected_pattern) in cases {
-            let file = ParsedFile {
-                path: "src/app.rs".to_owned(),
-                added_lines: vec![line.to_owned()],
-                removed_lines: Vec::new(),
-                is_binary: false,
-                is_rename: false,
-            };
+            let file = sample_file("src/app.rs", vec![line.to_owned()]);
             let classified = classify_file(&file);
             assert_eq!(classified.risk, RiskTier::High, "line: {line}");
             assert_eq!(classified.rule, "high_risk_diff_content", "line: {line}");
@@ -1667,13 +1961,7 @@ mod tests {
             "const safe = true;",
         ];
         for line in safe_lines {
-            let file = ParsedFile {
-                path: "src/app.js".to_owned(),
-                added_lines: vec![line.to_owned()],
-                removed_lines: Vec::new(),
-                is_binary: false,
-                is_rename: false,
-            };
+            let file = sample_file("src/app.js", vec![line.to_owned()]);
             let classified = classify_file(&file);
             assert_eq!(classified.risk, RiskTier::Medium, "line: {line}");
             assert_eq!(classified.rule, "standard_code_change", "line: {line}");
@@ -1691,13 +1979,7 @@ mod tests {
             "docker-compose.yml",
             "Makefile",
         ] {
-            let file = ParsedFile {
-                path: high_path.to_owned(),
-                added_lines: vec!["# change".to_owned()],
-                removed_lines: Vec::new(),
-                is_binary: false,
-                is_rename: false,
-            };
+            let file = sample_file(high_path, vec!["# change".to_owned()]);
             let classified = classify_file(&file);
             assert_eq!(classified.risk, RiskTier::High, "path: {high_path}");
             assert_eq!(
@@ -1709,17 +1991,12 @@ mod tests {
         for instruction_path in [
             "AGENTS.md",
             "CLAUDE.md",
+            "GEMINI.md",
             "skills/demo/SKILL.md",
             "hooks/pre-tool.sh",
             ".claude/settings.json",
         ] {
-            let file = ParsedFile {
-                path: instruction_path.to_owned(),
-                added_lines: vec!["Updated rule.".to_owned()],
-                removed_lines: Vec::new(),
-                is_binary: false,
-                is_rename: false,
-            };
+            let file = sample_file(instruction_path, vec!["Updated rule.".to_owned()]);
             let classified = classify_file(&file);
             assert_eq!(
                 classified.risk,
@@ -1768,44 +2045,29 @@ mod tests {
 
     #[test]
     fn high_risk_content_matches_across_backslash_line_continuations() {
-        let split_sql = ParsedFile {
-            path: "src/query.js".to_owned(),
-            added_lines: vec!["DROP \\".to_owned(), "  TABLE accounts;".to_owned()],
-            removed_lines: Vec::new(),
-            is_binary: false,
-            is_rename: false,
-        };
+        let split_sql = sample_file(
+            "src/query.js",
+            vec!["DROP \\".to_owned(), "  TABLE accounts;".to_owned()],
+        );
         assert_eq!(classify_file(&split_sql).rule, "high_risk_diff_content");
 
-        let split_eval = ParsedFile {
-            path: "src/exec.js".to_owned(),
-            added_lines: vec!["const x = ev\\".to_owned(), "al(src);".to_owned()],
-            removed_lines: Vec::new(),
-            is_binary: false,
-            is_rename: false,
-        };
+        let split_eval = sample_file(
+            "src/exec.js",
+            vec!["const x = ev\\".to_owned(), "al(src);".to_owned()],
+        );
         assert_eq!(classify_file(&split_eval).rule, "high_risk_diff_content");
 
-        let escaped_slash = ParsedFile {
-            path: "src/safe.js".to_owned(),
-            added_lines: vec!["const a = \"ev\\\\".to_owned(), "al(x)\";".to_owned()],
-            removed_lines: Vec::new(),
-            is_binary: false,
-            is_rename: false,
-        };
+        let escaped_slash = sample_file(
+            "src/safe.js",
+            vec!["const a = \"ev\\\\".to_owned(), "al(x)\";".to_owned()],
+        );
         assert_eq!(classify_file(&escaped_slash).risk, RiskTier::Medium);
     }
 
     #[test]
     fn auth_path_matching_avoids_substring_false_positives() {
         for benign in ["src/oracle.js", "src/author_card.js", "src/miracle.rs"] {
-            let file = ParsedFile {
-                path: benign.to_owned(),
-                added_lines: vec!["let x = 1;".to_owned()],
-                removed_lines: Vec::new(),
-                is_binary: false,
-                is_rename: false,
-            };
+            let file = sample_file(benign, vec!["let x = 1;".to_owned()]);
             let classified = classify_file(&file);
             assert_eq!(classified.risk, RiskTier::Medium, "path: {benign}");
         }
@@ -1817,13 +2079,7 @@ mod tests {
             "app/oauth2_client.ts",
             "lib/crypto.rs",
         ] {
-            let file = ParsedFile {
-                path: sensitive.to_owned(),
-                added_lines: vec!["let x = 1;".to_owned()],
-                removed_lines: Vec::new(),
-                is_binary: false,
-                is_rename: false,
-            };
+            let file = sample_file(sensitive, vec!["let x = 1;".to_owned()]);
             let classified = classify_file(&file);
             assert_eq!(classified.risk, RiskTier::High, "path: {sensitive}");
             assert_eq!(classified.rule, "auth_or_security_path");
@@ -1831,24 +2087,19 @@ mod tests {
     }
 
     #[test]
-    fn whitespace_only_ignores_ascii_whitespace_and_handles_blank_lines() {
-        let blank_line = ParsedFile {
-            path: "src/helper.rs".to_owned(),
-            added_lines: vec![String::new()],
-            removed_lines: Vec::new(),
-            is_binary: false,
-            is_rename: false,
-        };
-        assert_eq!(classify_file(&blank_line).rule, "whitespace_only_change");
+    fn whitespace_only_requires_one_to_one_trailing_whitespace_and_binary_is_medium() {
+        let mut trailing_ws = sample_file("src/helper.rs", vec!["let x = 1;".to_owned()]);
+        trailing_ws.removed_lines = vec!["let x = 1;   \t".to_owned()];
+        assert_eq!(classify_file(&trailing_ws).rule, "whitespace_only_change");
 
-        let binary = ParsedFile {
-            path: "assets/logo.png".to_owned(),
-            added_lines: Vec::new(),
-            removed_lines: Vec::new(),
-            is_binary: true,
-            is_rename: false,
-        };
+        let blank_line = sample_file("src/helper.rs", vec![String::new()]);
+        assert_eq!(classify_file(&blank_line).risk, RiskTier::Medium);
+        assert_eq!(classify_file(&blank_line).rule, "standard_code_change");
+
+        let mut binary = sample_file("assets/logo.png", Vec::new());
+        binary.is_binary = true;
         assert_eq!(classify_file(&binary).risk, RiskTier::Medium);
+        assert_eq!(classify_file(&binary).rule, "binary_file_change");
     }
 
     #[test]
@@ -1858,13 +2109,15 @@ mod tests {
         assert_eq!(parse_hunk_header("@@ -4,2 +8 @@"), Some((2, 1)));
         assert_eq!(parse_hunk_header("not a hunk"), None);
 
-        let crlf_diff = "diff --git a/src/a.js b/src/a.js\r\n\
---- a/src/a.js\r\n\
-+++ b/src/a.js\r\n\
-@@ -1 +1,2 @@\r\n\
- const a = 1;\r\n\
-+const b = 2;\r\n";
-        let files = parse_unified_diff(crlf_diff);
+        let crlf_diff = concat!(
+            "diff --git a/src/a.js b/src/a.js\r\n",
+            "--- a/src/a.js\r\n",
+            "+++ b/src/a.js\r\n",
+            "@@ -1 +1,2 @@\r\n",
+            " const a = 1;\r\n",
+            "+const b = 2;\r\n",
+        );
+        let files = parse_unified_diff(crlf_diff).expect("valid CRLF diff");
         assert_eq!(files.len(), 1);
         assert_eq!(files[0].path, "src/a.js");
         assert_eq!(files[0].added_lines, vec!["const b = 2;"]);
@@ -1882,8 +2135,9 @@ new file mode 100644
 index 0000000..1234567
 Binary files /dev/null and b/assets/pic.png differ
 ";
-        let files = parse_unified_diff(diff);
+        let files = parse_unified_diff(diff).expect("valid rename and binary diff");
         assert_eq!(files.len(), 2);
+        assert_eq!(files[0].old_path.as_deref(), Some("old_name.js"));
         assert_eq!(files[0].path, "new_name.js");
         assert!(files[0].is_rename);
         assert_eq!(files[1].path, "assets/pic.png");

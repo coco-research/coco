@@ -12,34 +12,32 @@ pub const MAX_INPUT_FILE_BYTES: usize = 2 * 1024 * 1024;
 
 const REJECTED_MARKERS: &[&str] = &["unverified", "draft", "estimate", "todo"];
 
-#[cfg(any(
+#[cfg(unix)]
+const UNIX_OPEN_FLAGS: Option<i32> = if cfg!(any(
     target_os = "macos",
     target_os = "ios",
     target_os = "freebsd",
     target_os = "openbsd",
     target_os = "netbsd"
-))]
-const O_NOFOLLOW: i32 = 0x0100;
-#[cfg(any(
-    target_os = "macos",
-    target_os = "ios",
-    target_os = "freebsd",
-    target_os = "openbsd",
-    target_os = "netbsd"
-))]
-const O_NONBLOCK: i32 = 0x0004;
-
-#[cfg(all(
+)) {
+    Some(0x0100 | 0x0004) // O_NOFOLLOW | O_NONBLOCK
+} else if cfg!(all(
     target_os = "linux",
-    any(target_arch = "x86_64", target_arch = "x86", target_arch = "riscv64")
-))]
-const O_NOFOLLOW: i32 = 0x20000;
-
-#[cfg(all(target_os = "linux", any(target_arch = "aarch64", target_arch = "arm")))]
-const O_NOFOLLOW: i32 = 0x8000;
-
-#[cfg(target_os = "linux")]
-const O_NONBLOCK: i32 = 0x0800;
+    any(
+        target_arch = "x86_64",
+        target_arch = "x86",
+        target_arch = "riscv64"
+    )
+)) {
+    Some(0x20000 | 0x0800) // O_NOFOLLOW | O_NONBLOCK
+} else if cfg!(all(
+    target_os = "linux",
+    any(target_arch = "aarch64", target_arch = "arm")
+)) {
+    Some(0x8000 | 0x0800) // O_NOFOLLOW | O_NONBLOCK
+} else {
+    None
+};
 
 #[cfg(windows)]
 const FILE_FLAG_OPEN_REPARSE_POINT: u32 = 0x0020_0000;
@@ -79,7 +77,9 @@ impl FenceState {
                 true
             }
             Some((open_marker, open_len))
-                if marker == open_marker && len >= open_len && rest.trim().is_empty() =>
+                if marker == open_marker
+                    && len >= open_len
+                    && rest.bytes().all(|b| matches!(b, b' ' | b'\t')) =>
             {
                 self.open = None;
                 true
@@ -192,40 +192,7 @@ pub fn read_bounded_utf8_file(path: &Path, label: &str) -> Result<String, String
     };
     let too_big = || format!("{label} exceeds max size ({MAX_INPUT_FILE_BYTES} bytes): {display}");
 
-    #[cfg(unix)]
-    let open_res = {
-        use std::os::unix::fs::OpenOptionsExt;
-        OpenOptions::new()
-            .read(true)
-            .custom_flags(O_NOFOLLOW | O_NONBLOCK)
-            .open(path)
-    };
-    #[cfg(windows)]
-    let open_res = {
-        use std::os::windows::fs::OpenOptionsExt;
-        OpenOptions::new()
-            .read(true)
-            .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT)
-            .open(path)
-    };
-    #[cfg(not(any(unix, windows)))]
-    let open_res = {
-        let is_link = fs::symlink_metadata(path)
-            .map_err(|err| io_err("inspect", &err))?
-            .file_type()
-            .is_symlink();
-        if is_link {
-            return Err(format!("{label} must not be a symlink: {display}"));
-        }
-        OpenOptions::new().read(true).open(path)
-    };
-    let file = open_res.map_err(|err| {
-        if fs::symlink_metadata(path).is_ok_and(|meta| meta.file_type().is_symlink()) {
-            format!("{label} must not be a symlink: {display}")
-        } else {
-            io_err("open", &err)
-        }
-    })?;
+    let file = open_regular_nofollow(path, label, &display, &io_err)?;
     let meta = file.metadata().map_err(|err| io_err("inspect", &err))?;
     #[cfg(windows)]
     {
@@ -252,6 +219,65 @@ pub fn read_bounded_utf8_file(path: &Path, label: &str) -> Result<String, String
 
     String::from_utf8(bytes)
         .map_err(|err| format!("{label} must be valid UTF-8 ({display}): {err}"))
+}
+
+#[cfg(unix)]
+fn open_regular_nofollow(
+    path: &Path,
+    label: &str,
+    display: &str,
+    io_err: &dyn Fn(&str, &dyn fmt::Display) -> String,
+) -> Result<fs::File, String> {
+    use std::os::unix::fs::OpenOptionsExt;
+    let Some(flags) = UNIX_OPEN_FLAGS else {
+        return Err("unsupported Unix platform for O_NOFOLLOW/O_NONBLOCK open".to_owned());
+    };
+    OpenOptions::new()
+        .read(true)
+        .custom_flags(flags)
+        .open(path)
+        .map_err(|err| {
+            if fs::symlink_metadata(path).is_ok_and(|meta| meta.file_type().is_symlink()) {
+                format!("{label} must not be a symlink: {display}")
+            } else {
+                io_err("open", &err)
+            }
+        })
+}
+
+#[cfg(windows)]
+fn open_regular_nofollow(
+    path: &Path,
+    label: &str,
+    display: &str,
+    io_err: &dyn Fn(&str, &dyn fmt::Display) -> String,
+) -> Result<fs::File, String> {
+    use std::os::windows::fs::OpenOptionsExt;
+    OpenOptions::new()
+        .read(true)
+        .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT)
+        .open(path)
+        .map_err(|err| io_err("open", &err))
+}
+
+#[cfg(not(any(unix, windows)))]
+fn open_regular_nofollow(
+    path: &Path,
+    label: &str,
+    display: &str,
+    io_err: &dyn Fn(&str, &dyn fmt::Display) -> String,
+) -> Result<fs::File, String> {
+    if fs::symlink_metadata(path)
+        .map_err(|err| io_err("inspect", &err))?
+        .file_type()
+        .is_symlink()
+    {
+        return Err(format!("{label} must not be a symlink: {display}"));
+    }
+    OpenOptions::new()
+        .read(true)
+        .open(path)
+        .map_err(|err| io_err("open", &err))
 }
 
 /// Parse fact entries and isolate any marked `unverified`, `draft`, `estimate`, or `todo`.
@@ -366,8 +392,12 @@ fn parse_fact_prefix(line: &str) -> Option<(&str, &str)> {
         }
     }
     let (raw_id, rest) = line.split_once(':')?;
+    let (raw_id, rest) = match (raw_id.strip_prefix("**"), rest.strip_prefix("**")) {
+        (Some(id), Some(text)) if is_fact_id(id.trim()) => (id, text),
+        _ => (raw_id, rest),
+    };
     let id = strip_wrappers(raw_id, false);
-    is_fact_id(id).then_some((id, rest.strip_prefix("**").unwrap_or(rest).trim()))
+    is_fact_id(id).then_some((id, rest.trim()))
 }
 
 fn find_rejected_marker(text: &str) -> Option<&'static str> {
@@ -731,6 +761,7 @@ mod tests {
         assert!(fence.is_open());
         assert!(!fence.step("    ```"));
         assert!(!fence.step("\t```"));
+        assert!(!fence.step("```\u{00A0}"));
         assert!(fence.is_open());
         assert!(fence.step("```"));
         assert!(!fence.is_open());
@@ -746,10 +777,13 @@ mod tests {
     #[test]
     fn parses_valid_fact_sheet_and_isolates_rejected_markers() {
         let sheet = parse_fact_sheet(
-            "# Facts\n- [F1] 14s.\nF2: 30%.\n**F3**: 42 KB.\n| FACT-4 | A \\| B | ci-report |\n- [F5] UNVERIFIED: 99%.\n- [F6] **draft** 42.\n- [F7] _estimate_ 20%.\n- [F8] TODO 500.\n- [F9] UN\u{200B}VERIFIED 77.\n- [F10] **dr*a*ft** 88.\n- [F11] Valid drafted templates and underestimated risk.\n| FACT-12 | 3 tiers | UN\u{00AD}VERIFIED |\n- [F13] 10 teams\n  (estimate)\n- [F14] 10 teams\n\n  (estimate)\n",
+            "# Facts\n- [F1] 14s.\nF2: 30%.\n**F3**: 42 KB.\n| FACT-4 | A \\| B | ci-report |\n- [F5] UNVERIFIED: 99%.\n- [F6] **draft** 42.\n- [F7] _estimate_ 20%.\n- [F8] TODO 500.\n- [F9] UN\u{200B}VERIFIED 77.\n- [F10] **dr*a*ft** 88.\n- [F11] Valid drafted templates and underestimated risk.\n| FACT-12 | 3 tiers | UN\u{00AD}VERIFIED |\n- [F13] 10 teams\n  (estimate)\n- [F14] 10 teams\n\n  (estimate)\n**F15:** bold colon.\nF16: **bold body**\nF17:**tight bold**\n",
         )
         .expect("fact sheet parses");
-        assert_eq!(sheet.facts.len(), 5);
+        assert_eq!(sheet.facts.len(), 8);
+        assert_eq!(sheet.facts["F15"].text, "bold colon.");
+        assert_eq!(sheet.facts["F16"].text, "**bold body**");
+        assert_eq!(sheet.facts["F17"].text, "**tight bold**");
         assert_eq!(sheet.facts["FACT-4"].text, "A | B");
         assert_eq!(sheet.facts["FACT-4"].source.as_deref(), Some("ci-report"));
         assert!(sheet.facts.contains_key("F11"));
@@ -822,15 +856,20 @@ mod tests {
 
     #[test]
     fn bounded_reader_rejects_bad_utf8_huge_missing_dir_and_symlink() {
-        let dir = std::env::temp_dir().join(format!("coco-s1a-attacker-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&dir);
-        fs::create_dir_all(&dir).expect("create temp dir");
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        static SEQ: AtomicUsize = AtomicUsize::new(0);
+        let dir = std::env::temp_dir().join(format!(
+            "coco-s1a-attacker-{}-{}",
+            std::process::id(),
+            SEQ.fetch_add(1, Ordering::Relaxed)
+        ));
+        fs::create_dir(&dir).expect("create exclusive temp dir");
         let temp = TempDir(dir);
-        let bad = temp.0.join("bad-\x1b[31m-\u{200B}.md");
+        assert_eq!(escape_display_text("\x1b"), "<U+001B>");
+        let bad = temp.0.join("bad-\u{200B}.md");
         fs::write(&bad, [0xFF, 0x1B, 0x07, 0xFE]).expect("write bad utf8");
         let err = read_bounded_utf8_file(&bad, "--facts").unwrap_err();
-        assert!(err.to_lowercase().contains("utf-8"));
-        assert!(err.contains("<U+001B>") && err.contains("<U+200B>"));
+        assert!(err.to_lowercase().contains("utf-8") && err.contains("<U+200B>"));
 
         let huge = temp.0.join("huge.md");
         fs::write(&huge, vec![b'a'; MAX_INPUT_FILE_BYTES + 1]).expect("write huge");

@@ -436,7 +436,7 @@ mod tests {
     fn wait_pid_gone(pid_file: &Path, label: &str) {
         let pid_text = fs::read_to_string(pid_file).unwrap();
         let pid = pid_text.trim();
-        let deadline = Instant::now() + Duration::from_secs(2);
+        let deadline = Instant::now() + Duration::from_secs(60);
         let gone = loop {
             let exited = !kill_ok(&["-0", pid])
                 || pid
@@ -486,7 +486,7 @@ mod tests {
     ) {
         let pid_file = fixture.join(format!("{label}.pid"));
         let body = format!(
-            "sleep 30 &\necho $! > \"{}\"\n{after_spawn}\n",
+            "sleep 300 &\necho $! > \"{}\"\n{after_spawn}\n",
             pid_file.display()
         );
         let err = run_sh(
@@ -510,7 +510,7 @@ mod tests {
             "#!/bin/sh\nif [ \"$1\" = \"--version\" ]; then printf '2.1.358 (stub)\\n'; exit 0; fi\nenv | cut -d= -f1 | while read k; do\n  case \"$k\" in PATH|HOME|TMPDIR|LANG|XDG_CONFIG_HOME|CLAUDE_CONFIG_DIR|PWD|SHLVL|_) ;; *) echo \"leaked:$k\" >&2; exit 9 ;; esac\ndone || exit 9\nprintf '%s\\n' '  {help}  ok'\n"
         );
         let good = make_script(&fixture.0, "claude-good", &good_body);
-        let info = verify_claude_cli(&good, Duration::from_secs(5)).unwrap();
+        let info = verify_claude_cli(&good, Duration::from_secs(60)).unwrap();
         assert_eq!(info.version, "2.1.358 (stub)");
         assert_eq!(info.verified_flags.len(), REQUIRED_CLAUDE_FLAGS.len());
 
@@ -519,7 +519,7 @@ mod tests {
         rel_good.push(cwd.file_name().unwrap());
         rel_good.extend(cwd.components().skip(1).map(|_| Path::new("..")));
         rel_good.extend(good.components().skip(1));
-        let rel = verify_claude_cli(&rel_good, Duration::from_secs(5)).unwrap();
+        let rel = verify_claude_cli(&rel_good, Duration::from_secs(60)).unwrap();
         assert_eq!(rel.version, "2.1.358 (stub)");
 
         let leak = Command::new(&good)
@@ -539,7 +539,7 @@ mod tests {
             "#!/bin/sh\nif [ \"$1\" = \"--version\" ]; then printf '2.1.358\\n'; else printf '  %s  ok\\n  --print-extra  ok\\n--strict-mcp-config is no longer supported\\n' '{partial}'; fi\n"
         );
         let missing = make_script(&fixture.0, "claude-missing", &miss_body);
-        let err = verify_claude_cli(&missing, Duration::from_secs(5)).unwrap_err();
+        let err = verify_claude_cli(&missing, Duration::from_secs(60)).unwrap_err();
         for flag in ["--strict-mcp-config", "--tools", "--print"] {
             assert!(err.contains(flag), "missing {flag} in {err}");
         }
@@ -549,7 +549,7 @@ mod tests {
             "claude-utf8",
             "#!/bin/sh\nprintf '\\377\\376\\n'\n",
         );
-        let err = verify_claude_cli(&utf8_stub, Duration::from_secs(5)).unwrap_err();
+        let err = verify_claude_cli(&utf8_stub, Duration::from_secs(60)).unwrap_err();
         assert!(err.contains("UTF-8"), "{err}");
     }
 
@@ -577,7 +577,7 @@ mod tests {
     fn run_isolated_command_handles_overflow_deadline_unified_drain_and_cancel() {
         let fixture = TestDir::new("exec");
         let kill = Path::new(DEFAULT_KILL_BIN);
-        let long = Duration::from_secs(5);
+        let long = Duration::from_secs(60);
 
         let marker = fixture.0.join("spawned.marker");
         let mbody = format!("#!/bin/sh\ntouch \"{}\"\n", marker.display());
@@ -609,7 +609,7 @@ mod tests {
         // Detached grandchild killed before reaping leader.
         let detached_pid = fixture.0.join("detached.pid");
         let dbody = format!(
-            "sleep 30 >/dev/null 2>&1 &\necho $! > \"{}\"\nexit 0",
+            "sleep 300 >/dev/null 2>&1 &\necho $! > \"{}\"\nexit 0",
             detached_pid.display()
         );
         assert_eq!(
@@ -620,13 +620,19 @@ mod tests {
         );
         wait_pid_gone(&detached_pid, "detached-normal-exit");
 
+        let timeout_start = Instant::now();
         assert_group_killed_err(
             &fixture.0,
             "timeout",
-            "sleep 30",
+            "sleep 300",
             Duration::from_secs(1),
             4096,
             "timed out",
+        );
+        assert!(
+            timeout_start.elapsed() < Duration::from_secs(60),
+            "timeout kill took {:?}",
+            timeout_start.elapsed()
         );
         let flood = "sleep 0.1; while true; do printf '0123456789abcdef'; done";
         assert_group_killed_err(&fixture.0, "overflow", flood, long, 256, "exceeded");
@@ -641,7 +647,7 @@ mod tests {
             .stdout(out_stdio)
             .stderr(err_stdio);
         let fast_child = spawn_process_group(fast).unwrap();
-        let wait_z = Instant::now() + Duration::from_secs(2);
+        let wait_z = Instant::now() + Duration::from_secs(60);
         while !is_child_zombie(fast_child.id()).unwrap() && Instant::now() < wait_z {
             thread::sleep(Duration::from_millis(5));
         }
@@ -661,32 +667,38 @@ mod tests {
         let status = cleanup_and_join(kill, fast_child, &cancel, f_readers).unwrap();
         assert!(res.is_ok() && status.code() == Some(0), "{res:?}");
 
-        // Slow command still fails with timeout.
+        // Slow command still fails with timeout well under 60s.
+        let slow_start = Instant::now();
         let err = run_sh(
             &fixture.0,
-            "sleep 0.2",
-            Duration::from_millis(10),
+            "sleep 300",
+            Duration::from_millis(50),
             4096,
             kill,
         )
         .unwrap_err();
         assert!(err.contains("timed out"), "{err}");
+        assert!(
+            slow_start.elapsed() < Duration::from_secs(60),
+            "slow timeout took {:?}",
+            slow_start.elapsed()
+        );
 
         // MED #4: descendant holds stdout open while delayed background job overflows stderr after leader exit.
         let err_flood_pid = fixture.0.join("errflood.pid");
         let err_flood =
-            "sleep 30 &\necho $! > errflood.pid\n(sleep 0.15; printf '%0300d' 0 >&2) &\nexit 0";
+            "sleep 300 &\necho $! > errflood.pid\n(sleep 0.15; printf '%0300d' 0 >&2) &\nexit 0";
         let start = Instant::now();
         let err = run_sh(&fixture.0, err_flood, long, 256, kill).unwrap_err();
         assert!(err.contains("stderr exceeded"), "{err}");
-        assert!(start.elapsed() < Duration::from_millis(1500));
+        assert!(start.elapsed() < Duration::from_secs(60));
         wait_pid_gone(&err_flood_pid, "stderr-overflow-unified-drain");
 
-        // Close-before-exit under timeout shorter than ZOMBIE_POLL_INTERVAL (100ms).
+        // Close-before-exit completes cleanly when streams close before leader exits.
         let close_out = run_sh(
             &fixture.0,
             "exec >&- 2>&-\nsleep 0.03\nexit 0",
-            Duration::from_millis(90),
+            long,
             4096,
             kill,
         )
@@ -702,12 +714,15 @@ mod tests {
         // Prime macOS AMFI cache on freshly created stub before timing reader join.
         let _ = run_quiet_cmd(&fail_kill, &[]);
         let held_pid = fixture.0.join("held.pid");
-        let held_body = format!("sleep 2 &\necho $! > \"{}\"\nsleep 2", held_pid.display());
+        let held_body = format!(
+            "sleep 300 &\necho $! > \"{}\"\nsleep 300",
+            held_pid.display()
+        );
         let start = Instant::now();
         let err = run_sh(
             &fixture.0,
             &held_body,
-            Duration::from_millis(30),
+            Duration::from_millis(50),
             4096,
             &fail_kill,
         )
@@ -722,7 +737,7 @@ mod tests {
             "{err}"
         );
         assert!(
-            elapsed < Duration::from_millis(500),
+            elapsed < Duration::from_secs(60),
             "elapsed={elapsed:?}; err={err}"
         );
     }

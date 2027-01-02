@@ -176,6 +176,8 @@ pub fn classify_word_number(word: &str) -> Option<WordNumber> {
         "million" => WordNumber::Major(1_000_000),
         "billion" => WordNumber::Major(1_000_000_000),
         "trillion" => WordNumber::Major(1_000_000_000_000),
+        "lakh" | "lakhs" => WordNumber::Major(100_000),
+        "crore" | "crores" => WordNumber::Major(10_000_000),
         "dozen" => WordNumber::Dozen,
         "half" => WordNumber::Half,
         "double" => WordNumber::Double,
@@ -188,9 +190,22 @@ pub fn classify_word_number(word: &str) -> Option<WordNumber> {
 pub fn glued_scale_zeros(suffix: &str) -> Option<usize> {
     match suffix {
         "k" | "K" => Some(3),
-        "m" | "M" | "mn" | "MN" | "Mn" => Some(6),
+        "kk" | "KK" | "m" | "M" | "mn" | "MN" | "Mn" => Some(6),
         "b" | "B" | "bn" | "BN" | "Bn" => Some(9),
         "T" | "tn" | "TN" | "Tn" => Some(12),
+        _ => None,
+    }
+}
+
+/// Return the scale multiplier for a spaced shorthand suffix immediately after a number (N4).
+///
+/// Excludes bare `"m"` so metre values such as `"10 m"` stay unscaled.
+pub fn classify_spaced_scale(word: &str) -> Option<u128> {
+    match word {
+        "k" => Some(1_000),
+        "kk" | "mn" => Some(1_000_000),
+        "bn" => Some(1_000_000_000),
+        "tn" => Some(1_000_000_000_000),
         _ => None,
     }
 }
@@ -294,6 +309,22 @@ mod tests {
             classify_word_number("trillion"),
             Some(WordNumber::Major(1_000_000_000_000))
         );
+        assert_eq!(
+            classify_word_number("lakh"),
+            Some(WordNumber::Major(100_000))
+        );
+        assert_eq!(
+            classify_word_number("lakhs"),
+            Some(WordNumber::Major(100_000))
+        );
+        assert_eq!(
+            classify_word_number("crore"),
+            Some(WordNumber::Major(10_000_000))
+        );
+        assert_eq!(
+            classify_word_number("crores"),
+            Some(WordNumber::Major(10_000_000))
+        );
     }
 
     #[test]
@@ -312,6 +343,8 @@ mod tests {
         for (suffix, zeros) in [
             ("k", 3),
             ("K", 3),
+            ("kk", 6),
+            ("KK", 6),
             ("m", 6),
             ("M", 6),
             ("mn", 6),
@@ -329,6 +362,12 @@ mod tests {
         ] {
             assert_eq!(glued_scale_zeros(suffix), Some(zeros), "suffix {suffix}");
         }
+        assert_eq!(classify_spaced_scale("k"), Some(1_000));
+        assert_eq!(classify_spaced_scale("kk"), Some(1_000_000));
+        assert_eq!(classify_spaced_scale("mn"), Some(1_000_000));
+        assert_eq!(classify_spaced_scale("bn"), Some(1_000_000_000));
+        assert_eq!(classify_spaced_scale("tn"), Some(1_000_000_000_000));
+        assert_eq!(classify_spaced_scale("m"), None);
         for rejected in ["s", "x", "G", "t", "ms", "km", "mb", "kB", "mN", ""] {
             assert_eq!(glued_scale_zeros(rejected), None, "rejected {rejected}");
         }

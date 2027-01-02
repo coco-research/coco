@@ -43,7 +43,7 @@ pub struct LookalikeNumberWord {
     pub folded: String,
 }
 
-/// Return `true` for math-styled Latin, fullwidth Latin, and enclosed/circled/squared Latin letters.
+/// Return `true` for math-styled, fullwidth, enclosed, small-capital, raised/subscript, and Cherokee letters.
 ///
 /// Excludes mathematical digits (`U+1D7CE..=U+1D7FF`), mathematical Greek, unassigned holes, and
 /// honest unit symbols (`U+2126` Ohm, `U+212A` Kelvin, `U+212B` Angstrom).
@@ -52,7 +52,21 @@ pub fn is_styled_letter(ch: char) -> bool {
     ((0x1D400..=0x1D6A5).contains(&cp) && ch.is_alphabetic())
         || matches!(
             cp,
-            0x2102
+            0x0262
+                | 0x026A
+                | 0x0274
+                | 0x0280
+                | 0x028F
+                | 0x0299
+                | 0x029C
+                | 0x029F
+                | 0x02B0..=0x02B8
+                | 0x13A0..=0x13FF
+                | 0x1D00..=0x1DBF
+                | 0x2071
+                | 0x207F
+                | 0x2090..=0x209C
+                | 0x2102
                 | 0x210A..=0x2113
                 | 0x2115
                 | 0x2119..=0x211D
@@ -63,6 +77,7 @@ pub fn is_styled_letter(ch: char) -> bool {
                 | 0x2133..=0x2134
                 | 0x2139
                 | 0x2145..=0x2149
+                | 0xAB70..=0xABBF
                 | 0xFF21..=0xFF3A
                 | 0xFF41..=0xFF5A
                 | 0x249C..=0x24E9
@@ -635,6 +650,33 @@ mod tests {
         assert!(!is_styled_letter('\u{2126}'));
         assert!(!is_styled_letter('\u{212A}'));
         assert!(!is_styled_letter('\u{212B}'));
+        // N5: small capitals, raised/subscript letters, and Cherokee look-alikes are styled.
+        let small_caps = "\u{1D1B}\u{1D21}\u{1D07}\u{0274}\u{1D1B}\u{028F}";
+        let raised = "\u{1D57}\u{02B7}\u{1D49}\u{207F}\u{1D57}\u{02B8}";
+        let cherokee = "\u{13AA}\u{13B3}";
+        assert_eq!(
+            find_styled_letter_words(&format!(
+                "{small_caps} {raised} x\u{2071} a\u{2090} {cherokee}"
+            )),
+            vec![small_caps, raised, "x\u{2071}", "a\u{2090}", cherokee]
+        );
+        // x + superscript i stays free of mixed-script hits (U1) while flagged as styled (N5).
+        assert!(find_mixed_script_words("x\u{2071}").is_empty());
+        for honest in [
+            "Hawai\u{02BB}i",
+            "10\u{00B5}s",
+            "n\u{00BA}",
+            "don\u{02BC}t",
+            "\u{212B}ngstrom",
+            "300\u{212A}",
+            "chapter\u{2163}",
+            "Caf\u{00E9} Zo\u{00EB} tried it in S\u{00E3}o Paulo.",
+        ] {
+            assert!(
+                find_styled_letter_words(honest).is_empty(),
+                "honest: {honest:?}"
+            );
+        }
     }
 
     #[test]

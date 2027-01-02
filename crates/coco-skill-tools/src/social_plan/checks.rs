@@ -1,13 +1,14 @@
-//! Offline grounding, superlative, imprecise-amount (P2b), growth-claim, preamble, and length checks (P1-P8).
+//! Offline grounding, superlative, imprecise-amount (P2b), growth-claim, preamble, and length checks (P1-P8, N1-N8).
 //!
-//! Known limit: units are not compared ("50%" against "50 teams"). A person still reads every post.
+//! Unit mismatches and soft claims surface as human-review notes rather than hard refusals.
 #![forbid(unsafe_code)]
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 pub use super::claim_words::{
-    find_grounded_claim_words, find_growth_claims, strip_structural_title_prefix,
+    find_grounded_claim_words, find_growth_claims, find_soft_review_phrases,
+    strip_structural_title_prefix,
 };
 use super::gap_scan::extract_needs_source_gaps;
 use super::numbers::{find_mixed_script_words, scan_numbers, NumericValue};
@@ -41,6 +42,7 @@ pub enum ViolationKind {
     LookalikeNumber,
     UngroundedNumber,
     NumberOverflow,
+    AmbiguousNumber,
     MissingCitation,
     RejectedFact,
     UnknownFact,
@@ -60,6 +62,7 @@ impl fmt::Display for ViolationKind {
             Self::LookalikeNumber => "lookalike-number",
             Self::UngroundedNumber => "ungrounded-number",
             Self::NumberOverflow => "number-overflow",
+            Self::AmbiguousNumber => "ambiguous-number",
             Self::MissingCitation => "missing-citation",
             Self::RejectedFact => "rejected-fact",
             Self::UnknownFact => "unknown-fact",
@@ -98,10 +101,19 @@ pub struct OpenGap {
     pub description: String,
 }
 
+/// Non-blocking human-review note emitted for unit differences (N7) and soft claims (N8).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ReviewNote {
+    pub scope: String,
+    pub line: usize,
+    pub message: String,
+}
+
 /// Full offline verification report produced for a social plan.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct ValidationReport {
     pub violations: Vec<Violation>,
+    pub review_notes: Vec<ReviewNote>,
     pub no_claim_posts: Vec<NoClaimPost>,
     pub open_gaps: Vec<OpenGap>,
     pub stale_warnings: Vec<StaleLimitWarning>,
@@ -153,6 +165,14 @@ impl ValidationReport {
                 escape_display_text(&gap.description)
             ));
         }
+        for note in &self.review_notes {
+            lines.push(format!(
+                "review-note: {} (line {}): {}",
+                escape_display_text(&note.scope),
+                note.line,
+                escape_display_text(&note.message)
+            ));
+        }
         for violation in &self.violations {
             lines.push(format!(
                 "violation [{}] {} (line {}): {}",
@@ -166,7 +186,7 @@ impl ValidationReport {
     }
 }
 
-/// Verify a parsed social plan against verified facts and platform limits (P1-P8, P2b, N1-N2).
+/// Verify a parsed social plan against verified facts and platform limits (P1-P8, P2b, N1-N8).
 pub fn verify_social_plan(
     plan: &SocialPlan,
     facts: &FactSheet,
@@ -182,7 +202,9 @@ pub fn verify_social_plan(
         .map(|entry| (entry.id.as_str(), entry))
         .collect();
     let empty_numbers = BTreeSet::new();
+    let empty_units = BTreeMap::new();
     let empty_claim_words = BTreeSet::new();
+    let empty_soft_phrases = BTreeSet::new();
 
     if let Some(preamble) = &plan.preamble {
         check_text_grounding(
@@ -190,8 +212,12 @@ pub fn verify_social_plan(
             "preamble",
             preamble.line,
             &empty_numbers,
+            &empty_units,
             &empty_claim_words,
+            &empty_soft_phrases,
+            true,
             &mut report.violations,
+            &mut report.review_notes,
         );
         for description in extract_needs_source_gaps(&preamble.text) {
             report.open_gaps.push(OpenGap {
@@ -250,13 +276,25 @@ pub fn verify_social_plan(
         }
 
         let mut allowed_numbers = BTreeSet::new();
+        let mut allowed_units: BTreeMap<NumericValue, BTreeMap<String, String>> = BTreeMap::new();
         let mut allowed_claim_words = BTreeSet::new();
+        let mut allowed_soft_phrases = BTreeSet::new();
         for fact in &verified_facts {
             for claim in scan_numbers(&fact.text).values {
+                if let (Some(norm), Some(raw)) = (claim.unit, claim.unit_raw) {
+                    allowed_units
+                        .entry(claim.value.clone())
+                        .or_default()
+                        .entry(norm)
+                        .or_insert(raw);
+                }
                 allowed_numbers.insert(claim.value);
             }
             for word in find_grounded_claim_words(&fact.text) {
                 allowed_claim_words.insert(word);
+            }
+            for phrase in find_soft_review_phrases(&fact.text) {
+                allowed_soft_phrases.insert(phrase);
             }
         }
 
@@ -269,8 +307,12 @@ pub fn verify_social_plan(
                 &title_scope,
                 post.line,
                 &allowed_numbers,
+                &allowed_units,
                 &allowed_claim_words,
+                &allowed_soft_phrases,
+                post.no_claim,
                 &mut report.violations,
+                &mut report.review_notes,
             ));
         }
 
@@ -279,8 +321,12 @@ pub fn verify_social_plan(
             &scope,
             post.line,
             &allowed_numbers,
+            &allowed_units,
             &allowed_claim_words,
+            &allowed_soft_phrases,
+            post.no_claim,
             &mut report.violations,
+            &mut report.review_notes,
         ));
         if !checked_title.is_empty() {
             let combined = format!("{checked_title}\n{}", post.body);
@@ -343,13 +389,18 @@ pub fn verify_social_plan(
     report
 }
 
+#[allow(clippy::too_many_arguments)]
 fn check_text_grounding(
     text: &str,
     scope: &str,
     line: usize,
     allowed_numbers: &BTreeSet<NumericValue>,
+    allowed_units: &BTreeMap<NumericValue, BTreeMap<String, String>>,
     allowed_claim_words: &BTreeSet<String>,
+    allowed_soft_phrases: &BTreeSet<&'static str>,
+    skip_unit_check: bool,
     violations: &mut Vec<Violation>,
+    review_notes: &mut Vec<ReviewNote>,
 ) -> Vec<String> {
     let scan = scan_numbers(text);
     for bad in scan.non_ascii_numerics {
@@ -397,19 +448,60 @@ fn check_text_grounding(
             ),
         });
     }
+    for raw in scan.ambiguous_dot_thousands {
+        violations.push(Violation {
+            kind: ViolationKind::AmbiguousNumber,
+            scope: scope.to_owned(),
+            line,
+            message: format!(
+                "ambiguous thousands dot in \"{}\"; write digits plainly without dot-thousands",
+                escape_display_text(&raw)
+            ),
+        });
+    }
     let mut seen_numbers = BTreeSet::new();
+    let mut seen_unit_mismatches = BTreeSet::new();
     for claim in scan.values {
-        if !allowed_numbers.contains(&claim.value) && seen_numbers.insert(claim.value.clone()) {
-            violations.push(Violation {
-                kind: ViolationKind::UngroundedNumber,
-                scope: scope.to_owned(),
-                line,
-                message: format!(
-                    "number \"{}\" (value {}) is not grounded in any cited verified fact",
-                    escape_display_text(&claim.raw),
-                    claim.value
-                ),
-            });
+        if !allowed_numbers.contains(&claim.value) {
+            if seen_numbers.insert(claim.value.clone()) {
+                violations.push(Violation {
+                    kind: ViolationKind::UngroundedNumber,
+                    scope: scope.to_owned(),
+                    line,
+                    message: format!(
+                        "number \"{}\" (value {}) is not grounded in any cited verified fact",
+                        escape_display_text(&claim.raw),
+                        claim.value
+                    ),
+                });
+            }
+        } else if !skip_unit_check {
+            if let (Some(post_unit), Some(post_unit_raw)) = (&claim.unit, &claim.unit_raw) {
+                if let Some(fact_units) = allowed_units.get(&claim.value) {
+                    if !fact_units.contains_key(post_unit)
+                        && seen_unit_mismatches.insert((claim.value.clone(), post_unit.clone()))
+                    {
+                        let mut fact_list = fact_units
+                            .values()
+                            .take(3)
+                            .map(|raw| format!("\"{}\"", escape_display_text(raw)))
+                            .collect::<Vec<_>>()
+                            .join(", ");
+                        if fact_units.len() > 3 {
+                            fact_list.push_str(", ...");
+                        }
+                        review_notes.push(ReviewNote {
+                            scope: scope.to_owned(),
+                            line,
+                            message: format!(
+                                "unit differs from the fact: post uses \"{}\" for {} while cited fact uses {fact_list}",
+                                escape_display_text(post_unit_raw),
+                                claim.value
+                            ),
+                        });
+                    }
+                }
+            }
         }
     }
 
@@ -423,6 +515,16 @@ fn check_text_grounding(
                     "claim word \"{}\" is not grounded in any cited verified fact",
                     escape_display_text(&word)
                 ),
+            });
+        }
+    }
+
+    for phrase in find_soft_review_phrases(text) {
+        if !allowed_soft_phrases.contains(&phrase) {
+            review_notes.push(ReviewNote {
+                scope: scope.to_owned(),
+                line,
+                message: format!("phrase \"{phrase}\" needs human review (soft claim/superlative)"),
             });
         }
     }
@@ -773,5 +875,113 @@ mod tests {
         assert_eq!(report.stale_warnings.len(), 1);
         assert_eq!(report.stale_warnings[0].platform, "linkedin");
         assert!(report.format_summary().contains("rejected-fact"));
+    }
+
+    #[test]
+    fn n6_n7_n8_ambiguous_dot_unit_mismatch_and_soft_review_notes() {
+        let ambig =
+            verify("## Post 1: Dot\nPlatform: x\nSources: F1\n\nUsed by 10.000 teams. [F1]\n");
+        assert_eq!(ambig.status(), PlanStatus::Violations);
+        assert!(ambig
+            .violations
+            .iter()
+            .any(|v| v.kind == ViolationKind::AmbiguousNumber
+                && v.message.contains("ambiguous thousands dot in \"10.000\"")));
+
+        let unit_diff =
+            verify("## Post 1: Unit\nPlatform: x\nSources: F1\n\nBuilds take 14 minutes. [F1]\n");
+        assert_eq!(unit_diff.status(), PlanStatus::Pass);
+        assert_eq!(unit_diff.exit_code(), 0);
+        assert_eq!(unit_diff.review_notes.len(), 1);
+        assert!(
+            unit_diff.review_notes[0]
+                .message
+                .contains("unit differs from the fact"),
+            "{:?}",
+            unit_diff.review_notes
+        );
+
+        let soft = verify(
+            "## Post 1: Soft\nPlatform: x\nSources: F1\n\nThe quickest tool, nobody is faster, no other tool, everyone likes it, never crashes. [F1]\n",
+        );
+        assert_eq!(soft.status(), PlanStatus::Pass);
+        assert_eq!(soft.exit_code(), 0);
+        assert_eq!(soft.review_notes.len(), 5);
+        assert!(soft.format_summary().contains("review-note:"));
+
+        let dot_fact = parse_fact_sheet(
+            "- [F1] 1.000.000 teams use it.\n- [F2] Uses 10 GB RAM.\n- [F3] Takes 10 seconds.\n- [F4] 1.234.000 teams joined.\n- [F5] 5 apples, 5 oranges, 5 pears, 5 plums.\n",
+        )
+        .expect("facts parse");
+        let limits = sample_limits();
+        let ungrounded_one =
+            parse_social_plan("## Post 1: Dot\nPlatform: x\nSources: F1\n\nUsed by 1 team. [F1]\n")
+                .expect("plan parses");
+        let one_report = verify_social_plan(&ungrounded_one, &dot_fact, &limits);
+        assert_eq!(one_report.status(), PlanStatus::Violations);
+        assert!(one_report
+            .violations
+            .iter()
+            .any(|v| v.kind == ViolationKind::UngroundedNumber));
+
+        let ungrounded_mixed = parse_social_plan(
+            "## Post 1: MixedDot\nPlatform: x\nSources: F4\n\nUsed by 1.234 teams. [F4]\n",
+        )
+        .expect("plan parses");
+        let mixed_report = verify_social_plan(&ungrounded_mixed, &dot_fact, &limits);
+        assert_eq!(mixed_report.status(), PlanStatus::Violations);
+        assert!(mixed_report
+            .violations
+            .iter()
+            .any(|v| v.kind == ViolationKind::UngroundedNumber));
+
+        let post_mixed = parse_social_plan(
+            "## Post 1: PostMixed\nPlatform: x\nSources: F3\n\nUsed by 1.234.000 teams. [F3]\n",
+        )
+        .expect("plan parses");
+        let post_mixed_report = verify_social_plan(&post_mixed, &dot_fact, &limits);
+        assert!(post_mixed_report.violations.iter().any(|v| v.kind
+            == ViolationKind::AmbiguousNumber
+            && v.message.contains("\"1.234.000\"")));
+
+        let gb_bits = parse_social_plan(
+            "## Post 1: Bits\nPlatform: x\nSources: F2\n\nUses 10 Gb RAM. [F2]\n",
+        )
+        .expect("plan parses");
+        let bits_report = verify_social_plan(&gb_bits, &dot_fact, &limits);
+        assert_eq!(bits_report.status(), PlanStatus::Pass);
+        assert_eq!(bits_report.review_notes.len(), 1);
+        assert!(bits_report.review_notes[0]
+            .message
+            .contains("unit differs from the fact"));
+
+        let capped =
+            parse_social_plan("## Post 1: Cap\nPlatform: x\nSources: F5\n\n5 grapes. [F5]\n")
+                .expect("plan parses");
+        let capped_report = verify_social_plan(&capped, &dot_fact, &limits);
+        assert_eq!(capped_report.status(), PlanStatus::Pass);
+        assert!(capped_report.review_notes[0].message.contains(", ..."));
+
+        let gib_plan = parse_social_plan(
+            "## Post 1: Mem\nPlatform: x\nSources: F2\n\nUses 10 GiB RAM. [F2]\n",
+        )
+        .expect("plan parses");
+        let gib_report = verify_social_plan(&gib_plan, &dot_fact, &limits);
+        assert_eq!(gib_report.status(), PlanStatus::Pass);
+        assert_eq!(gib_report.review_notes.len(), 1);
+        assert!(gib_report.review_notes[0]
+            .message
+            .contains("unit differs from the fact"));
+
+        let metre_plan = parse_social_plan(
+            "## Post 1: Dist\nPlatform: x\nSources: F3\n\nRuns 10 m away. [F3]\n",
+        )
+        .expect("plan parses");
+        let metre_report = verify_social_plan(&metre_plan, &dot_fact, &limits);
+        assert_eq!(metre_report.status(), PlanStatus::Pass);
+        assert_eq!(metre_report.review_notes.len(), 1);
+        assert!(metre_report.review_notes[0]
+            .message
+            .contains("unit differs from the fact"));
     }
 }

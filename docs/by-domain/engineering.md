@@ -22,9 +22,7 @@ Auto-generated view. Filtered to `domain: engineering` skills.
 
 Use when: building ag |
 | [openai-api](../../skills/openai-api/SKILL.md) | Use when implementing GPT chat, streaming, function calling, embeddings for RAG, images, audio or batch jobs, or troubleshooting 429 rate limits and API or TypeScript errors. Stateless OpenAI patterns |
-| [OpenAI Apps MCP](../../skills/openai-apps-mcp/SKILL.md) | Build ChatGPT apps with MCP servers on Cloudflare Workers. Extend ChatGPT with custom tools and interactive widgets (HTML/JS UI).
-
-Use when: developing ChatGPT extensions, implementing MCP servers, or |
+| [OpenAI Apps MCP](../../skills/openai-apps-mcp/SKILL.md) | Build ChatGPT apps with MCP servers on Cloudflare Workers. Extend ChatGPT with custom tools and interactive widgets (HTML/JS UI). Use when: developing ChatGPT extensions, implementing MCP servers, or  |
 | [openai-whisper](../../skills/openai-whisper/SKILL.md) | Speech-to-text transcription via OpenAI Whisper. Supports two modes — Local CLI (no API key, runs on-device) and Cloud API (fast, scalable, requires OPENAI_API_KEY). Use when the user needs to transcr |
 | [receiving-code-review](../../skills/receiving-code-review/SKILL.md) | Use when receiving code review feedback, before implementing suggestions, especially if feedback seems unclear or technically questionable - requires technical rigor and verification, not performative |
 | [requesting-code-review](../../skills/requesting-code-review/SKILL.md) | Use when completing tasks, implementing major features, or before merging to verify work meets requirements |

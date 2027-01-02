@@ -47,8 +47,15 @@ unset CLAUDECODE CLAUDE_HOME CURSOR_HOME CLINE_HOME ROO_CODE_HOME CONTINUE_HOME 
       HERMES_PROFILES AMAZON_Q_HOME KIRO_HOME GROK_HOME COPILOT_HOME WINDSURF_HOME \
       ZED_HOME PI_AGENT_HOME AGENTS_HOME COCO_HOME XDG_CONFIG_HOME APPDATA
 agents_md=0
+found_codex_adapters=()
 for dir in "$ROOT"/adapters/*/; do
   adapter="$(basename "$dir")"
+  installer="${dir}install.sh"
+  if [ ! -f "$installer" ] || [ ! -r "$installer" ]; then
+    echo "  FAIL: adapter $adapter is missing readable install.sh at $installer"
+    fail=1
+    continue
+  fi
   project="$WORK/$adapter"
   mkdir -p "$project/home"
   if ! (cd "$project" && HOME="$project/home" bash "$ROOT/install.sh" --adapter "$adapter") >"$WORK/log" 2>&1; then
@@ -71,16 +78,19 @@ for dir in "$ROOT"/adapters/*/; do
     fi
   done
   agents_md=$((agents_md + 1))
+  found_codex_adapters+=("$adapter")
 done
-expected_agents_md=0
-for dir in "$ROOT"/adapters/*/; do
-  adapter="$(basename "$dir")"
-  if [ "$adapter" = "codex" ] || awk '!/^[[:space:]]*(#|echo[[:space:]]|printf[[:space:]])/ && /codex\/install\.sh/ { found=1; exit } END { exit !found }' "$dir/install.sh"; then
-    expected_agents_md=$((expected_agents_md + 1))
-  fi
-done
-if [ "$expected_agents_md" -eq 0 ] || [ "$agents_md" -ne "$expected_agents_md" ]; then
-  echo "  FAIL: expected $expected_agents_md AGENTS.md files from adapters calling codex/install.sh, got $agents_md"
+
+# Explicit sorted list of adapters that delegate AGENTS.md generation to codex/install.sh.
+# A new caller (or one that stops generating AGENTS.md) fails this check loudly.
+expected_codex_adapters="aider codex generic"
+expected_agents_md=3
+found_sorted=""
+if [ "${#found_codex_adapters[@]}" -gt 0 ]; then
+  found_sorted="$(printf '%s\n' "${found_codex_adapters[@]}" | LC_ALL=C sort | tr '\n' ' ' | sed 's/ $//')"
+fi
+if [ "$found_sorted" != "$expected_codex_adapters" ]; then
+  echo "  FAIL: expected codex AGENTS.md from [$expected_codex_adapters], got [$found_sorted] ($agents_md files)"
   fail=1
 fi
 

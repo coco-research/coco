@@ -95,7 +95,7 @@ impl JsonValue {
     /// Serialize this value to compact canonical RFC 8259 JSON.
     pub fn to_json(&self) -> Result<String, JsonError> {
         let mut output = String::new();
-        write_json_value(self, &mut output)?;
+        write_json_value(self, &mut output, 0)?;
         Ok(output)
     }
 }
@@ -206,7 +206,7 @@ fn write_quoted_string(value: &str, output: &mut String) {
     output.push('"');
 }
 
-fn write_json_value(value: &JsonValue, output: &mut String) -> Result<(), JsonError> {
+fn write_json_value(value: &JsonValue, output: &mut String, depth: usize) -> Result<(), JsonError> {
     match value {
         JsonValue::Null => output.push_str("null"),
         JsonValue::Bool(true) => output.push_str("true"),
@@ -221,20 +221,36 @@ fn write_json_value(value: &JsonValue, output: &mut String) -> Result<(), JsonEr
             if !number.is_finite() {
                 return Err(JsonError::NonFiniteNumber);
             }
-            let _ = write!(output, "{number}");
+            let formatted = number.to_string();
+            output.push_str(&formatted);
+            if !formatted.contains(['.', 'e', 'E']) {
+                output.push_str(".0");
+            }
         }
         JsonValue::String(text) => write_quoted_string(text, output),
         JsonValue::Array(items) => {
+            let next_depth = depth + 1;
+            if next_depth > MAX_JSON_DEPTH {
+                return Err(JsonError::MaxDepthExceeded {
+                    limit: MAX_JSON_DEPTH,
+                });
+            }
             output.push('[');
             for (index, item) in items.iter().enumerate() {
                 if index > 0 {
                     output.push(',');
                 }
-                write_json_value(item, output)?;
+                write_json_value(item, output, next_depth)?;
             }
             output.push(']');
         }
         JsonValue::Object(entries) => {
+            let next_depth = depth + 1;
+            if next_depth > MAX_JSON_DEPTH {
+                return Err(JsonError::MaxDepthExceeded {
+                    limit: MAX_JSON_DEPTH,
+                });
+            }
             output.push('{');
             for (index, (key, entry_value)) in entries.iter().enumerate() {
                 if index > 0 {
@@ -242,7 +258,7 @@ fn write_json_value(value: &JsonValue, output: &mut String) -> Result<(), JsonEr
                 }
                 write_quoted_string(key, output);
                 output.push(':');
-                write_json_value(entry_value, output)?;
+                write_json_value(entry_value, output, next_depth)?;
             }
             output.push('}');
         }
@@ -899,6 +915,93 @@ mod tests {
             let value = JsonValue::Number(JsonNumber::F64(bad_float));
             assert_eq!(value.to_json(), Err(JsonError::NonFiniteNumber));
         }
+    }
+
+    #[test]
+    fn to_json_preserves_float_representation_on_round_trip() {
+        let cases = [
+            (1.0, "1.0"),
+            (0.0, "0.0"),
+            (-0.0, "-0.0"),
+            (-42.0, "-42.0"),
+            (1.5, "1.5"),
+            (1e20, "100000000000000000000.0"),
+        ];
+
+        for (number, expected_json) in cases {
+            let value = JsonValue::Number(JsonNumber::F64(number));
+            let serialized = value.to_json().expect("finite float should serialize");
+            assert_eq!(serialized, expected_json, "unexpected JSON for {number}");
+
+            let reparsed = parse_hook(&serialized).expect("serialized float should re-parse");
+            match reparsed {
+                JsonValue::Number(JsonNumber::F64(parsed)) => {
+                    assert_eq!(
+                        parsed.to_bits(),
+                        number.to_bits(),
+                        "expected exact f64 bit pattern for {expected_json}"
+                    );
+                }
+                other => {
+                    panic!("expected F64 after round-trip of {expected_json}, got {other:?}")
+                }
+            }
+        }
+    }
+
+    fn nested_array(depth: usize) -> JsonValue {
+        let mut current = JsonValue::Number(JsonNumber::U64(1));
+        for _ in 0..depth {
+            current = JsonValue::Array(vec![current]);
+        }
+        current
+    }
+
+    fn nested_object(depth: usize) -> JsonValue {
+        let mut current = JsonValue::Number(JsonNumber::U64(1));
+        for _ in 0..depth {
+            let mut entries = BTreeMap::new();
+            entries.insert("a".to_owned(), current);
+            current = JsonValue::Object(entries);
+        }
+        current
+    }
+
+    #[test]
+    fn to_json_enforces_nesting_depth_limit() {
+        let max_array = nested_array(MAX_JSON_DEPTH);
+        let max_array_json = max_array
+            .to_json()
+            .expect("array at MAX_JSON_DEPTH should serialize");
+        assert_eq!(
+            parse_hook(&max_array_json).expect("serialized max-depth array should re-parse"),
+            max_array
+        );
+
+        let too_deep_array = nested_array(MAX_JSON_DEPTH + 1);
+        assert_eq!(
+            too_deep_array.to_json(),
+            Err(JsonError::MaxDepthExceeded {
+                limit: MAX_JSON_DEPTH
+            })
+        );
+
+        let max_object = nested_object(MAX_JSON_DEPTH);
+        let max_object_json = max_object
+            .to_json()
+            .expect("object at MAX_JSON_DEPTH should serialize");
+        assert_eq!(
+            parse_hook(&max_object_json).expect("serialized max-depth object should re-parse"),
+            max_object
+        );
+
+        let too_deep_object = nested_object(MAX_JSON_DEPTH + 1);
+        assert_eq!(
+            too_deep_object.to_json(),
+            Err(JsonError::MaxDepthExceeded {
+                limit: MAX_JSON_DEPTH
+            })
+        );
     }
 
     #[test]

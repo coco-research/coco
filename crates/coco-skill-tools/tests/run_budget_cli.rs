@@ -298,6 +298,8 @@ fn invalid_config_and_subagent_agent_alias_fail_closed() {
         r#"{"max_tool_calls":-1}"#,
         r#"{"max_minutes":1441}"#,
         r#"{"repeat_limit":0}"#,
+        r#"{"repeat_limit":1}"#,
+        r#"{"max_tool_call":5}"#,
         r#"{not-json"#,
     ];
     for (index, raw_config) in bad_configs.iter().enumerate() {
@@ -309,6 +311,20 @@ fn invalid_config_and_subagent_agent_alias_fail_closed() {
             2,
             "config {raw_config} should fail closed"
         );
+        if raw_config.contains("max_tool_call\"") {
+            assert!(
+                stderr_text(&output).contains("max_tool_call"),
+                "stderr should name unknown key: {}",
+                stderr_text(&output)
+            );
+        }
+        if raw_config.contains("\"repeat_limit\":1") {
+            assert!(
+                stderr_text(&output).contains("at least 2"),
+                "stderr should state minimum 2: {}",
+                stderr_text(&output)
+            );
+        }
     }
 
     let temp = TempDirGuard::new("agent-alias");

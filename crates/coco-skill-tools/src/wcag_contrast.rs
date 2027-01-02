@@ -406,4 +406,40 @@ mod tests {
                 .all(|x| run_cli(&a(x)).is_err())
         );
     }
+
+    #[test]
+    fn case_21_json_escapes_control_chars() {
+        let raw_fg = "\u{000B}\u{000C}\t\n\r #000000";
+        let raw_bg = "\n #ffffff\r";
+        let args = vec![raw_fg.to_owned(), raw_bg.to_owned(), "--json".to_owned()];
+        let output =
+            run_cli(&args).expect("wcag-contrast should accept whitespace-padded color inputs");
+
+        assert!(
+            output.bytes().all(|byte| byte >= 0x20),
+            "JSON output contained raw control byte: {output:?}"
+        );
+        assert!(output.contains("\\u000b"));
+        assert!(output.contains("\\f"));
+        assert!(output.contains("\\t"));
+        assert!(output.contains("\\n"));
+        assert!(output.contains("\\r"));
+
+        let parsed =
+            coco_core::json::parse_json(output.as_bytes(), coco_core::json::MAX_CLI_JSON_BYTES)
+                .expect("JSON output must parse strictly");
+        let object = parsed.as_object().expect("JSON root must be an object");
+        assert_eq!(
+            object
+                .get("foreground")
+                .and_then(coco_core::json::JsonValue::as_str),
+            Some(raw_fg)
+        );
+        assert_eq!(
+            object
+                .get("background")
+                .and_then(coco_core::json::JsonValue::as_str),
+            Some(raw_bg)
+        );
+    }
 }

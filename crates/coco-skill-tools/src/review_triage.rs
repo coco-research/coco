@@ -627,11 +627,14 @@ fn file_to_json_value(entry: &ClassifiedFile) -> JsonValue {
     );
     map.insert(
         "evidence".to_owned(),
-        JsonValue::String(entry.evidence.clone()),
+        JsonValue::String(escape_unsafe_chars(&entry.evidence)),
     );
     map.insert("is_binary".to_owned(), JsonValue::Bool(entry.is_binary));
     map.insert("is_rename".to_owned(), JsonValue::Bool(entry.is_rename));
-    map.insert("path".to_owned(), JsonValue::String(entry.path.clone()));
+    map.insert(
+        "path".to_owned(),
+        JsonValue::String(escape_unsafe_chars(&entry.path)),
+    );
     map.insert(
         "removed_lines".to_owned(),
         JsonValue::Number(JsonNumber::U64(entry.removed_lines as u64)),
@@ -1030,6 +1033,17 @@ fn evaluate_rules(file: &ParsedFile) -> (RiskTier, &'static str, String) {
         );
     }
 
+    if is_agent_instruction_or_hook(&lower_path, basename) {
+        return (
+            RiskTier::High,
+            "agent_instruction_or_hook",
+            format!(
+                "path matches agent instruction or hook rule ({})",
+                file.path
+            ),
+        );
+    }
+
     if let Some(pattern) = find_high_risk_content(&file.added_lines) {
         return (
             RiskTier::High,
@@ -1107,32 +1121,104 @@ fn is_ci_workflow_or_installer(lower_path: &str, basename: &str) -> bool {
         && (basename.ends_with(".yml") || basename.ends_with(".yaml"))
 }
 
+fn is_agent_instruction_or_hook(lower_path: &str, basename: &str) -> bool {
+    INSTRUCTION_BASENAMES.contains(&basename)
+        || lower_path.starts_with("hooks/")
+        || lower_path.contains("/hooks/")
+        || lower_path.starts_with(".claude/")
+        || lower_path.contains("/.claude/")
+}
+
 fn find_high_risk_content(added_lines: &[String]) -> Option<&'static str> {
     for line in added_lines {
-        let upper = line.to_ascii_uppercase();
-        for phrase in SQL_DANGER_PHRASES {
-            if contains_phrase_with_boundaries(&upper, phrase) {
-                return Some(phrase);
+        if let Some(pattern) = find_high_risk_in_line(line) {
+            return Some(pattern);
+        }
+    }
+    if added_lines
+        .iter()
+        .any(|line| ends_with_line_continuation(line))
+    {
+        for logical_line in join_line_continuations(added_lines) {
+            if let Some(pattern) = find_high_risk_in_line(&logical_line) {
+                return Some(pattern);
             }
-        }
-        let lower = line.to_ascii_lowercase();
-        if contains_permissions_write_all(&lower) {
-            return Some("permissions: write-all");
-        }
-        if contains_chmod_777(&lower) {
-            return Some("chmod 777");
-        }
-        if contains_eval_call(&lower) {
-            return Some("eval(");
-        }
-        if contains_unsafe_block(&lower) {
-            return Some("unsafe {");
-        }
-        if contains_curl_pipe_shell(&lower) {
-            return Some("curl | sh");
         }
     }
     None
+}
+
+fn find_high_risk_in_line(line: &str) -> Option<&'static str> {
+    let upper_collapsed = collapse_ascii_whitespace(&line.to_ascii_uppercase());
+    for phrase in SQL_DANGER_PHRASES {
+        if contains_phrase_with_boundaries(&upper_collapsed, phrase) {
+            return Some(phrase);
+        }
+    }
+    let lower = line.to_ascii_lowercase();
+    if contains_permissions_write_all(&lower) {
+        return Some("permissions: write-all");
+    }
+    if contains_chmod_777(&lower) {
+        return Some("chmod 777");
+    }
+    if contains_eval_call(&lower) {
+        return Some("eval(");
+    }
+    if contains_unsafe_block(&lower) {
+        return Some("unsafe {");
+    }
+    if contains_curl_pipe_shell(&lower) {
+        return Some("curl | sh");
+    }
+    None
+}
+
+fn ends_with_line_continuation(text: &str) -> bool {
+    let trailing_slashes = text.bytes().rev().take_while(|byte| *byte == b'\\').count();
+    trailing_slashes % 2 == 1
+}
+
+fn join_line_continuations(lines: &[String]) -> Vec<String> {
+    let mut logical = Vec::new();
+    let mut pending = String::new();
+    let mut continuing = false;
+
+    for line in lines {
+        let piece = line.as_str();
+        if ends_with_line_continuation(piece) {
+            if !continuing {
+                pending.clear();
+            }
+            pending.push_str(&piece[..piece.len() - 1]);
+            continuing = true;
+        } else if continuing {
+            pending.push_str(piece);
+            logical.push(std::mem::take(&mut pending));
+            continuing = false;
+        }
+    }
+    if continuing && !pending.is_empty() {
+        logical.push(pending);
+    }
+    logical
+}
+
+fn collapse_ascii_whitespace(text: &str) -> String {
+    let mut collapsed = String::with_capacity(text.len());
+    let mut prev_ws = false;
+    for ch in text.chars() {
+        if ch.is_ascii_whitespace() {
+            if !prev_ws {
+                collapsed.push(' ');
+                prev_ws = true;
+            }
+        } else {
+            collapsed.push(ch);
+            prev_ws = false;
+        }
+    }
+    collapsed
 }
 
 fn is_ident_byte(byte: u8) -> bool {
@@ -1461,6 +1547,11 @@ fn build_checklist(report: &TriageReport) -> Vec<&'static str> {
     if has_rule("ci_workflow_or_installer") {
         items.push("Audit CI workflow permissions, action pinning, and installer side effects.");
     }
+    if has_rule("agent_instruction_or_hook") {
+        items.push(
+            "Audit agent instruction files and hook scripts for steering intent and side effects.",
+        );
+    }
     if has_rule("high_risk_diff_content") {
         items.push("Inspect every flagged destructive or elevated-privilege pattern manually.");
     }
@@ -1474,16 +1565,47 @@ fn build_checklist(report: &TriageReport) -> Vec<&'static str> {
     items
 }
 
+fn is_unsafe_rendered_char(ch: char) -> bool {
+    let code = ch as u32;
+    matches!(
+        code,
+        0x00..=0x1F
+            | 0x7F..=0x9F
+            | 0x00AD
+            | 0x061C
+            | 0x180E
+            | 0x200B..=0x200F
+            | 0x202A..=0x202E
+            | 0x2060..=0x2069
+            | 0x3164
+            | 0xFEFF
+            | 0xE0000..=0xE007F
+            | 0xE0100..=0xE01EF
+    )
+}
+
+fn escape_unsafe_chars(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for ch in text.chars() {
+        if is_unsafe_rendered_char(ch) {
+            let _ = write!(out, "<U+{:04X}>", ch as u32);
+        } else {
+            out.push(ch);
+        }
+    }
+    out
+}
+
 fn escape_inline_code(text: &str) -> String {
-    text.replace(['\r', '\n'], " ").replace('`', "'")
+    escape_unsafe_chars(text).replace('`', "'")
 }
 
 fn sanitize_markdown_text(text: &str) -> String {
-    text.replace(['\r', '\n'], " ")
+    escape_unsafe_chars(text)
 }
 
 fn escape_table_cell(text: &str) -> String {
-    text.replace(['\r', '\n'], " ")
+    escape_unsafe_chars(text)
         .replace('|', "\\|")
         .replace('`', "'")
 }
@@ -1584,7 +1706,13 @@ mod tests {
             );
         }
 
-        for instruction_path in ["AGENTS.md", "CLAUDE.md", "skills/demo/SKILL.md"] {
+        for instruction_path in [
+            "AGENTS.md",
+            "CLAUDE.md",
+            "skills/demo/SKILL.md",
+            "hooks/pre-tool.sh",
+            ".claude/settings.json",
+        ] {
             let file = ParsedFile {
                 path: instruction_path.to_owned(),
                 added_lines: vec!["Updated rule.".to_owned()],
@@ -1595,11 +1723,77 @@ mod tests {
             let classified = classify_file(&file);
             assert_eq!(
                 classified.risk,
-                RiskTier::Medium,
-                "instruction file must not be LOW: {instruction_path}"
+                RiskTier::High,
+                "agent instruction or hook file must be HIGH: {instruction_path}"
             );
-            assert_eq!(classified.rule, "standard_code_change");
+            assert_eq!(classified.rule, "agent_instruction_or_hook");
         }
+    }
+
+    #[test]
+    fn unsafe_char_escaping_covers_control_and_invisible_ranges() {
+        let escaped_cases = [
+            ('\u{0000}', "<U+0000>"),
+            ('\u{000A}', "<U+000A>"),
+            ('\u{000D}', "<U+000D>"),
+            ('\u{001B}', "<U+001B>"),
+            ('\u{001F}', "<U+001F>"),
+            ('\u{007F}', "<U+007F>"),
+            ('\u{009F}', "<U+009F>"),
+            ('\u{00AD}', "<U+00AD>"),
+            ('\u{061C}', "<U+061C>"),
+            ('\u{180E}', "<U+180E>"),
+            ('\u{200B}', "<U+200B>"),
+            ('\u{200F}', "<U+200F>"),
+            ('\u{202A}', "<U+202A>"),
+            ('\u{202E}', "<U+202E>"),
+            ('\u{2060}', "<U+2060>"),
+            ('\u{2069}', "<U+2069>"),
+            ('\u{3164}', "<U+3164>"),
+            ('\u{FEFF}', "<U+FEFF>"),
+            ('\u{E0000}', "<U+E0000>"),
+            ('\u{E007F}', "<U+E007F>"),
+            ('\u{E0100}', "<U+E0100>"),
+            ('\u{E01EF}', "<U+E01EF>"),
+        ];
+        for (ch, expected) in escaped_cases {
+            let input = format!("a{ch}b");
+            assert_eq!(escape_unsafe_chars(&input), format!("a{expected}b"));
+        }
+        assert_eq!(
+            escape_unsafe_chars("src/plain_file-1.rs"),
+            "src/plain_file-1.rs"
+        );
+    }
+
+    #[test]
+    fn high_risk_content_matches_across_backslash_line_continuations() {
+        let split_sql = ParsedFile {
+            path: "src/query.js".to_owned(),
+            added_lines: vec!["DROP \\".to_owned(), "  TABLE accounts;".to_owned()],
+            removed_lines: Vec::new(),
+            is_binary: false,
+            is_rename: false,
+        };
+        assert_eq!(classify_file(&split_sql).rule, "high_risk_diff_content");
+
+        let split_eval = ParsedFile {
+            path: "src/exec.js".to_owned(),
+            added_lines: vec!["const x = ev\\".to_owned(), "al(src);".to_owned()],
+            removed_lines: Vec::new(),
+            is_binary: false,
+            is_rename: false,
+        };
+        assert_eq!(classify_file(&split_eval).rule, "high_risk_diff_content");
+
+        let escaped_slash = ParsedFile {
+            path: "src/safe.js".to_owned(),
+            added_lines: vec!["const a = \"ev\\\\".to_owned(), "al(x)\";".to_owned()],
+            removed_lines: Vec::new(),
+            is_binary: false,
+            is_rename: false,
+        };
+        assert_eq!(classify_file(&escaped_slash).risk, RiskTier::Medium);
     }
 
     #[test]

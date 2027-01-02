@@ -305,11 +305,25 @@ enum TableState {
     Body,
 }
 
+/// Strip an optional UTF-8 BOM and reject lone `\r` line endings.
+pub(crate) fn preprocess_markdown_input(contents: &str) -> Result<&str, String> {
+    let stripped = contents.strip_prefix('\u{FEFF}').unwrap_or(contents);
+    let bytes = stripped.as_bytes();
+    for (idx, &b) in bytes.iter().enumerate() {
+        if b == b'\r' && bytes.get(idx + 1) != Some(&b'\n') {
+            return Err("unsupported lone carriage return (CR) line ending".to_owned());
+        }
+    }
+    Ok(stripped)
+}
+
 /// Parse fact entries and isolate unverified/draft/estimate/todo/etc. entries.
 pub fn parse_fact_sheet(contents: &str) -> Result<FactSheet, String> {
+    let contents = preprocess_markdown_input(contents)?;
     let mut entries: Vec<FactEntry> = Vec::new();
     let mut seen_ids = BTreeSet::new();
     let mut fence = FenceState::default();
+    let mut fence_start_line: Option<usize> = None;
     let mut comment_start_line: Option<usize> = None;
     let mut active_fact: Option<(usize, usize)> = None;
     let mut saw_blank = false;
@@ -320,7 +334,9 @@ pub fn parse_fact_sheet(contents: &str) -> Result<FactSheet, String> {
     for (idx, raw_line) in contents.lines().enumerate() {
         let line_no = idx + 1;
         if fence.is_open() {
-            fence.step(raw_line);
+            if fence.step(raw_line) {
+                fence_start_line = None;
+            }
             continue;
         }
         let was_in_comment = comment_start_line.is_some();
@@ -331,6 +347,7 @@ pub fn parse_fact_sheet(contents: &str) -> Result<FactSheet, String> {
             continue;
         }
         if fence.step(&cleaned_line) {
+            fence_start_line = Some(line_no);
             table_state = TableState::None;
             table_rejected = None;
             continue;
@@ -437,6 +454,9 @@ pub fn parse_fact_sheet(contents: &str) -> Result<FactSheet, String> {
         }
     }
 
+    if let Some(line) = fence_start_line {
+        return Err(format!("unclosed code fence starting on line {line}"));
+    }
     if let Some(line) = comment_start_line {
         return Err(format!("unclosed HTML comment starting on line {line}"));
     }
@@ -576,10 +596,13 @@ fn find_rejected_marker(text: &str) -> Option<&'static str> {
             cleaned.extend(ch.to_lowercase());
         }
     }
+    let mut parts = Vec::new();
+    let mut combined = String::new();
     for token in cleaned.split(|c: char| !c.is_alphanumeric() && c != '-') {
-        let parts: Vec<&str> = token.split('-').filter(|p| !p.is_empty()).collect();
+        parts.clear();
+        parts.extend(token.split('-').filter(|p| !p.is_empty()));
         for start in 0..parts.len() {
-            let mut combined = String::new();
+            combined.clear();
             let max_end = parts.len().min(start + 12);
             for part in &parts[start..max_end] {
                 combined.push_str(part);
@@ -613,18 +636,26 @@ pub fn parse_platform_limits(
     if !today.is_valid() {
         return Err(format!("invalid reference date: {today}"));
     }
+    let contents = preprocess_markdown_input(contents)?;
     let cutoff = today.twelve_months_prior();
     let mut parsed = PlatformLimits {
         limits: BTreeMap::new(),
         stale_warnings: Vec::new(),
     };
     let mut fence = FenceState::default();
+    let mut fence_start_line: Option<usize> = None;
     let mut columns: Option<[usize; 4]> = None;
 
     for (idx, raw_line) in contents.lines().enumerate() {
         let line_no = idx + 1;
         let trimmed = raw_line.trim();
-        if fence.step(raw_line) || fence.is_open() || !trimmed.starts_with('|') {
+        let toggled = fence.step(raw_line);
+        if toggled {
+            fence_start_line = if fence.is_open() { Some(line_no) } else { None };
+            columns = None;
+            continue;
+        }
+        if fence.is_open() || !trimmed.starts_with('|') {
             columns = None;
             continue;
         }
@@ -661,6 +692,9 @@ pub fn parse_platform_limits(
         parsed.limits.insert(limit.platform.clone(), limit);
     }
 
+    if let Some(line) = fence_start_line {
+        return Err(format!("unclosed code fence starting on line {line}"));
+    }
     if parsed.limits.is_empty() {
         return Err("no verified platform limits found".to_owned());
     }
@@ -1187,5 +1221,30 @@ mod tests {
         let empty_hd_sheet = parse_fact_sheet(empty_hd).expect("empty ATX heading parses");
         assert_eq!(empty_hd_sheet.facts.keys().collect::<Vec<_>>(), vec!["F2"]);
         assert_eq!(empty_hd_sheet.rejected[0].id, "F1");
+
+        let bom_facts = parse_fact_sheet("\u{feff}## Draft\nF1: hidden\n## Live\nF2: 14s\n")
+            .expect("BOM stripped in facts");
+        assert_eq!(bom_facts.facts.keys().collect::<Vec<_>>(), vec!["F2"]);
+        assert_eq!(bom_facts.rejected[0].id, "F1");
+        assert!(parse_fact_sheet("F1: 10\rF2: unverified\r").is_err());
+        assert!(parse_fact_sheet("F1: 10\n```\nunclosed\nF2: 20\n").is_err());
+
+        let today = CalendarDate::parse_iso("2027-01-02").expect("valid date");
+        let bom_limits = parse_platform_limits(
+            "\u{feff}| Platform | Max Chars | Verified Date | Source URL |\n| --- | --- | --- | --- |\n| x | 280 | 2026-12-01 | https://developer.x.com/limits |\n",
+            today,
+        )
+        .expect("BOM stripped in limits");
+        assert!(bom_limits.limits.contains_key("x"));
+        assert!(parse_platform_limits(
+            "| x | 280 | 2026-12-01 | https://developer.x.com/limits |\r| y | 300 | 2026-12-01 | https://example.com/y |\r",
+            today,
+        )
+        .is_err());
+        assert!(parse_platform_limits(
+            "| x | 280 | 2026-12-01 | https://developer.x.com/limits |\n```\nunclosed\n",
+            today,
+        )
+        .is_err());
     }
 }

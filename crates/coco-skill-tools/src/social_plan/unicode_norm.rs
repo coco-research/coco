@@ -114,10 +114,11 @@ pub fn find_mixed_script_words(text: &str) -> Vec<MixedScriptWord> {
     for ch in cleaned.chars() {
         if ch.is_alphanumeric() {
             current.push(ch);
-            if ch.is_alphabetic() && !is_combining_mark(ch) && ch != '\u{30FC}' {
-                let script = alphabetic_script(ch);
-                if !scripts.contains(&script) {
-                    scripts.push(script);
+            if ch.is_alphabetic() && !is_combining_mark(ch) {
+                if let Some(script) = alphabetic_script(ch) {
+                    if !scripts.contains(&script) {
+                        scripts.push(script);
+                    }
                 }
             }
         } else if !current.is_empty() && is_combining_mark(ch) {
@@ -245,42 +246,74 @@ fn is_combining_mark(ch: char) -> bool {
     )
 }
 
-fn alphabetic_script(ch: char) -> Script {
+fn alphabetic_script(ch: char) -> Option<Script> {
     match ch as u32 {
+        // Common and Inherited modifier/neutral letters are ignored for mixed-script detection.
+        0x00B5
+        | 0x02B9..=0x02DF
+        | 0x02E5..=0x02FF
+        | 0x0374
+        | 0x0640
+        | 0x2E2F
+        | 0x3031..=0x3035
+        | 0x3099..=0x309C
+        | 0x30FC
+        | 0xA717..=0xA71F
+        | 0xA788
+        | 0xFF70
+        | 0xFF9E..=0xFF9F => None,
         0x0041..=0x007A
-        | 0x00C0..=0x02AF
+        | 0x00AA
+        | 0x00BA
+        | 0x00C0..=0x02B8
+        | 0x02E0..=0x02E4
         | 0x1D00..=0x1DBF
         | 0x1E00..=0x1EFF
+        | 0x2071
+        | 0x207F
+        | 0x2090..=0x209C
+        | 0x212A..=0x212B
+        | 0x2132
+        | 0x214E
+        | 0x2160..=0x2188
         | 0x2C60..=0x2C7F
         | 0xA720..=0xA7FF
         | 0xAB30..=0xAB6F
         | 0xFB00..=0xFB06
         | 0x10780..=0x107BF
-        | 0x1DF00..=0x1DFFF => Script::Latin,
-        0x0400..=0x052F | 0x1C80..=0x1C8F | 0x2DE0..=0x2DFF | 0xA640..=0xA69F => Script::Cyrillic,
-        0x0370..=0x03FF | 0x1F00..=0x1FFF => Script::Greek,
-        0x0530..=0x058F => Script::Armenian,
-        0x0590..=0x05FF => Script::Hebrew,
+        | 0x1DF00..=0x1DFFF => Some(Script::Latin),
+        0x0400..=0x052F | 0x1C80..=0x1C8F | 0x2DE0..=0x2DFF | 0xA640..=0xA69F => {
+            Some(Script::Cyrillic)
+        }
+        0x03E2..=0x03EF | 0x2C80..=0x2CFF => Some(Script::Coptic),
+        0x0370..=0x03FF | 0x1F00..=0x1FFF | 0x2126 => Some(Script::Greek),
+        0x0530..=0x058F => Some(Script::Armenian),
+        0x0590..=0x05FF => Some(Script::Hebrew),
         0x0600..=0x06FF | 0x0750..=0x077F | 0x0870..=0x08FF | 0xFB50..=0xFDFF | 0xFE70..=0xFEFF => {
-            Script::Arabic
+            Some(Script::Arabic)
         }
-        0x10A0..=0x10FF | 0x1C90..=0x1CBF | 0x2D00..=0x2D2F => Script::Georgian,
-        0x13A0..=0x13FF | 0xAB70..=0xABBF => Script::Cherokee,
-        0x2C80..=0x2CFF => Script::Coptic,
-        0x2C00..=0x2C5F => Script::Glagolitic,
-        0x0E00..=0x0E7F => Script::Thai,
-        0x0E80..=0x0EFF => Script::Lao,
-        0x0900..=0x097F => Script::Devanagari,
-        0x0980..=0x09FF => Script::Bengali,
-        0x1100..=0x11FF | 0x3130..=0x318F | 0xA960..=0xA97F | 0xAC00..=0xD7AF => Script::Hangul,
-        0x3040..=0x309F => Script::Hiragana,
-        0x30A0..=0x30FF | 0x31F0..=0x31FF | 0xFF66..=0xFF9F => Script::Katakana,
-        0x3005 | 0x3400..=0x4DBF | 0x4E00..=0x9FFF | 0xF900..=0xFAFF | 0x20000..=0x2CEAF => {
-            Script::Han
+        0x10A0..=0x10FF | 0x1C90..=0x1CBF | 0x2D00..=0x2D2F => Some(Script::Georgian),
+        0x13A0..=0x13FF | 0xAB70..=0xABBF => Some(Script::Cherokee),
+        0x2C00..=0x2C5F => Some(Script::Glagolitic),
+        0x0E00..=0x0E7F => Some(Script::Thai),
+        0x0E80..=0x0EFF => Some(Script::Lao),
+        0x0900..=0x097F => Some(Script::Devanagari),
+        0x0980..=0x09FF => Some(Script::Bengali),
+        0x1100..=0x11FF | 0x3130..=0x318F | 0xA960..=0xA97F | 0xAC00..=0xD7AF => {
+            Some(Script::Hangul)
         }
-        0xFF21..=0xFF3A | 0xFF41..=0xFF5A => Script::FullwidthLatin,
-        0x1D400..=0x1D7FF => Script::MathStyled,
-        _ => Script::Other,
+        0x3040..=0x309F => Some(Script::Hiragana),
+        0x30A0..=0x30FF | 0x31F0..=0x31FF | 0xFF66..=0xFF9F => Some(Script::Katakana),
+        0x3005
+        | 0x3007
+        | 0x303B
+        | 0x3400..=0x4DBF
+        | 0x4E00..=0x9FFF
+        | 0xF900..=0xFAFF
+        | 0x20000..=0x2CEAF => Some(Script::Han),
+        0xFF21..=0xFF3A | 0xFF41..=0xFF5A => Some(Script::FullwidthLatin),
+        0x1D400..=0x1D7FF => Some(Script::MathStyled),
+        _ => Some(Script::Other),
     }
 }
 
@@ -366,5 +399,26 @@ mod tests {
         assert!(find_mixed_script_words("o\u{FB03}ce").is_empty());
         assert!(find_mixed_script_words("\u{3089}\u{30FC}\u{3081}\u{3093}").is_empty());
         assert_eq!(find_mixed_script_words("\u{3089}\u{30A2}").len(), 1);
+
+        // U1: honest Latin + Common/Inherited modifier letters must not false-fire.
+        for honest in [
+            "Hawai\u{02BB}i",
+            "10\u{00B5}s",
+            "n\u{00BA}",
+            "don\u{02BC}t",
+            "\u{212B}ngstrom",
+            "x\u{2071}",
+            "300\u{212A}",
+            "chapter\u{2163}",
+            "\u{4E8C}\u{3007}\u{4E8C}\u{56DB}",
+        ] {
+            assert!(
+                find_mixed_script_words(honest).is_empty(),
+                "false mixed-script hit on {honest:?}"
+            );
+        }
+        let k_omega = find_mixed_script_words("k\u{03A9}");
+        assert_eq!(k_omega.len(), 1);
+        assert_eq!(k_omega[0].scripts, vec![Script::Latin, Script::Greek]);
     }
 }

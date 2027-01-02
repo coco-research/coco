@@ -4,6 +4,21 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 ---
 
+## [2.11.0](https://github.com/coco-research/coco/compare/v2.10.2...v2.11.0) (2026-12-27)
+
+
+### Features
+
+* **skill-tools:** add publish-safety-check views and built-in detectors ([#731](https://github.com/coco-research/coco/issues/731)) ([ce9c222](https://github.com/coco-research/coco/commit/ce9c22279828161464650122cd1e0d1954e64fa6))
+
+
+### Bug Fixes
+
+* **codex:** paste every line of every rule into AGENTS.md ([#730](https://github.com/coco-research/coco/issues/730)) ([4562d94](https://github.com/coco-research/coco/commit/4562d9423fc5c53628c34e9ddebc306cdfca8781))
+* **dates:** enforce 12-month window for unindented recent_signal_12mo lists ([#722](https://github.com/coco-research/coco/issues/722)) ([0e4f6a1](https://github.com/coco-research/coco/commit/0e4f6a1c57bc48f98187c86b9874211226e534f7))
+* **vendor-check:** disable auto maintenance/gc and kill fetch process group on timeout ([#715](https://github.com/coco-research/coco/issues/715)) ([b1a7ffc](https://github.com/coco-research/coco/commit/b1a7ffc79c19e27f9d2a866ae49cb7518ffd08e6))
+* **zed:** install the rules and skills where Zed reads them ([#726](https://github.com/coco-research/coco/issues/726)) ([993d7cf](https://github.com/coco-research/coco/commit/993d7cf29679cad5443098dee57b561d816e96aa)), refs [#227](https://github.com/coco-research/coco/issues/227)
+
 ## [2.10.2](https://github.com/coco-research/coco/compare/v2.10.1...v2.10.2) (2026-12-26)
 
 

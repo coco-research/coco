@@ -182,35 +182,46 @@ pub fn git_env() -> Vec<(&'static str, OsString)> {
     kept.chain(fixed).collect()
 }
 
-/// Build a read-only, sanitized `git` command targeting `repo`.
-pub fn git_command(repo: &Path, args: &[&str]) -> Command {
+fn build_git_command(repo: &Path, attr_source: Option<&str>, args: &[&str]) -> Command {
     let mut cmd = Command::new("git");
     cmd.args([
         "--no-optional-locks",
         "--literal-pathspecs",
         "--no-replace-objects",
-        "-C",
-    ])
-    .arg(repo)
-    .args(["-c", "core.quotepath=false"])
-    .args(["-c", "core.attributesFile=/dev/null"])
-    .args(["-c", "diff.external="])
-    .args(["-c", "diff.textconv="])
-    .args(["-c", "diff.noprefix=false"])
-    .args(["-c", "diff.mnemonicPrefix=false"])
-    .args(["-c", "diff.renames=true"])
-    .args(["-c", "diff.suppressBlankEmpty=false"])
-    .args(["-c", "fetch.negotiationAlgorithm=noop"])
-    .args(["-c", "extensions.partialClone="])
-    .args(args)
-    .env_clear()
-    .envs(git_env());
+    ]);
+    if let Some(tree_oid) = attr_source {
+        cmd.arg(format!("--attr-source={tree_oid}"));
+    }
+    cmd.arg("-C")
+        .arg(repo)
+        .args(["-c", "core.quotepath=false"])
+        .args(["-c", "core.attributesFile=/dev/null"])
+        .args(["-c", "diff.external="])
+        .args(["-c", "diff.textconv="])
+        .args(["-c", "diff.noprefix=false"])
+        .args(["-c", "diff.mnemonicPrefix=false"])
+        .args(["-c", "diff.renames=true"])
+        .args(["-c", "diff.suppressBlankEmpty=false"])
+        .args(["-c", "fetch.negotiationAlgorithm=noop"])
+        .args(["-c", "extensions.partialClone="])
+        .args(args)
+        .env_clear()
+        .envs(git_env());
     cmd
 }
 
-/// Execute a read-only, sanitized `git` command and return its raw stdout bytes.
-pub fn run_git(repo: &Path, args: &[&str], input: Option<&[u8]>) -> Result<Vec<u8>, String> {
-    let mut cmd = git_command(repo, args);
+/// Build a read-only, sanitized `git` command targeting `repo`.
+pub fn git_command(repo: &Path, args: &[&str]) -> Command {
+    build_git_command(repo, None, args)
+}
+
+fn run_git_with_attr_source(
+    repo: &Path,
+    attr_source: Option<&str>,
+    args: &[&str],
+    input: Option<&[u8]>,
+) -> Result<Vec<u8>, String> {
+    let mut cmd = build_git_command(repo, attr_source, args);
     let si = input.map_or_else(Stdio::null, |_| Stdio::piped());
     cmd.stdin(si).stdout(Stdio::piped()).stderr(Stdio::piped());
     let mut child = cmd.spawn().map_err(|e| format!("spawn git: {e}"))?;
@@ -236,6 +247,58 @@ pub fn run_git(repo: &Path, args: &[&str], input: Option<&[u8]>) -> Result<Vec<u
         return Err(format!("git {} failed: {}", args.join(" "), err.trim()));
     }
     Ok(out.stdout)
+}
+
+/// Execute a read-only, sanitized `git` command and return its raw stdout bytes.
+pub fn run_git(repo: &Path, args: &[&str], input: Option<&[u8]>) -> Result<Vec<u8>, String> {
+    run_git_with_attr_source(repo, None, args, input)
+}
+
+fn parse_git_version(text: &str) -> Result<(u32, u32), String> {
+    let trimmed = text.trim();
+    let ver_token = trimmed
+        .strip_prefix("git version ")
+        .and_then(|rest| rest.split_whitespace().next())
+        .ok_or_else(|| format!("unparseable git --version output: {trimmed:?}"))?;
+    let mut parts = ver_token.split('.');
+    let major: u32 = parts
+        .next()
+        .and_then(|s| s.parse().ok())
+        .ok_or_else(|| format!("unparseable git major version in {ver_token:?}"))?;
+    let minor: u32 = parts
+        .next()
+        .and_then(|s| s.parse().ok())
+        .ok_or_else(|| format!("unparseable git minor version in {ver_token:?}"))?;
+    Ok((major, minor))
+}
+
+fn check_git_version_at_least(text: &str, min: (u32, u32)) -> Result<(), String> {
+    let got = parse_git_version(text)?;
+    if got < min {
+        return Err(format!(
+            "git >= {}.{} required for --attr-source isolation (found {}.{})",
+            min.0, min.1, got.0, got.1
+        ));
+    }
+    Ok(())
+}
+
+fn ensure_git_attr_source_supported(repo: &Path) -> Result<(), String> {
+    let raw = run_git(repo, &["--version"], None)?;
+    let text =
+        String::from_utf8(raw).map_err(|_| "non-UTF-8 output from git --version".to_owned())?;
+    check_git_version_at_least(&text, (2, 41))
+}
+
+fn empty_tree_oid(repo: &Path) -> Result<String, String> {
+    let raw = run_git(repo, &["hash-object", "-t", "tree", "--stdin"], Some(&[]))?;
+    let oid = String::from_utf8(raw)
+        .map_err(|_| "non-UTF-8 empty tree OID from git hash-object".to_owned())?
+        .trim()
+        .to_ascii_lowercase();
+    is_lower_hex(&oid, &[40, 64])
+        .then_some(oid)
+        .ok_or_else(|| "bad empty tree OID from git hash-object".to_owned())
 }
 
 fn strip_git_line_ending(s: &str) -> &str {
@@ -365,17 +428,17 @@ pub fn merge_base(repo: &Path, base_sha: &str, head_sha: &str) -> Result<String,
     git_sha(&root, &["merge-base", base_sha, head_sha], "merge-base")
 }
 
-fn git_diff_patch(repo: &Path, extra: &[&str]) -> Result<Vec<u8>, String> {
+fn git_diff_patch(repo: &Path, attr_source: &str, extra: &[&str]) -> Result<Vec<u8>, String> {
     let mut args = DIFF_COMMON.to_vec();
     args.extend_from_slice(&DIFF_PATCH_FLAGS);
     args.extend_from_slice(extra);
-    run_git(repo, &args, None)
+    run_git_with_attr_source(repo, Some(attr_source), &args, None)
 }
 
-fn git_diff_numstat(repo: &Path, range: &str) -> Result<Vec<u8>, String> {
+fn git_diff_numstat(repo: &Path, attr_source: &str, range: &str) -> Result<Vec<u8>, String> {
     let mut args = DIFF_COMMON.to_vec();
     args.extend_from_slice(&["--numstat", "-z", range]);
-    run_git(repo, &args, None)
+    run_git_with_attr_source(repo, Some(attr_source), &args, None)
 }
 
 /// Return raw `git diff --full-index` bytes for `base_sha...head_sha`.
@@ -383,8 +446,10 @@ pub fn diff_full_index(repo: &Path, base_sha: &str, head_sha: &str) -> Result<Ve
     validate_hex_oid(base_sha, "base_sha")?;
     validate_hex_oid(head_sha, "head_sha")?;
     let root = resolve_repo_root(repo)?;
+    ensure_git_attr_source_supported(&root)?;
     ensure_no_info_attributes(&root)?;
-    git_diff_patch(&root, &[&format!("{base_sha}...{head_sha}")])
+    let attr_source = empty_tree_oid(&root)?;
+    git_diff_patch(&root, &attr_source, &[&format!("{base_sha}...{head_sha}")])
 }
 
 /// Compute lowercase `git patch-id --stable` for `diff_bytes`, or empty if empty.
@@ -419,9 +484,14 @@ fn add_stat(total: &mut u64, s: &str) -> Result<(), String> {
 
 type DiffStats = (Vec<String>, u64, u64, BTreeMap<String, String>);
 
-fn collect_stats_and_hashes(repo: &Path, base: &str, head: &str) -> Result<DiffStats, String> {
+fn collect_stats_and_hashes(
+    repo: &Path,
+    attr_source: &str,
+    base: &str,
+    head: &str,
+) -> Result<DiffStats, String> {
     let range = format!("{base}...{head}");
-    let out = String::from_utf8(git_diff_numstat(repo, &range)?)
+    let out = String::from_utf8(git_diff_numstat(repo, attr_source, &range)?)
         .map_err(|_| "unsupported non-UTF-8 path in git diff --numstat -z")?;
     let (mut files, mut seen, mut recs) = (Vec::new(), BTreeSet::new(), Vec::new());
     let (mut adds, mut dels, mut i) = (0u64, 0u64, 0usize);
@@ -458,7 +528,7 @@ fn collect_stats_and_hashes(repo: &Path, base: &str, head: &str) -> Result<DiffS
     for paths in recs {
         let mut extra = vec![range.as_str(), "--"];
         extra.extend(paths.iter().map(String::as_str));
-        let digest = sha256_hex(&git_diff_patch(repo, &extra)?);
+        let digest = sha256_hex(&git_diff_patch(repo, attr_source, &extra)?);
         for p in paths {
             grouped.entry(p).or_default().push(digest.clone());
         }
@@ -476,13 +546,15 @@ fn collect_stats_and_hashes(repo: &Path, base: &str, head: &str) -> Result<DiffS
 /// Compute a `ReviewPin` for `base_ref...head_ref` inside `repo`.
 pub fn compute_pin(repo: &Path, base_ref: &str, head_ref: &str) -> Result<ReviewPin, String> {
     let root = resolve_repo_root(repo)?;
+    ensure_git_attr_source_supported(&root)?;
     ensure_no_info_attributes(&root)?;
+    let attr_source = empty_tree_oid(&root)?;
     let base_sha = rev_parse_commit(&root, base_ref)?;
     let head_sha = rev_parse_commit(&root, head_ref)?;
     let merge_base_sha = git_sha(&root, &["merge-base", &base_sha, &head_sha], "merge-base")?;
-    let diff = git_diff_patch(&root, &[&format!("{base_sha}...{head_sha}")])?;
+    let diff = git_diff_patch(&root, &attr_source, &[&format!("{base_sha}...{head_sha}")])?;
     let (files, additions, deletions, file_sha256) =
-        collect_stats_and_hashes(&root, &base_sha, &head_sha)?;
+        collect_stats_and_hashes(&root, &attr_source, &base_sha, &head_sha)?;
     Ok(ReviewPin {
         base_ref: base_ref.to_owned(),
         base_sha,
@@ -1122,5 +1194,44 @@ mod tests {
         assert!(parse_git_dir_pair(".git\n.git\n").is_ok());
         assert!(parse_git_dir_pair(".git\n/tmp/bad\nline\n").is_err());
         assert!(parse_git_dir_pair(".git\n\n").is_err());
+    }
+
+    #[test]
+    fn compute_pin_ignores_loose_worktree_gitattributes() {
+        let td = TempDir::new("loose-attrs");
+        let before = "def outer_header():\n    pass\n\nfn alpha() {\n    let a = 1;\n    let b = 2;\n    let c = 3;\n    let x = 1;\n}\n";
+        let after = "def outer_header():\n    pass\n\nfn alpha() {\n    let a = 1;\n    let b = 2;\n    let c = 3;\n    let x = 2;\n}\n";
+        make_branch_with_edit(&td.0, "src/sample.rs", before, after);
+        let clean_pin = compute_pin(&td.0, "main", "HEAD").unwrap();
+        let clean_diff = diff_full_index(&td.0, &clean_pin.base_sha, &clean_pin.head_sha).unwrap();
+        assert_eq!(clean_pin.additions, 1);
+        assert_eq!(clean_pin.deletions, 1);
+
+        let attrs_path = td.0.join(".gitattributes");
+        fs::write(&attrs_path, "*.rs binary\n").unwrap();
+        let bin_pin = compute_pin(&td.0, "main", "HEAD").unwrap();
+        let bin_diff = diff_full_index(&td.0, &clean_pin.base_sha, &clean_pin.head_sha).unwrap();
+        assert_eq!(bin_pin, clean_pin);
+        assert_eq!(bin_pin.additions, 1);
+        assert_eq!(bin_pin.deletions, 1);
+        assert_eq!(bin_diff, clean_diff);
+
+        fs::write(&attrs_path, "*.rs diff=python\n").unwrap();
+        let drv_pin = compute_pin(&td.0, "main", "HEAD").unwrap();
+        let drv_diff = diff_full_index(&td.0, &clean_pin.base_sha, &clean_pin.head_sha).unwrap();
+        assert_eq!(drv_pin, clean_pin);
+        assert_eq!(drv_pin.additions, 1);
+        assert_eq!(drv_pin.deletions, 1);
+        assert_eq!(drv_diff, clean_diff);
+
+        assert!(check_git_version_at_least("git version 2.40.9\n", (2, 41)).is_err());
+        assert!(
+            check_git_version_at_least("git version 2.39.5 (Apple Git-154)\n", (2, 41)).is_err()
+        );
+        assert!(check_git_version_at_least("garbage\n", (2, 41)).is_err());
+        assert!(check_git_version_at_least("git version 2.41.0\n", (2, 41)).is_ok());
+        assert!(check_git_version_at_least("git version 2.41.0.windows.1\n", (2, 41)).is_ok());
+        assert!(check_git_version_at_least("git version 2.98.0\n", (2, 41)).is_ok());
+        assert!(check_git_version_at_least("git version 3.0.0\n", (2, 41)).is_ok());
     }
 }

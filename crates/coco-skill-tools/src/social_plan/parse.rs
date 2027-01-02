@@ -1,6 +1,9 @@
 //! Bounded input reader, shared Markdown helpers, and parser for platform limits.
 #![forbid(unsafe_code)]
 
+pub use super::fact_markers::is_fact_id;
+pub use super::facts::{parse_fact_sheet, FactEntry, FactSheet};
+
 use std::collections::BTreeMap;
 use std::fmt;
 use std::fs::{self, OpenOptions};

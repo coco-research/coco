@@ -238,15 +238,47 @@ pub fn run_git(repo: &Path, args: &[&str], input: Option<&[u8]>) -> Result<Vec<u
     Ok(out.stdout)
 }
 
+fn strip_git_line_ending(s: &str) -> &str {
+    let without_lf = s.strip_suffix('\n').unwrap_or(s);
+    #[cfg(windows)]
+    {
+        without_lf.strip_suffix('\r').unwrap_or(without_lf)
+    }
+    #[cfg(not(windows))]
+    {
+        without_lf
+    }
+}
+
 fn resolve_repo_root(repo: &Path) -> Result<PathBuf, String> {
+    let bare_raw = run_git(repo, &["rev-parse", "--is-bare-repository"], None)?;
+    if bare_raw == b"true\n" || bare_raw == b"true\r\n" {
+        return Ok(repo.to_path_buf());
+    }
     let raw = run_git(repo, &["rev-parse", "--show-toplevel"], None)?;
     let text = String::from_utf8(raw)
         .map_err(|_| "non-UTF-8 path from git rev-parse --show-toplevel".to_owned())?;
-    let root = text.trim_end_matches(['\r', '\n']);
+    let root = strip_git_line_ending(&text);
     if root.is_empty() {
         return Err("git rev-parse --show-toplevel returned empty path".to_owned());
     }
     Ok(PathBuf::from(root))
+}
+
+fn parse_git_dir_pair(text: &str) -> Result<BTreeSet<&str>, String> {
+    let mut paths = text.split_terminator('\n');
+    let (Some(git_dir), Some(common_dir), None) = (paths.next(), paths.next(), paths.next()) else {
+        return Err("ambiguous git rev-parse --git-dir output".to_owned());
+    };
+    #[cfg(windows)]
+    let (git_dir, common_dir) = (
+        git_dir.strip_suffix('\r').unwrap_or(git_dir),
+        common_dir.strip_suffix('\r').unwrap_or(common_dir),
+    );
+    if git_dir.is_empty() || common_dir.is_empty() {
+        return Err("git rev-parse returned an empty directory path".to_owned());
+    }
+    Ok(BTreeSet::from([git_dir, common_dir]))
 }
 
 fn check_no_info_attributes(repo_root: &Path, dir_raw: &str) -> Result<(), String> {
@@ -278,16 +310,7 @@ fn ensure_no_info_attributes(repo_root: &Path) -> Result<(), String> {
     )?;
     let text = String::from_utf8(raw)
         .map_err(|_| "non-UTF-8 path from git rev-parse --git-dir".to_owned())?;
-    let mut dirs = BTreeSet::new();
-    for line in text.lines() {
-        let trimmed = line.trim_end_matches('\r');
-        if !trimmed.is_empty() {
-            dirs.insert(trimmed);
-        }
-    }
-    if dirs.is_empty() {
-        return Err("git rev-parse --git-dir returned empty output".to_owned());
-    }
+    let dirs = parse_git_dir_pair(&text)?;
     for dir in dirs {
         check_no_info_attributes(repo_root, dir)?;
     }
@@ -1070,5 +1093,34 @@ mod tests {
             let sym_err = compute_pin(&td.0, "main", "HEAD").unwrap_err();
             assert!(sym_err.contains(".git/info/attributes"), "got: {sym_err}");
         }
+    }
+
+    #[test]
+    fn compute_pin_supports_bare_repo_and_strict_git_dir_parsing() {
+        let td = TempDir::new("bare-repo");
+        let src = td.0.join("src");
+        let bare = td.0.join("repo.git");
+        fs::create_dir_all(&src).unwrap();
+        make_branch_with_edit(&src, "sub/file.txt", "before\n", "after\n");
+        let src_pin = compute_pin(&src, "main", "feat").unwrap();
+
+        let status = Command::new("git")
+            .args([
+                "clone",
+                "--bare",
+                src.to_str().unwrap(),
+                bare.to_str().unwrap(),
+            ])
+            .status()
+            .unwrap();
+        assert!(status.success());
+
+        let bare_pin = compute_pin(&bare, "main", "feat").unwrap();
+        assert_eq!(bare_pin, src_pin);
+
+        assert_eq!(strip_git_line_ending("/tmp/repo\n\n"), "/tmp/repo\n");
+        assert!(parse_git_dir_pair(".git\n.git\n").is_ok());
+        assert!(parse_git_dir_pair(".git\n/tmp/bad\nline\n").is_err());
+        assert!(parse_git_dir_pair(".git\n\n").is_err());
     }
 }

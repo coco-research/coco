@@ -3,6 +3,7 @@
 
 pub mod publish_safety_check;
 pub mod run_budget;
+pub mod shell_patterns;
 pub mod skill_scan;
 pub mod wcag_contrast;
 

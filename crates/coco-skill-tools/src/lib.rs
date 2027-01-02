@@ -3,6 +3,7 @@
 
 pub mod publish_safety_check;
 pub mod run_budget;
+pub mod trigger_eval;
 pub mod wcag_contrast;
 
 const USAGE: &str = "\

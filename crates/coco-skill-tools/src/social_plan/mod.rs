@@ -5,5 +5,7 @@ pub mod fact_markers;
 pub mod fact_state;
 pub mod facts;
 pub mod gap_scan;
+pub mod numeric_value;
 pub mod parse;
 pub mod plan_parse;
+pub mod unicode_norm;

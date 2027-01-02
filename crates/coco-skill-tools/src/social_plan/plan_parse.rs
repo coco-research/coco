@@ -207,6 +207,28 @@ pub fn parse_social_plan(contents: &str) -> Result<SocialPlan, String> {
         }
 
         if !saw_post {
+            if !fence.is_open() && !is_fence_edge && !is_indented_code(raw_line) {
+                if let Some((key, _)) = parse_metadata_key_val(trimmed) {
+                    let canonical = match key.as_str() {
+                        "platform" => Some("platform"),
+                        "sources" | "source" | "facts" => Some("sources"),
+                        "no_claim" => Some("no_claim"),
+                        _ => None,
+                    };
+                    if let Some(canon) = canonical {
+                        let wrapped_gap = canon == "sources"
+                            && key == "source"
+                            && preamble
+                                .as_ref()
+                                .is_some_and(|(_, lines)| body_ends_with_unclosed_needs(lines));
+                        if !wrapped_gap {
+                            return Err(format!(
+                                "metadata '{canon}' before the first post heading on line {line_no}, expected '## Post 1'"
+                            ));
+                        }
+                    }
+                }
+            }
             if let Some((_, lines)) = preamble.as_mut() {
                 lines.push(raw_line.to_owned());
             } else if !trimmed.is_empty() {
@@ -458,15 +480,15 @@ fn flush_post(
         }
     }
 
-    let part_title = post.part_title.clone();
+    let part_title = std::mem::take(&mut post.part_title);
     post.entry
         .needs_source_gaps
         .extend(extract_needs_source_gaps(&part_title));
     extract_inline_citations(&part_title, &mut post);
+    post.entry
+        .needs_source_gaps
+        .extend(extract_needs_source_gaps(&body));
     for region in unfenced_regions(&body) {
-        post.entry
-            .needs_source_gaps
-            .extend(extract_needs_source_gaps(&region));
         extract_inline_citations(&region, &mut post);
     }
 
@@ -769,7 +791,7 @@ After fence. [F1]
 
     #[test]
     fn r2_gaps_in_body_and_title_and_linear_citation_dedup() {
-        let doc = "## Post 1: 30% [NEEDS SOURCE: title gap]\nPlatform: x\nSources: F1\n\nCuts 30% [NEEDS SOURCE: where from?\nAlso [NEEDS SOURCE].\nSpaces [NEEDS  SOURCE: two] [needs source : lower] [**NEEDS SOURCE:** bold]\nBroken [NEEDS\nSOURCE: wrapped]\n```\n[NEEDS SOURCE: ignored in code]\n```\n";
+        let doc = "## Post 1: 30% [NEEDS SOURCE: title gap]\nPlatform: x\nSources: F1\n\nCuts 30% [NEEDS SOURCE: where from?\nAlso [NEEDS SOURCE].\nSpaces [NEEDS  SOURCE: two] [needs source : lower] [**NEEDS SOURCE:** bold]\nBroken [NEEDS\nSOURCE: wrapped]\n```\n[NEEDS SOURCE: inside backticks] [F9]\n```\n~~~\n[NEEDS SOURCE: inside tildes] [F8]\n~~~\n";
         let plan = parse_social_plan(doc).expect("gaps parse");
         assert_eq!(
             plan.posts[0].needs_source_gaps,
@@ -781,8 +803,12 @@ After fence. [F1]
                 "lower",
                 "bold",
                 "wrapped",
+                "inside backticks",
+                "inside tildes",
             ]
         );
+        // Citations inside code fences stay uncounted even though gaps inside fences are counted.
+        assert_eq!(plan.posts[0].cited_fact_ids, vec!["F1"]);
 
         let ids: Vec<String> = (1..=5_000).map(|num| format!("F{num}")).collect();
         let sources_line = format!("Sources: {}, F1, F5000", ids.join(", "));
@@ -843,6 +869,20 @@ After fence. [F1]
         assert!(parse_social_plan(lone_cr)
             .unwrap_err()
             .contains("carriage return"));
+
+        // Y1: metadata lines in preamble reject hidden first posts before '## Post 1'.
+        for hidden_first in [
+            "## Post1: cuts 50%\nPlatform: x\n\nBody.\n\n## Post 2\nPlatform: x\nSources: F1\n\nOk [F1]\n",
+            "# Post 1: cuts 50%\nPlatform: x\n\nBody.\n\n## Post 2\nPlatform: x\nSources: F1\n\nOk [F1]\n",
+            "**Post 1**\nPlatform: x\n\nBody.\n\n## Post 2\nPlatform: x\nSources: F1\n\nOk [F1]\n",
+            "## Tweet 1\nPlatform: x\n\nBody.\n\n## Post 2\nPlatform: x\nSources: F1\n\nOk [F1]\n",
+        ] {
+            let err = parse_social_plan(hidden_first).unwrap_err();
+            assert!(
+                err.contains("metadata 'platform' before the first post heading on line 2"),
+                "{err}"
+            );
+        }
     }
 
     #[test]

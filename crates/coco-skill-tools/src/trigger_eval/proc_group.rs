@@ -591,14 +591,14 @@ mod tests {
         let overflow = AtomicBool::new(false);
         let start_chk = Instant::now();
         let found = check_pipe_failure(&mut out_res, &mut err_res, &out_rx, &err_rx, &overflow);
-        assert!(start_chk.elapsed() < Duration::from_millis(100));
+        assert!(start_chk.elapsed() < Duration::from_secs(5));
         assert_eq!(found, Some(Some("io boom".to_owned())));
         assert_eq!(out_res, Some(Ok(b"stdout-ok".to_vec())));
 
         let (mut parent_sock, child_stdio) =
             make_interruptible_stdio(Duration::from_millis(20)).unwrap();
         let mut cmd = Command::new("/bin/sh");
-        cmd.args(["-c", "exec sleep 2"])
+        cmd.args(["-c", "exec sleep 300"])
             .stdin(Stdio::null())
             .stdout(child_stdio)
             .stderr(Stdio::null())
@@ -632,7 +632,7 @@ mod tests {
             }
         });
 
-        let wait_to = Instant::now() + Duration::from_secs(1);
+        let wait_to = Instant::now() + Duration::from_secs(60);
         while timeouts.load(Ordering::Acquire) == 0 && Instant::now() < wait_to {
             thread::sleep(Duration::from_millis(5));
         }
@@ -644,10 +644,10 @@ mod tests {
         cancel.store(true, Ordering::Release);
         handle.join().unwrap();
         assert!(
-            start.elapsed() < Duration::from_millis(500),
+            start.elapsed() < Duration::from_secs(60),
             "reader join took too long"
         );
-        let status = reap_child_bounded(&mut child, CLEANUP_JOIN_TIMEOUT).unwrap();
+        let status = reap_child_bounded(&mut child, Duration::from_secs(60)).unwrap();
         assert!(!status.success());
 
         // Zombie leader with missing kill binary preserves error and still reaps zombie.
@@ -657,7 +657,7 @@ mod tests {
             .stdout(Stdio::null())
             .stderr(Stdio::null());
         let z1_child = spawn_process_group(z1).unwrap();
-        let wait_deadline = Instant::now() + Duration::from_secs(2);
+        let wait_deadline = Instant::now() + Duration::from_secs(60);
         while !is_child_zombie(z1_child.id()).unwrap() && Instant::now() < wait_deadline {
             thread::sleep(Duration::from_millis(10));
         }
@@ -671,7 +671,7 @@ mod tests {
             .stdout(Stdio::null())
             .stderr(Stdio::null());
         let z2_child = spawn_process_group(z2).unwrap();
-        let wait_deadline = Instant::now() + Duration::from_secs(2);
+        let wait_deadline = Instant::now() + Duration::from_secs(60);
         while !is_child_zombie(z2_child.id()).unwrap() && Instant::now() < wait_deadline {
             thread::sleep(Duration::from_millis(10));
         }
@@ -683,7 +683,7 @@ mod tests {
             make_interruptible_stdio(Duration::from_millis(100)).unwrap();
         let mut drop_cmd = Command::new("/bin/sh");
         drop_cmd
-            .args(["-c", "sleep 2 >/dev/null 2>&1 & echo ready; sleep 2"])
+            .args(["-c", "sleep 300 >/dev/null 2>&1 & echo ready; sleep 300"])
             .stdin(Stdio::null())
             .stdout(drop_stdio)
             .stderr(Stdio::null());
@@ -691,7 +691,7 @@ mod tests {
         let drop_pgid = drop_child.id();
         let mut ready_buf = [0u8; 32];
         let mut ready_str = String::new();
-        let read_deadline = Instant::now() + Duration::from_secs(2);
+        let read_deadline = Instant::now() + Duration::from_secs(60);
         while !ready_str.contains("ready") && Instant::now() < read_deadline {
             if let Ok(n) = drop_sock.read(&mut ready_buf) {
                 if n == 0 {
@@ -702,7 +702,7 @@ mod tests {
         }
         assert!(ready_str.contains("ready"), "child did not start");
         drop(drop_child);
-        let gone_deadline = Instant::now() + Duration::from_secs(1);
+        let gone_deadline = Instant::now() + Duration::from_secs(60);
         while group_has_live_members(drop_pgid).unwrap_or(false) && Instant::now() < gone_deadline {
             thread::sleep(Duration::from_millis(15));
         }

@@ -1,0 +1,45 @@
+name: Thank Contributor
+
+on:
+  pull_request_target:
+    types: [closed]
+
+permissions:
+  contents: read
+
+jobs:
+  thank-contributor:
+    if: >-
+      github.event.pull_request.merged == true &&
+      github.event.pull_request.user.type == 'User' &&
+      !contains(fromJSON('["coco-research","cococyracto"]'), github.event.pull_request.user.login)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+    steps:
+      - name: Post contributor thank-you comment
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          NUM_RE='^[0-9]+$'
+          AUTHOR_RE='^[A-Za-z0-9]([A-Za-z0-9-]{0,37}[A-Za-z0-9])?$'
+          REPO_RE='^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$'
+          [[ "$PR_NUMBER" =~ $NUM_RE ]] || { echo "Invalid PR_NUMBER" >&2; exit 1; }
+          [[ "$PR_AUTHOR" =~ $AUTHOR_RE ]] || { echo "Invalid PR_AUTHOR" >&2; exit 1; }
+          [[ "$GH_REPO" =~ $REPO_RE ]] || { echo "Invalid GH_REPO" >&2; exit 1; }
+          MARKER='<!-- coco-contributor-thank-you -->'
+          EXISTING=$(gh api --paginate "repos/${GH_REPO}/issues/${PR_NUMBER}/comments" --jq '.[].body')
+          case "$EXISTING" in
+            *"$MARKER"*)
+              echo "Thank-you comment already exists on PR #${PR_NUMBER}; skipping."
+              exit 0
+              ;;
+          esac
+          BODY="${MARKER}
+          Thanks for contributing, @${PR_AUTHOR}! Your pull request has been merged."
+          gh api --method POST "repos/${GH_REPO}/issues/${PR_NUMBER}/comments" -f "body=${BODY}" >/dev/null

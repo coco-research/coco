@@ -2,6 +2,7 @@
 #![forbid(unsafe_code)]
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::fmt::Write as _;
 use std::fs::{self, File};
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -17,6 +18,9 @@ pub const MIN_CHECKABLE_CRITERIA: usize = 3;
 pub const NEEDS_INPUT_PROMPT: &str = "[NEEDS INPUT: what is this agent's task?]";
 
 const USAGE: &str = "usage: coco-skill-tools lint-exit-criteria <path-or-dir> [--json]";
+const BLANK_OR_GENERIC_REASON: &str = "blank or generic agent definition";
+const HIDDEN_UNICODE_REASON: &str = "contains hidden invisible or bidi Unicode characters";
+const INVALID_UTF8_REASON: &str = "file is not valid UTF-8";
 const MAX_AGENT_FILE_BYTES: usize = MAX_CLI_JSON_BYTES;
 const MAX_WALK_DEPTH: usize = 64;
 /// Reserve 1 byte for the trailing newline written by `println!` in `main.rs`.
@@ -175,6 +179,11 @@ struct MarkdownTarget {
     disk_path: PathBuf,
 }
 
+struct LoadedMarkdown {
+    content: String,
+    invalid_utf8: bool,
+}
+
 /// Execute the `lint-exit-criteria` subcommand against CLI `args`.
 pub fn run_cli(args: &[String]) -> CliOutput {
     let parsed = match parse_args(args) {
@@ -218,8 +227,9 @@ fn parse_args(args: &[String]) -> Result<ParsedArgs, String> {
             }
             "--json" => json = true,
             flag if flag.starts_with('-') => {
+                let safe_flag = escape_display_text(flag);
                 return Err(format!(
-                    "unknown flag for lint-exit-criteria: {flag}\n{USAGE}"
+                    "unknown flag for lint-exit-criteria: {safe_flag}\n{USAGE}"
                 ));
             }
             value => {
@@ -252,8 +262,9 @@ pub fn lint_path(target: &Path) -> Result<LintReport, String> {
     let mut failed_files = 0usize;
 
     for entry in targets {
-        let content = read_bounded_markdown_file(&entry.disk_path, &entry.display_path)?;
-        let file_report = lint_markdown(entry.display_path, &content);
+        let loaded = read_bounded_markdown_file(&entry.disk_path, &entry.display_path)?;
+        let file_report =
+            lint_markdown_with_flags(entry.display_path, &loaded.content, loaded.invalid_utf8);
         if file_report.status == "PASS" {
             passed_files += 1;
         } else {
@@ -274,15 +285,16 @@ pub fn lint_path(target: &Path) -> Result<LintReport, String> {
 
 fn collect_markdown_files(target: &Path) -> Result<Vec<MarkdownTarget>, String> {
     let display = target.to_string_lossy();
+    let safe_display = escape_display_text(&display);
     let metadata = fs::symlink_metadata(target)
-        .map_err(|error| format!("failed to inspect {display}: {error}"))?;
+        .map_err(|error| format!("failed to inspect {safe_display}: {error}"))?;
     if metadata.file_type().is_symlink() {
-        return Err(format!("refusing to follow symlink: {display}"));
+        return Err(format!("refusing to follow symlink: {safe_display}"));
     }
 
     if metadata.is_file() {
         if !is_markdown_path(target) {
-            return Err(format!("expected a .md file or directory: {display}"));
+            return Err(format!("expected a .md file or directory: {safe_display}"));
         }
         return Ok(vec![MarkdownTarget {
             display_path: display.into_owned(),
@@ -292,18 +304,18 @@ fn collect_markdown_files(target: &Path) -> Result<Vec<MarkdownTarget>, String> 
 
     if !metadata.is_dir() {
         return Err(format!(
-            "target is neither a regular file nor a directory: {display}"
+            "target is neither a regular file nor a directory: {safe_display}"
         ));
     }
 
     let canonical_root = fs::canonicalize(target)
-        .map_err(|error| format!("failed to resolve directory {display}: {error}"))?;
+        .map_err(|error| format!("failed to resolve directory {safe_display}: {error}"))?;
     let mut collected = Vec::new();
     walk_directory(&canonical_root, target, String::new(), 0, &mut collected)?;
     collected.sort_by(|left, right| left.display_path.cmp(&right.display_path));
 
     if collected.is_empty() {
-        return Err(format!("no .md files found in {display}"));
+        return Err(format!("no .md files found in {safe_display}"));
     }
     Ok(collected)
 }
@@ -321,19 +333,13 @@ fn walk_directory(
         ));
     }
 
-    let read_dir = fs::read_dir(current_dir).map_err(|error| {
-        format!(
-            "failed to read directory {}: {error}",
-            current_dir.display()
-        )
-    })?;
+    let current_display = escape_display_text(&current_dir.to_string_lossy());
+    let read_dir = fs::read_dir(current_dir)
+        .map_err(|error| format!("failed to read directory {current_display}: {error}"))?;
     let mut entries = Vec::new();
     for item in read_dir {
         let entry = item.map_err(|error| {
-            format!(
-                "failed to read directory entry in {}: {error}",
-                current_dir.display()
-            )
+            format!("failed to read directory entry in {current_display}: {error}")
         })?;
         entries.push((entry.file_name(), entry.path()));
     }
@@ -346,18 +352,19 @@ fn walk_directory(
         } else {
             format!("{relative_prefix}/{segment}")
         };
+        let safe_relative = escape_display_text(&relative_path);
 
         let metadata = fs::symlink_metadata(&entry_path)
-            .map_err(|error| format!("failed to inspect {relative_path}: {error}"))?;
+            .map_err(|error| format!("failed to inspect {safe_relative}: {error}"))?;
         if metadata.file_type().is_symlink() {
-            return Err(format!("refusing to follow symlink: {relative_path}"));
+            return Err(format!("refusing to follow symlink: {safe_relative}"));
         }
 
         let canonical_entry = fs::canonicalize(&entry_path)
-            .map_err(|error| format!("failed to resolve {relative_path}: {error}"))?;
+            .map_err(|error| format!("failed to resolve {safe_relative}: {error}"))?;
         if !canonical_entry.starts_with(canonical_root) {
             return Err(format!(
-                "refusing to read path outside target directory: {relative_path}"
+                "refusing to read path outside target directory: {safe_relative}"
             ));
         }
 
@@ -386,37 +393,164 @@ fn is_markdown_path(path: &Path) -> bool {
         .is_some_and(|ext| ext.eq_ignore_ascii_case("md"))
 }
 
-fn read_bounded_markdown_file(path: &Path, display_path: &str) -> Result<String, String> {
-    let file =
-        File::open(path).map_err(|error| format!("failed to open {display_path}: {error}"))?;
+fn read_bounded_markdown_file(path: &Path, display_path: &str) -> Result<LoadedMarkdown, String> {
+    let safe_path = escape_display_text(display_path);
+    let file = File::open(path).map_err(|error| format!("failed to open {safe_path}: {error}"))?;
     let metadata = file
         .metadata()
-        .map_err(|error| format!("failed to inspect {display_path}: {error}"))?;
+        .map_err(|error| format!("failed to inspect {safe_path}: {error}"))?;
     if !metadata.is_file() {
-        return Err(format!("{display_path} is not a regular file"));
+        return Err(format!("{safe_path} is not a regular file"));
     }
 
     let max_read_bytes = (MAX_AGENT_FILE_BYTES as u64).saturating_add(1);
     let mut bytes = Vec::new();
     file.take(max_read_bytes)
         .read_to_end(&mut bytes)
-        .map_err(|error| format!("failed to read {display_path}: {error}"))?;
+        .map_err(|error| format!("failed to read {safe_path}: {error}"))?;
     if bytes.len() > MAX_AGENT_FILE_BYTES {
         return Err(format!(
-            "{display_path} exceeds maximum size of {MAX_AGENT_FILE_BYTES} bytes"
+            "{safe_path} exceeds maximum size of {MAX_AGENT_FILE_BYTES} bytes"
         ));
     }
-    String::from_utf8(bytes).map_err(|_| format!("{display_path} is not valid UTF-8"))
+    match String::from_utf8(bytes) {
+        Ok(content) => Ok(LoadedMarkdown {
+            content,
+            invalid_utf8: false,
+        }),
+        Err(error) => {
+            let lossy = String::from_utf8_lossy(error.as_bytes()).into_owned();
+            Ok(LoadedMarkdown {
+                content: lossy,
+                invalid_utf8: true,
+            })
+        }
+    }
+}
+
+fn is_terminal_control(ch: char) -> bool {
+    matches!(ch as u32, 0x00..=0x1F | 0x7F..=0x9F)
+}
+
+fn is_invisible_bidi_or_tag(ch: char) -> bool {
+    matches!(
+        ch as u32,
+        0x00AD
+            | 0x061C
+            | 0x180E
+            | 0x200B..=0x200F
+            | 0x202A..=0x202E
+            | 0x2060..=0x2069
+            | 0x3164
+            | 0xFEFF
+            | 0xE0000..=0xE007F
+            | 0xE0100..=0xE01EF
+    )
+}
+
+fn is_emoji_base_or_modifier(ch: char) -> bool {
+    matches!(
+        ch as u32,
+        0x203C
+            | 0x2049
+            | 0x2122
+            | 0x2139
+            | 0x2194..=0x2199
+            | 0x21A9..=0x21AA
+            | 0x231A..=0x231B
+            | 0x2328
+            | 0x23CF
+            | 0x23E9..=0x23F3
+            | 0x23F8..=0x23FA
+            | 0x24C2
+            | 0x25AA..=0x25AB
+            | 0x25B6
+            | 0x25C0
+            | 0x25FB..=0x25FE
+            | 0x2600..=0x27BF
+            | 0x2934..=0x2935
+            | 0x2B05..=0x2B07
+            | 0x2B1B..=0x2B1C
+            | 0x2B50
+            | 0x2B55
+            | 0x3030
+            | 0x303D
+            | 0x3297
+            | 0x3299
+            | 0x1F000..=0x1FAFF
+    )
+}
+
+fn escape_display_text(text: &str) -> String {
+    let mut escaped = String::with_capacity(text.len());
+    for ch in text.chars() {
+        if is_terminal_control(ch) || is_invisible_bidi_or_tag(ch) {
+            let _ = write!(&mut escaped, "<U+{:04X}>", ch as u32);
+        } else {
+            escaped.push(ch);
+        }
+    }
+    escaped
+}
+
+fn strip_hidden_unicode(content: &str) -> (String, bool) {
+    if !content.chars().any(is_invisible_bidi_or_tag) {
+        return (content.to_owned(), false);
+    }
+
+    let mut cleaned = String::with_capacity(content.len());
+    let mut found_hidden = false;
+    let mut prev_before_vs16: Option<char> = None;
+    let mut prev: Option<char> = None;
+    let mut iter = content.chars().peekable();
+
+    while let Some(ch) = iter.next() {
+        if is_invisible_bidi_or_tag(ch) {
+            let prev_is_emoji = match prev {
+                Some('\u{FE0F}') => prev_before_vs16.is_some_and(is_emoji_base_or_modifier),
+                Some(previous) => is_emoji_base_or_modifier(previous),
+                None => false,
+            };
+            let next_is_emoji = iter.peek().copied().is_some_and(is_emoji_base_or_modifier);
+            if ch == '\u{200D}' && prev_is_emoji && next_is_emoji {
+                cleaned.push(ch);
+            } else {
+                found_hidden = true;
+            }
+        } else {
+            cleaned.push(ch);
+        }
+        prev_before_vs16 = prev;
+        prev = Some(ch);
+    }
+
+    (cleaned, found_hidden)
 }
 
 /// Lint the raw Markdown text of one agent definition without filesystem I/O.
 pub fn lint_markdown(path: String, content: &str) -> FileReport {
-    let body = strip_yaml_frontmatter(content);
+    lint_markdown_with_flags(path, content, false)
+}
+
+fn lint_markdown_with_flags(path: String, content: &str, invalid_utf8: bool) -> FileReport {
+    let safe_path = escape_display_text(&path);
+    let (normalized_content, has_hidden_unicode) = strip_hidden_unicode(content);
+    let body = strip_yaml_frontmatter(&normalized_content);
     let (has_done_when, criteria) = extract_done_when_criteria(body);
 
+    let mut extra_reasons = Vec::new();
+    if invalid_utf8 {
+        extra_reasons.push(INVALID_UTF8_REASON.to_owned());
+    }
+    if has_hidden_unicode {
+        extra_reasons.push(HIDDEN_UNICODE_REASON.to_owned());
+    }
+
     if !has_done_when && is_blank_or_generic(body) {
+        let mut reasons = vec![BLANK_OR_GENERIC_REASON.to_owned()];
+        reasons.extend(extra_reasons);
         return FileReport {
-            path,
+            path: safe_path,
             status: "FAIL",
             has_done_when: false,
             needs_input: true,
@@ -425,13 +559,15 @@ pub fn lint_markdown(path: String, content: &str) -> FileReport {
             checkable_count: 0,
             vague_count: 0,
             vague_terms: Vec::new(),
-            reasons: vec!["blank or generic agent definition".to_owned()],
+            reasons,
         };
     }
 
     if !has_done_when {
+        let mut reasons = vec!["missing \"Done when\" section".to_owned()];
+        reasons.extend(extra_reasons);
         return FileReport {
-            path,
+            path: safe_path,
             status: "FAIL",
             has_done_when: false,
             needs_input: false,
@@ -440,7 +576,7 @@ pub fn lint_markdown(path: String, content: &str) -> FileReport {
             checkable_count: 0,
             vague_count: 0,
             vague_terms: Vec::new(),
-            reasons: vec!["missing \"Done when\" section".to_owned()],
+            reasons,
         };
     }
 
@@ -471,10 +607,11 @@ pub fn lint_markdown(path: String, content: &str) -> FileReport {
             "fewer than {MIN_CHECKABLE_CRITERIA} binary checkable items (found {checkable_count})"
         ));
     }
+    reasons.extend(extra_reasons);
 
     let status = if reasons.is_empty() { "PASS" } else { "FAIL" };
     FileReport {
-        path,
+        path: safe_path,
         status,
         has_done_when: true,
         needs_input: false,
@@ -488,23 +625,22 @@ pub fn lint_markdown(path: String, content: &str) -> FileReport {
 }
 
 fn strip_yaml_frontmatter(content: &str) -> &str {
-    let without_bom = content.strip_prefix('\u{feff}').unwrap_or(content);
-    let Some((first_line, first_rest_offset)) = next_line_span(without_bom, 0) else {
-        return without_bom;
+    let Some((first_line, first_rest_offset)) = next_line_span(content, 0) else {
+        return content;
     };
     if first_line.trim_end_matches([' ', '\t', '\r']) != "---" {
-        return without_bom;
+        return content;
     }
 
     let mut offset = first_rest_offset;
-    while let Some((line, next_offset)) = next_line_span(without_bom, offset) {
+    while let Some((line, next_offset)) = next_line_span(content, offset) {
         let trimmed = line.trim_end_matches([' ', '\t', '\r']);
         if trimmed == "---" || trimmed == "..." {
-            return &without_bom[next_offset..];
+            return &content[next_offset..];
         }
         offset = next_offset;
     }
-    without_bom
+    content
 }
 
 fn next_line_span(text: &str, start: usize) -> Option<(&str, usize)> {
@@ -1083,23 +1219,36 @@ fn is_number_or_unit_token(token: &str) -> bool {
 fn format_text_report(report: &LintReport) -> String {
     let mut lines = Vec::with_capacity(report.files.len() + 1);
     for file in &report.files {
+        let safe_path = escape_display_text(&file.path);
         if file.status == "PASS" {
             lines.push(format!(
-                "{}: PASS (checkable: {}, vague: 0)",
-                file.path, file.checkable_count
+                "{safe_path}: PASS (checkable: {}, vague: 0)",
+                file.checkable_count
             ));
         } else if file.needs_input {
+            let mut details = vec![escape_display_text(&file.message)];
+            for reason in &file.reasons {
+                if reason != BLANK_OR_GENERIC_REASON {
+                    details.push(escape_display_text(reason));
+                }
+            }
             lines.push(format!(
-                "{}: FAIL (checkable: {}, vague: {}; {})",
-                file.path, file.checkable_count, file.vague_count, file.message
-            ));
-        } else {
-            lines.push(format!(
-                "{}: FAIL (checkable: {}, vague: {}; {})",
-                file.path,
+                "{safe_path}: FAIL (checkable: {}, vague: {}; {})",
                 file.checkable_count,
                 file.vague_count,
-                file.reasons.join("; ")
+                details.join("; ")
+            ));
+        } else {
+            let escaped_reasons: Vec<String> = file
+                .reasons
+                .iter()
+                .map(|reason| escape_display_text(reason))
+                .collect();
+            lines.push(format!(
+                "{safe_path}: FAIL (checkable: {}, vague: {}; {})",
+                file.checkable_count,
+                file.vague_count,
+                escaped_reasons.join("; ")
             ));
         }
     }
@@ -1182,26 +1331,29 @@ fn file_report_to_json(report: &FileReport) -> JsonValue {
     );
     obj.insert(
         "message".to_owned(),
-        JsonValue::String(report.message.clone()),
+        JsonValue::String(escape_display_text(&report.message)),
     );
     obj.insert(
         "needs_input".to_owned(),
         JsonValue::Bool(report.needs_input),
     );
-    obj.insert("path".to_owned(), JsonValue::String(report.path.clone()));
+    obj.insert(
+        "path".to_owned(),
+        JsonValue::String(escape_display_text(&report.path)),
+    );
     obj.insert(
         "reasons".to_owned(),
         JsonValue::Array(
             report
                 .reasons
                 .iter()
-                .map(|reason| JsonValue::String(reason.clone()))
+                .map(|reason| JsonValue::String(escape_display_text(reason)))
                 .collect(),
         ),
     );
     obj.insert(
         "status".to_owned(),
-        JsonValue::String(report.status.to_owned()),
+        JsonValue::String(escape_display_text(report.status)),
     );
     obj.insert(
         "vague_count".to_owned(),
@@ -1213,7 +1365,7 @@ fn file_report_to_json(report: &FileReport) -> JsonValue {
             report
                 .vague_terms
                 .iter()
-                .map(|term| JsonValue::String(term.clone()))
+                .map(|term| JsonValue::String(escape_display_text(term)))
                 .collect(),
         ),
     );
@@ -1470,5 +1622,171 @@ Check formatting rules.
         assert_eq!(root["truncated"].as_bool(), Some(true));
         assert_eq!(root["total_files"].as_u64(), Some(3));
         assert!(root["files"].as_array().unwrap().len() < 3);
+    }
+
+    #[test]
+    fn escapes_all_control_and_invisible_unicode_ranges() {
+        let samples = [
+            ('\u{0000}', "<U+0000>"),
+            ('\u{000A}', "<U+000A>"),
+            ('\u{001B}', "<U+001B>"),
+            ('\u{001F}', "<U+001F>"),
+            ('\u{007F}', "<U+007F>"),
+            ('\u{0085}', "<U+0085>"),
+            ('\u{009B}', "<U+009B>"),
+            ('\u{00AD}', "<U+00AD>"),
+            ('\u{061C}', "<U+061C>"),
+            ('\u{180E}', "<U+180E>"),
+            ('\u{200B}', "<U+200B>"),
+            ('\u{200D}', "<U+200D>"),
+            ('\u{200F}', "<U+200F>"),
+            ('\u{202E}', "<U+202E>"),
+            ('\u{2060}', "<U+2060>"),
+            ('\u{2069}', "<U+2069>"),
+            ('\u{3164}', "<U+3164>"),
+            ('\u{FEFF}', "<U+FEFF>"),
+            ('\u{E0041}', "<U+E0041>"),
+            ('\u{E0100}', "<U+E0100>"),
+            ('\u{E01EF}', "<U+E01EF>"),
+        ];
+        for (ch, expected) in samples {
+            assert_eq!(escape_display_text(&ch.to_string()), expected);
+        }
+        assert_eq!(escape_display_text("ok/agent-1.md"), "ok/agent-1.md");
+    }
+
+    #[test]
+    fn blocks_hidden_unicode_in_heading_generic_and_vague_terms() {
+        let hidden_heading = "\
+# Agent
+Check docs/report.md.
+
+## Do\u{200B}ne when
+- g\u{00AD}ood output
+- `cargo test` exits 0
+- writes docs/out.md
+- 0 warnings
+";
+        let report = lint_markdown("heading.md".to_owned(), hidden_heading);
+        assert_eq!(report.status, "FAIL");
+        assert!(report.has_done_when);
+        assert_eq!(report.vague_terms, vec!["good"]);
+        assert!(report.reasons.contains(&HIDDEN_UNICODE_REASON.to_owned()));
+
+        let hidden_generic = "You are a hel\u{202E}pful assistant.\n";
+        let generic_report = lint_markdown("generic.md".to_owned(), hidden_generic);
+        assert_eq!(generic_report.status, "FAIL");
+        assert!(generic_report.needs_input);
+        assert!(generic_report
+            .reasons
+            .contains(&HIDDEN_UNICODE_REASON.to_owned()));
+
+        let lone_zwj = "\
+# Agent
+Check builds.
+
+## Done when
+- output is g\u{200D}ood
+- `cargo test` exits 0
+- writes docs/out.md
+- 0 warnings
+";
+        let zwj_report = lint_markdown("zwj.md".to_owned(), lone_zwj);
+        assert_eq!(zwj_report.status, "FAIL");
+        assert_eq!(zwj_report.vague_terms, vec!["good"]);
+        assert!(zwj_report
+            .reasons
+            .contains(&HIDDEN_UNICODE_REASON.to_owned()));
+
+        let split_emoji_zwj = "\
+# Agent
+Icon \u{1F600}\u{200B}\u{200D}\u{1F600} check.
+
+## Done when
+- `cargo test` exits 0
+- writes docs/out.md
+- 0 warnings
+";
+        let split_report = lint_markdown("split.md".to_owned(), split_emoji_zwj);
+        assert_eq!(split_report.status, "FAIL");
+        assert!(split_report
+            .reasons
+            .contains(&HIDDEN_UNICODE_REASON.to_owned()));
+    }
+
+    #[test]
+    fn allows_emoji_zwj_between_emoji_without_false_positive() {
+        let content = "\
+# Developer agent \u{1F469}\u{200D}\u{1F4BB}
+Maintain release checks \u{2764}\u{FE0F}\u{200D}\u{1F525}.
+
+## Done when
+- `cargo test` exits 0
+- writes summary to docs/report.md
+- 0 compiler warnings on stderr
+";
+        let report = lint_markdown("emoji.md".to_owned(), content);
+        assert_eq!(report.status, "PASS", "report: {report:?}");
+        assert!(report.reasons.is_empty());
+    }
+
+    #[test]
+    fn invalid_utf8_flag_reports_both_utf8_and_content_findings() {
+        let generic_report = lint_markdown_with_flags(
+            "bad-generic.md".to_owned(),
+            "You are a helpful assistant.",
+            true,
+        );
+        assert_eq!(generic_report.status, "FAIL");
+        assert!(generic_report.needs_input);
+        assert!(generic_report
+            .reasons
+            .contains(&INVALID_UTF8_REASON.to_owned()));
+
+        let lint_report = LintReport {
+            passed: false,
+            total_files: 1,
+            passed_files: 0,
+            failed_files: 1,
+            truncated: false,
+            files: vec![generic_report],
+        };
+        let text = format_text_report(&lint_report);
+        assert!(text.contains(NEEDS_INPUT_PROMPT), "text: {text}");
+        assert!(text.contains(INVALID_UTF8_REASON), "text: {text}");
+    }
+
+    #[test]
+    fn format_text_and_json_escape_externally_constructed_control_chars() {
+        let report = LintReport {
+            passed: false,
+            total_files: 1,
+            passed_files: 0,
+            failed_files: 1,
+            truncated: false,
+            files: vec![FileReport {
+                path: "p\x1b[31m\n.md".to_owned(),
+                status: "FAIL",
+                has_done_when: false,
+                needs_input: false,
+                message: "m\u{200B}sg".to_owned(),
+                criteria_count: 0,
+                checkable_count: 0,
+                vague_count: 0,
+                vague_terms: Vec::new(),
+                reasons: vec!["r\x1b\n".to_owned()],
+            }],
+        };
+
+        let text = format_text_report(&report);
+        assert!(text.contains("p<U+001B>[31m<U+000A>.md"), "text: {text}");
+        assert!(text.contains("r<U+001B><U+000A>"), "text: {text}");
+        assert!(!text.contains('\x1b'));
+
+        let json = encode_report_json_with_limit(&report, 4096).expect("JSON should serialize");
+        assert!(json.contains("p<U+001B>[31m<U+000A>.md"), "json: {json}");
+        assert!(json.contains("m<U+200B>sg"), "json: {json}");
+        assert!(json.contains("r<U+001B><U+000A>"), "json: {json}");
+        assert!(!json.contains('\u{200B}'));
     }
 }

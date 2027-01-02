@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsString;
 use std::fmt::Write as _;
 use std::io::{ErrorKind, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 /// Lowercase SHA-256 hex digest of an empty byte slice.
@@ -15,14 +15,14 @@ pub const EMPTY_DIFF_SHA256: &str =
 /// Environment variable names forwarded into sanitized git subprocesses.
 pub const SAFE_ENV_KEYS: [&str; 5] = ["PATH", "HOME", "TMPDIR", "LANG", "LC_ALL"];
 
-// Known limit: a reader's own .git/info/attributes can still affect diff output.
-const DIFF_COMMON: [&str; 7] = [
+const DIFF_COMMON: [&str; 8] = [
     "diff",
     "--no-ext-diff",
     "--no-textconv",
     "--no-color",
     "--diff-algorithm=myers",
     "--find-renames=50%",
+    "--ignore-submodules=none",
     "-O/dev/null",
 ];
 const DIFF_PATCH_FLAGS: [&str; 6] = [
@@ -174,6 +174,7 @@ pub fn git_env() -> Vec<(&'static str, OsString)> {
         ("GIT_NO_LAZY_FETCH", OsString::from("1")),
         ("GIT_CONFIG_NOSYSTEM", OsString::from("1")),
         ("GIT_CONFIG_GLOBAL", OsString::from("/dev/null")),
+        ("GIT_ATTR_NOSYSTEM", OsString::from("1")),
     ];
     let kept = SAFE_ENV_KEYS
         .into_iter()
@@ -184,20 +185,26 @@ pub fn git_env() -> Vec<(&'static str, OsString)> {
 /// Build a read-only, sanitized `git` command targeting `repo`.
 pub fn git_command(repo: &Path, args: &[&str]) -> Command {
     let mut cmd = Command::new("git");
-    cmd.args(["--no-optional-locks", "--literal-pathspecs", "-C"])
-        .arg(repo)
-        .args(["-c", "core.quotepath=false"])
-        .args(["-c", "diff.external="])
-        .args(["-c", "diff.textconv="])
-        .args(["-c", "diff.noprefix=false"])
-        .args(["-c", "diff.mnemonicPrefix=false"])
-        .args(["-c", "diff.renames=true"])
-        .args(["-c", "diff.suppressBlankEmpty=false"])
-        .args(["-c", "fetch.negotiationAlgorithm=noop"])
-        .args(["-c", "extensions.partialClone="])
-        .args(args)
-        .env_clear()
-        .envs(git_env());
+    cmd.args([
+        "--no-optional-locks",
+        "--literal-pathspecs",
+        "--no-replace-objects",
+        "-C",
+    ])
+    .arg(repo)
+    .args(["-c", "core.quotepath=false"])
+    .args(["-c", "core.attributesFile=/dev/null"])
+    .args(["-c", "diff.external="])
+    .args(["-c", "diff.textconv="])
+    .args(["-c", "diff.noprefix=false"])
+    .args(["-c", "diff.mnemonicPrefix=false"])
+    .args(["-c", "diff.renames=true"])
+    .args(["-c", "diff.suppressBlankEmpty=false"])
+    .args(["-c", "fetch.negotiationAlgorithm=noop"])
+    .args(["-c", "extensions.partialClone="])
+    .args(args)
+    .env_clear()
+    .envs(git_env());
     cmd
 }
 
@@ -231,6 +238,72 @@ pub fn run_git(repo: &Path, args: &[&str], input: Option<&[u8]>) -> Result<Vec<u
     Ok(out.stdout)
 }
 
+fn resolve_repo_root(repo: &Path) -> Result<PathBuf, String> {
+    let raw = run_git(repo, &["rev-parse", "--show-toplevel"], None)?;
+    let text = String::from_utf8(raw)
+        .map_err(|_| "non-UTF-8 path from git rev-parse --show-toplevel".to_owned())?;
+    let root = text.trim_end_matches(['\r', '\n']);
+    if root.is_empty() {
+        return Err("git rev-parse --show-toplevel returned empty path".to_owned());
+    }
+    Ok(PathBuf::from(root))
+}
+
+fn check_no_info_attributes(repo_root: &Path, dir_raw: &str) -> Result<(), String> {
+    let dir_path = Path::new(dir_raw);
+    let resolved = if dir_path.is_absolute() {
+        dir_path.to_path_buf()
+    } else {
+        repo_root.join(dir_path)
+    };
+    let attrs_path = resolved.join("info").join("attributes");
+    match std::fs::symlink_metadata(&attrs_path) {
+        Ok(_) => Err(format!(
+            "refusing to run with .git/info/attributes present at {}",
+            attrs_path.display()
+        )),
+        Err(e) if e.kind() == ErrorKind::NotFound => Ok(()),
+        Err(e) => Err(format!(
+            "cannot inspect .git/info/attributes at {}: {e}",
+            attrs_path.display()
+        )),
+    }
+}
+
+fn ensure_no_info_attributes(repo_root: &Path) -> Result<(), String> {
+    let raw = run_git(
+        repo_root,
+        &["rev-parse", "--git-dir", "--git-common-dir"],
+        None,
+    )?;
+    let text = String::from_utf8(raw)
+        .map_err(|_| "non-UTF-8 path from git rev-parse --git-dir".to_owned())?;
+    let mut dirs = BTreeSet::new();
+    for line in text.lines() {
+        let trimmed = line.trim_end_matches('\r');
+        if !trimmed.is_empty() {
+            dirs.insert(trimmed);
+        }
+    }
+    if dirs.is_empty() {
+        return Err("git rev-parse --git-dir returned empty output".to_owned());
+    }
+    for dir in dirs {
+        check_no_info_attributes(repo_root, dir)?;
+    }
+    Ok(())
+}
+
+fn validate_hex_oid(oid: &str, label: &str) -> Result<(), String> {
+    if (oid.len() == 40 || oid.len() == 64) && oid.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return Ok(());
+    }
+    Err(format!(
+        "invalid {label}: expected 40 or 64 ASCII hex characters (got {} bytes)",
+        oid.len()
+    ))
+}
+
 fn is_lower_hex(s: &str, lens: &[usize]) -> bool {
     lens.contains(&s.len())
         && s.bytes()
@@ -238,7 +311,7 @@ fn is_lower_hex(s: &str, lens: &[usize]) -> bool {
 }
 
 fn is_valid_ref(r: &str) -> bool {
-    !r.trim().is_empty() && !r.starts_with('-') && !r.chars().any(char::is_control)
+    !r.trim().is_empty() && !r.trim().starts_with('-') && !r.chars().any(char::is_control)
 }
 
 fn git_sha(repo: &Path, args: &[&str], label: &str) -> Result<String, String> {
@@ -263,10 +336,10 @@ pub fn rev_parse_commit(repo: &Path, git_ref: &str) -> Result<String, String> {
 
 /// Compute the lowercase merge-base commit SHA of `base_sha` and `head_sha`.
 pub fn merge_base(repo: &Path, base_sha: &str, head_sha: &str) -> Result<String, String> {
-    if !is_valid_ref(base_sha) || !is_valid_ref(head_sha) {
-        return Err("invalid merge-base ref".into());
-    }
-    git_sha(repo, &["merge-base", base_sha, head_sha], "merge-base")
+    validate_hex_oid(base_sha, "base_sha")?;
+    validate_hex_oid(head_sha, "head_sha")?;
+    let root = resolve_repo_root(repo)?;
+    git_sha(&root, &["merge-base", base_sha, head_sha], "merge-base")
 }
 
 fn git_diff_patch(repo: &Path, extra: &[&str]) -> Result<Vec<u8>, String> {
@@ -284,7 +357,11 @@ fn git_diff_numstat(repo: &Path, range: &str) -> Result<Vec<u8>, String> {
 
 /// Return raw `git diff --full-index` bytes for `base_sha...head_sha`.
 pub fn diff_full_index(repo: &Path, base_sha: &str, head_sha: &str) -> Result<Vec<u8>, String> {
-    git_diff_patch(repo, &[&format!("{base_sha}...{head_sha}")])
+    validate_hex_oid(base_sha, "base_sha")?;
+    validate_hex_oid(head_sha, "head_sha")?;
+    let root = resolve_repo_root(repo)?;
+    ensure_no_info_attributes(&root)?;
+    git_diff_patch(&root, &[&format!("{base_sha}...{head_sha}")])
 }
 
 /// Compute lowercase `git patch-id --stable` for `diff_bytes`, or empty if empty.
@@ -298,9 +375,12 @@ pub fn patch_id_stable(repo: &Path, diff_bytes: &[u8]) -> Result<String, String>
         .lines()
         .next()
         .and_then(|l| l.split_whitespace().next())
-        .unwrap_or("");
-    let pid = pid.to_ascii_lowercase();
-    if !pid.is_empty() && !is_lower_hex(&pid, &[40, 64]) {
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    if pid.is_empty() {
+        return Err("git patch-id returned no id for non-empty diff".to_owned());
+    }
+    if !is_lower_hex(&pid, &[40, 64]) {
         return Err(format!("bad patch-id: {pid:?}"));
     }
     Ok(pid)
@@ -372,19 +452,21 @@ fn collect_stats_and_hashes(repo: &Path, base: &str, head: &str) -> Result<DiffS
 
 /// Compute a `ReviewPin` for `base_ref...head_ref` inside `repo`.
 pub fn compute_pin(repo: &Path, base_ref: &str, head_ref: &str) -> Result<ReviewPin, String> {
-    let base_sha = rev_parse_commit(repo, base_ref)?;
-    let head_sha = rev_parse_commit(repo, head_ref)?;
-    let merge_base_sha = merge_base(repo, &base_sha, &head_sha)?;
-    let diff = diff_full_index(repo, &base_sha, &head_sha)?;
+    let root = resolve_repo_root(repo)?;
+    ensure_no_info_attributes(&root)?;
+    let base_sha = rev_parse_commit(&root, base_ref)?;
+    let head_sha = rev_parse_commit(&root, head_ref)?;
+    let merge_base_sha = git_sha(&root, &["merge-base", &base_sha, &head_sha], "merge-base")?;
+    let diff = git_diff_patch(&root, &[&format!("{base_sha}...{head_sha}")])?;
     let (files, additions, deletions, file_sha256) =
-        collect_stats_and_hashes(repo, &base_sha, &head_sha)?;
+        collect_stats_and_hashes(&root, &base_sha, &head_sha)?;
     Ok(ReviewPin {
         base_ref: base_ref.to_owned(),
         base_sha,
         merge_base_sha,
         head_sha,
         diff_sha256: sha256_hex(&diff),
-        patch_id: patch_id_stable(repo, &diff)?,
+        patch_id: patch_id_stable(&root, &diff)?,
         file_count: files.len(),
         additions,
         deletions,

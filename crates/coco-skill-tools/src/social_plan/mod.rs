@@ -6,6 +6,7 @@ pub mod fact_state;
 pub mod facts;
 pub mod gap_scan;
 pub mod numbers;
+pub mod numbers_lex;
 pub mod numeric_value;
 pub mod parse;
 pub mod plan_parse;

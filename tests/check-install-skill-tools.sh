@@ -393,7 +393,8 @@ HOME="$H_UFOR" CLAUDE_HOME="$H_UFOR/.claude" \
 cmp -s "$H_UFOR/.local/bin/coco-skill-tools" "$WORK/ufor-before" || fail "(f) --with-skill-tools --uninstall touched foreign file"
 
 # Usage help documents --with-skill-tools.
-bash "$INSTALLER" --help | grep -qF -- "--with-skill-tools" \
+bash "$INSTALLER" --help >"$WORK/help.out"
+grep -qF -- "--with-skill-tools" "$WORK/help.out" \
   || fail "(f) install.sh --help does not document --with-skill-tools"
 echo "ok   (f) install.sh defaults to skipping skill-tools and supports --with-skill-tools opt-in"
 

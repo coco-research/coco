@@ -12,6 +12,7 @@
 #   bash install.sh --adapter codex            # generate AGENTS.md (Codex)
 #   bash install.sh --adapter generic          # generate AGENTS.md (any tool)
 #   bash install.sh --agents-skills            # link skills into ~/.agents/skills/
+#   bash install.sh --with-skill-tools         # also install coco-skill-tools binary (opt-in)
 #   bash install.sh --core-only                # core only, no bundles
 #   bash install.sh --packs gsd,si             # core + only these packs (skips picker)
 #   bash install.sh --all                      # core + all packs including reverse-skill
@@ -50,6 +51,7 @@ CORE_ONLY=""
 WORKFLOW=""
 WORKFLOW_ONLY=""
 AGENTS_SKILLS=""
+WITH_SKILL_TOOLS=""
 
 # Human status. --json keeps stdout for the adapter's JSONL only.
 note() {
@@ -106,6 +108,7 @@ while [[ $# -gt 0 ]]; do
     --workflow) WORKFLOW=1 ;;
     --workflow-only) WORKFLOW_ONLY=1 ;;
     --agents-skills) AGENTS_SKILLS=1 ;;
+    --with-skill-tools) WITH_SKILL_TOOLS=1 ;;
     --dry-run) DRY_RUN="--dry-run" ;;
     --json) JSON_FLAG="--json" ;;
     --list) list_adapters; exit 0 ;;
@@ -223,7 +226,9 @@ if [[ -n "$UNINSTALL" ]]; then
     run_agents_skills || as_rc=$?
     [[ "$rc" -eq 0 ]] && rc=$as_rc
   fi
-  if [[ -z "$WORKFLOW_ONLY" && "${COCO_SKIP_SKILL_TOOLS:-0}" != "1" ]]; then
+  skill_tools_manifest="${COCO_SKILL_TOOLS_MANIFEST:-$HOME/.coco/skill-tools-manifest.json}"
+  if [[ -z "$WORKFLOW_ONLY" && "${COCO_SKIP_SKILL_TOOLS:-0}" != "1" ]] \
+    && [[ -n "$WITH_SKILL_TOOLS" || -f "$skill_tools_manifest" ]]; then
     st_uargs=(--uninstall)
     [[ -n "$DRY_RUN" ]] && st_uargs+=("$DRY_RUN")
     [[ -n "$JSON_FLAG" ]] && st_uargs+=("$JSON_FLAG")
@@ -303,7 +308,7 @@ if [[ -n "$AGENTS_SKILLS" && -z "$WORKFLOW_ONLY" ]]; then
   run_agents_skills
 fi
 
-if [[ -z "$WORKFLOW_ONLY" && "${COCO_SKIP_SKILL_TOOLS:-0}" != "1" ]]; then
+if [[ -n "$WITH_SKILL_TOOLS" && -z "$WORKFLOW_ONLY" && "${COCO_SKIP_SKILL_TOOLS:-0}" != "1" ]]; then
   if [[ -n "$DRY_RUN" ]]; then
     st_args=(--dry-run)
   else

@@ -224,8 +224,8 @@ pub fn run_cli(args: &[String]) -> Result<String, String> {
     let v = evaluate_str(raw_fg, raw_bg).map_err(|e| e.to_string())?;
     let d = format_ratio(v.ratio);
     if json {
-        let e = |s: &str| s.replace('\\', "\\\\").replace('"', "\\\"");
-        let (fg, bg) = (e(raw_fg), e(raw_bg));
+        let fg = coco_core::json::escape_json_string(raw_fg);
+        let bg = coco_core::json::escape_json_string(raw_bg);
         return Ok(format!(
             "{{\"foreground\":\"{fg}\",\"background\":\"{bg}\",\"ratio\":{:.4},\"display\":\"{d}\",\
              \"aa_normal\":{},\"aa_large\":{},\"aa_ui\":{},\"aaa_normal\":{},\"aaa_large\":{}}}",

@@ -12,53 +12,35 @@ options:\n  -h, --help     Show help\n  -V, --version  Show version";
 /// Structured CLI output carrying exit code, stdout, and stderr.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct CliOutput {
-    /// Process exit status code.
     pub exit_code: u8,
-    /// Standard output text (without adding an extra trailing newline).
     pub stdout: String,
-    /// Standard error text (without adding an extra trailing newline).
     pub stderr: String,
-}
-
-impl CliOutput {
-    /// Build a successful output with empty stderr.
-    pub fn ok(stdout: String) -> Self {
-        Self {
-            exit_code: 0,
-            stdout,
-            stderr: String::new(),
-        }
-    }
-
-    /// Build a failure output with the given exit code and stderr message.
-    pub fn err(exit_code: u8, stderr: String) -> Self {
-        Self {
-            exit_code,
-            stdout: String::new(),
-            stderr,
-        }
-    }
 }
 
 /// Dispatch CLI arguments and bounded stdin bytes to the requested subcommand.
 pub fn dispatch(args: &[String], stdin: &[u8]) -> CliOutput {
-    let Some((first, rest)) = args.split_first() else {
-        return CliOutput::err(2, format!("error: {USAGE}\n"));
+    let mk = |exit_code, stdout, stderr| CliOutput {
+        exit_code,
+        stdout,
+        stderr,
     };
+    let err = |m: String| mk(2, String::new(), format!("error: {m}\n"));
+    let Some((first, rest)) = args.split_first() else {
+        return err(USAGE.into());
+    };
+    let ver = format!(
+        "coco-skill-tools {} ({} {})\n",
+        env!("CARGO_PKG_VERSION"),
+        coco_core::CRATE_NAME,
+        coco_core::VERSION
+    );
     match first.as_str() {
-        "-h" | "--help" => CliOutput::ok(format!("{USAGE}\n")),
-        "-V" | "--version" => CliOutput::ok(format!(
-            "coco-skill-tools {} ({} {})\n",
-            env!("CARGO_PKG_VERSION"),
-            coco_core::CRATE_NAME,
-            coco_core::VERSION
-        )),
-        "wcag-contrast" => match wcag_contrast::run_cli(rest) {
-            Ok(out) => CliOutput::ok(format!("{out}\n")),
-            Err(err) => CliOutput::err(2, format!("error: {err}\n")),
-        },
+        "-h" | "--help" => mk(0, format!("{USAGE}\n"), String::new()),
+        "-V" | "--version" => mk(0, ver, String::new()),
+        "wcag-contrast" => wcag_contrast::run_cli(rest)
+            .map_or_else(err, |s| mk(0, format!("{s}\n"), String::new())),
         "run-budget" => run_budget::run_cli(rest, stdin),
-        other => CliOutput::err(2, format!("error: unknown subcommand: {other}\n{USAGE}\n")),
+        o => err(format!("unknown subcommand: {o}\n{USAGE}")),
     }
 }
 

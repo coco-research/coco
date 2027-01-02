@@ -223,6 +223,14 @@ if [[ -n "$UNINSTALL" ]]; then
     run_agents_skills || as_rc=$?
     [[ "$rc" -eq 0 ]] && rc=$as_rc
   fi
+  if [[ -z "$WORKFLOW_ONLY" && "${COCO_SKIP_SKILL_TOOLS:-0}" != "1" ]]; then
+    st_uargs=(--uninstall)
+    [[ -n "$DRY_RUN" ]] && st_uargs+=("$DRY_RUN")
+    [[ -n "$JSON_FLAG" ]] && st_uargs+=("$JSON_FLAG")
+    st_rc=0
+    bash "$REPO_ROOT/scripts/install-skill-tools.sh" "${st_uargs[@]}" || st_rc=$?
+    [[ "$rc" -eq 0 ]] && rc=$st_rc
+  fi
   exit "$rc"
 fi
 
@@ -293,6 +301,16 @@ fi
 if [[ -n "$AGENTS_SKILLS" && -z "$WORKFLOW_ONLY" ]]; then
   resolve_pack_flags
   run_agents_skills
+fi
+
+if [[ -z "$WORKFLOW_ONLY" && "${COCO_SKIP_SKILL_TOOLS:-0}" != "1" ]]; then
+  if [[ -n "$DRY_RUN" ]]; then
+    st_args=(--dry-run)
+  else
+    st_args=(--soft-fail)
+  fi
+  [[ -n "$JSON_FLAG" ]] && st_args+=("$JSON_FLAG")
+  bash "$REPO_ROOT/scripts/install-skill-tools.sh" "${st_args[@]}"
 fi
 
 # Report installed version + how to stay current (no network call here).

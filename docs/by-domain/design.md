@@ -6,9 +6,7 @@ Auto-generated view. Filtered to `domain: design` skills.
 
 | Skill | Description |
 |-------|-------------|
-| [ai-marketing-videos](../../skills/ai-marketing-videos/SKILL.md) | Create AI marketing videos for ads, promos, product launches, and brand content.
-Models: Veo, Seedance, Wan, FLUX for visuals, Kokoro for voiceover.
-Types: product demos, testimonials, explainers, soc |
+| [ai-marketing-videos](../../skills/ai-marketing-videos/SKILL.md) | Create AI marketing videos for ads, promos, product launches, and brand content. Models: Veo, Seedance, Wan, FLUX for visuals, Kokoro for voiceover. Types: product demos, testimonials, explainers, soc |
 | [axiom-liquid-glass](../../skills/axiom-liquid-glass/SKILL.md) | Use when implementing, reviewing, or debugging Apple Liquid Glass: iOS 26+ adoption, Regular vs Clear variants, tinting, scroll edge effects, or an iOS-native redesign review. |
 | [clone-website](../../skills/clone-website/SKILL.md) | Clone any website into a pixel-perfect single-file HTML prototype. Extracts design tokens, assets, CSS computed styles, interaction patterns, and content via Playwright. Outputs a self-contained HTML  |
 | [coco-ads](../../skills/coco-ads/SKILL.md) | Turn the project you just shipped into a short, polished, shareable launch video (an "ad") using HyperFrames. Use when someone says "/coco-ads", "make a launch video", "brag about this", "turn this in |

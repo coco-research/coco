@@ -113,7 +113,7 @@ pub fn is_var_start(b: u8) -> bool {
     b.is_ascii_alphanumeric()
         || matches!(
             b,
-            b'_' | b'{' | b'(' | b'@' | b'*' | b'#' | b'?' | b'-' | b'$' | b'!'
+            b'_' | b'{' | b'(' | b'[' | b'@' | b'*' | b'#' | b'?' | b'-' | b'$' | b'!'
         )
 }
 
@@ -209,6 +209,12 @@ pub fn decode_ansi_c(src: &str, start: usize) -> Result<(String, usize), ParseEr
         if b == b'\'' {
             let decoded = String::from_utf8(out).map_err(|_| ParseError::InvalidUtf8)?;
             return Ok((decoded, pos));
+        }
+        if b == 0 {
+            return Err(ParseError::ControlChar {
+                code: 0,
+                offset: pos - 1,
+            });
         }
         if b != b'\\' {
             out.push(b);
@@ -413,6 +419,11 @@ mod tests {
             decode_ansi_c("echo $'\\xFF'", 7),
             Err(ParseError::InvalidUtf8)
         );
+        assert_eq!(
+            decode_ansi_c("a\0b'", 0),
+            Err(ParseError::ControlChar { code: 0, offset: 1 })
+        );
+        assert!(has_unresolved_var("$[UID]"));
         assert_eq!(
             decode_ansi_c("echo $'unclosed", 7),
             Err(ParseError::UnclosedQuote { kind: '\'' })

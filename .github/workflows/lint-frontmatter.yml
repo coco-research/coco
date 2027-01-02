@@ -51,12 +51,13 @@ jobs:
       - name: Validate frontmatter
         run: |
           python3 <<'PY'
-          import codecs, fnmatch, json, os, pathlib, re, sys, yaml
+          import codecs, fnmatch, json, os, pathlib, re, shlex, sys, yaml
 
           ROOT = pathlib.Path(os.environ.get('COCO_LINT_ROOT', '.'))
           MAX_FRONTMATTER_BYTES = 262_144
-          CLOSING_FENCE_RE = re.compile(rb'(?:^|\r?\n)---(?:\r?\n|\Z)')
+          CLOSING_FENCE_RE = re.compile(rb'(?:^|\r?\n)---(?:\r?\n|\Z)', re.M)
           DEFAULT_BUNDLES_RE = re.compile(r'^DEFAULT_BUNDLES=\(([^)]*)\)', re.M)
+          SAFE_BUNDLE_RE = re.compile(r'^[A-Za-z0-9][A-Za-z0-9._-]*$')
 
           REQUIRED_FIELDS = ['name', 'description']
           OPTIONAL_DOMAINS = ['foundational', 'pm', 'engineering', 'design', 'ops', 'meta']
@@ -114,7 +115,21 @@ jobs:
               if not isinstance(rows, list):
                   print('ERROR: data/vendor-lock.json must be a JSON list')
                   sys.exit(1)
-              return [g for row in rows if isinstance(row, dict) for g in (row.get('paths') or [])]
+              globs = []
+              for row in rows:
+                  if not isinstance(row, dict):
+                      print('ERROR: data/vendor-lock.json entries must be JSON objects')
+                      sys.exit(1)
+                  paths = row.get('paths')
+                  if paths is None:
+                      continue
+                  if not isinstance(paths, list) or not all(
+                      isinstance(g, str) and g for g in paths
+                  ):
+                      print('ERROR: data/vendor-lock.json paths must be a list of strings')
+                      sys.exit(1)
+                  globs.extend(paths)
+              return globs
 
           def load_default_bundles():
               bundles_path = ROOT / 'scripts' / 'installable-bundles.sh'
@@ -127,11 +142,15 @@ jobs:
               if not match:
                   print('ERROR: scripts/installable-bundles.sh missing DEFAULT_BUNDLES=(...)')
                   sys.exit(1)
-              bundles = set(match.group(1).split())
-              if not bundles:
-                  print('ERROR: scripts/installable-bundles.sh DEFAULT_BUNDLES is empty')
+              try:
+                  tokens = shlex.split(match.group(1), comments=True)
+              except ValueError as exc:
+                  print(f'ERROR: scripts/installable-bundles.sh invalid DEFAULT_BUNDLES: {exc}')
                   sys.exit(1)
-              return bundles
+              if not tokens or not all(SAFE_BUNDLE_RE.match(tok) for tok in tokens):
+                  print('ERROR: scripts/installable-bundles.sh invalid or empty DEFAULT_BUNDLES')
+                  sys.exit(1)
+              return set(tokens)
 
           VENDOR_LOCK_GLOBS = load_vendor_lock_globs()
           DEFAULT_BUNDLES = load_default_bundles()
@@ -191,8 +210,9 @@ jobs:
               fm_text, err = extract_frontmatter(path)
               if err:
                   return None, None, [err]
-              loader = yaml.SafeLoader(fm_text)
+              loader = None
               try:
+                  loader = yaml.SafeLoader(fm_text)
                   root = loader.get_single_node()
                   if not isinstance(root, yaml.MappingNode):
                       return None, None, [f'frontmatter is not a YAML mapping ({kind})']
@@ -219,10 +239,11 @@ jobs:
                       nodes[key] = val_node
                   data = loader.construct_document(root)
                   return data, nodes, parse_errors
-              except yaml.YAMLError as exc:
+              except (yaml.YAMLError, ValueError, OverflowError) as exc:
                   return None, None, [f'YAML parse error: {exc}']
               finally:
-                  loader.dispose()
+                  if loader is not None:
+                      loader.dispose()
 
           def is_non_empty_str_node(node):
               return (
@@ -243,8 +264,7 @@ jobs:
                   return
               if (
                   val_node.style in ('|', '>')
-                  or '\n' in val_node.value
-                  or '\r' in val_node.value
+                  or val_node.value.splitlines() != [val_node.value]
                   or val_node.start_mark.line != val_node.end_mark.line
               ):
                   errors.append(

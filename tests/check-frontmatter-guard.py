@@ -531,6 +531,49 @@ def main() -> int:
                 ("unknown adapter",),
                 {},
             ),
+            (
+                "empty_frontmatter_body_spoof",
+                {"skills/a/SKILL.md": "---\n---\nname: a\ndescription: ok\n---\n"},
+                ("mapping",),
+                {},
+            ),
+            (
+                "vendor_lock_paths_string_not_list",
+                {
+                    "data/vendor-lock.json": json.dumps([{"paths": "skills/vendored-demo/**"}]),
+                    "skills/a/SKILL.md": VALID_SKILL,
+                },
+                ("list of strings",),
+                {},
+            ),
+            (
+                "quoted_default_bundles_still_deduped",
+                {
+                    "scripts/installable-bundles.sh": 'DEFAULT_BUNDLES=("brain" "superintelligence")\n',
+                    "skills/dup/SKILL.md": skill_doc("name: dup\ndescription: first\n"),
+                    "systems/brain/skills/dup/SKILL.md": skill_doc("name: dup\ndescription: second\n"),
+                },
+                ("duplicate default skill name",),
+                {},
+            ),
+            (
+                "nul_byte_in_frontmatter_no_traceback",
+                {"skills/a/SKILL.md": b"---\nname: a\ndescription: bad\x00byte\n---\n"},
+                ("YAML parse error",),
+                {},
+            ),
+            (
+                "invalid_yaml_date_no_traceback",
+                {"skills/a/SKILL.md": skill_doc("name: a\ndescription: ok\nlast_updated: 2026-02-30\n")},
+                ("YAML parse error",),
+                {},
+            ),
+            (
+                "unicode_line_separator_escapes",
+                {"skills/a/SKILL.md": skill_doc('name: a\ndescription: "line1\\Lline2"\n')},
+                ("multiline",),
+                {},
+            ),
         ]
         for label, files, terms, opts in fail_cases:
             root = make_fixture(base, label, files, **opts)

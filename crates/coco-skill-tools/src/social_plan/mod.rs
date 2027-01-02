@@ -12,4 +12,5 @@ pub mod numbers_lex;
 pub mod numeric_value;
 pub mod parse;
 pub mod plan_parse;
+pub mod report;
 pub mod unicode_norm;

@@ -3,11 +3,13 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsStr;
+use std::fmt::Write as _;
 use std::fs::{self, File, OpenOptions};
 use std::io::{ErrorKind, Read, Write};
 use std::path::{Component, Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::mpsc;
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -32,6 +34,7 @@ pub const MAX_TIMEOUT_SECS: u64 = 600;
 
 const MAX_SKILL_BYTES: usize = 1_048_576;
 const VERSION_TIMEOUT_SECS: u64 = 15;
+const PIPE_DRAIN_TIMEOUT: Duration = Duration::from_secs(2);
 const TEMP_DIR_ATTEMPTS: usize = 32;
 const POLL_INTERVAL_MS: u64 = 20;
 const KNOWN_CASE_KEYS: &[&str] = &["id", "prompt", "should_fire"];
@@ -363,7 +366,9 @@ pub fn run_cli(args: &[String]) -> CliOutput {
     let config = match parse_args(args) {
         Ok(ParsedCli::Help) => return CliOutput::ok(USAGE.to_owned()),
         Ok(ParsedCli::Config(config)) => config,
-        Err(message) => return CliOutput::error(format!("{message}\n{USAGE}")),
+        Err(message) => {
+            return CliOutput::error(format!("{}\n{USAGE}", escape_display_text(&message)));
+        }
     };
 
     if config.yes && !config.allow_live_provider {
@@ -386,7 +391,7 @@ pub fn run_cli(args: &[String]) -> CliOutput {
 /// `--allow-live-provider` have been verified.
 pub fn run_with_runner<R: PromptRunner>(config: &TriggerEvalConfig, runner: &R) -> CliOutput {
     if let Err(message) = validate_config_bounds(config) {
-        return CliOutput::error(message);
+        return config_error(message);
     }
 
     if !config.yes {
@@ -399,16 +404,16 @@ pub fn run_with_runner<R: PromptRunner>(config: &TriggerEvalConfig, runner: &R) 
     };
     let cases = match load_cases(&config.cases_path) {
         Ok(cases) => cases,
-        Err(message) => return CliOutput::error(message),
+        Err(message) => return config_error(message),
     };
     if let Some(ref out_dir) = config.out_dir {
         if let Err(message) = validate_out_dir(out_dir, &skill.skill_dir) {
-            return CliOutput::error(message);
+            return config_error(message);
         }
     }
     let planned_runs = match (cases.len() as u64).checked_mul(config.runs) {
         Some(total) => total,
-        None => return CliOutput::error("planned run count overflow".to_owned()),
+        None => return config_error("planned run count overflow".to_owned()),
     };
 
     let workspace = match ScratchWorkspace::create(&skill) {
@@ -507,7 +512,10 @@ pub fn run_with_runner<R: PromptRunner>(config: &TriggerEvalConfig, runner: &R) 
     let stderr = if summary.exit_code == 0 {
         String::new()
     } else {
-        format!("trigger-eval verdict: {}", summary.verdict)
+        format!(
+            "trigger-eval verdict: {}",
+            escape_display_text(&summary.verdict)
+        )
     };
 
     CliOutput {
@@ -517,17 +525,21 @@ pub fn run_with_runner<R: PromptRunner>(config: &TriggerEvalConfig, runner: &R) 
     }
 }
 
+fn config_error(message: String) -> CliOutput {
+    CliOutput::error(escape_display_text(&message))
+}
+
 fn runtime_error(stderr: String) -> CliOutput {
     CliOutput {
         exit_code: 1,
         stdout: String::new(),
-        stderr,
+        stderr: escape_display_text(&stderr),
     }
 }
 
 fn run_dry_run(config: &TriggerEvalConfig) -> CliOutput {
     if let Err(message) = validate_config_bounds(config) {
-        return CliOutput::error(message);
+        return config_error(message);
     }
     let skill = match load_pinned_skill(&config.skill_path) {
         Ok(skill) => skill,
@@ -535,16 +547,16 @@ fn run_dry_run(config: &TriggerEvalConfig) -> CliOutput {
     };
     let cases = match load_cases(&config.cases_path) {
         Ok(cases) => cases,
-        Err(message) => return CliOutput::error(message),
+        Err(message) => return config_error(message),
     };
     if let Some(ref out_dir) = config.out_dir {
         if let Err(message) = validate_out_dir(out_dir, &skill.skill_dir) {
-            return CliOutput::error(message);
+            return config_error(message);
         }
     }
     let planned_runs = match (cases.len() as u64).checked_mul(config.runs) {
         Some(total) => total,
-        None => return CliOutput::error("planned run count overflow".to_owned()),
+        None => return config_error("planned run count overflow".to_owned()),
     };
 
     let positive_cases = cases.iter().filter(|case| case.should_fire).count() as u64;
@@ -559,9 +571,9 @@ positive_cases: {positive_cases}\n\
 negative_cases: {negative_cases}\n\
 runs_per_case: {}\n\
 planned_runs: {planned_runs}",
-        skill.source_path.display(),
-        skill.slug,
-        skill.sha256_before,
+        escape_display_text(&skill.source_path.display().to_string()),
+        escape_display_text(&skill.slug),
+        escape_display_text(&skill.sha256_before),
         config.runs,
     );
     CliOutput::ok(stdout)
@@ -1207,17 +1219,23 @@ fn run_bounded_command(
         .take()
         .ok_or_else(|| "failed to capture subprocess stderr".to_owned())?;
 
-    let stdout_handle = thread::spawn(move || {
+    let (stdout_tx, stdout_rx) = mpsc::channel();
+    thread::spawn(move || {
         let mut buffer = Vec::new();
         let limit = (MAX_CLI_JSON_BYTES as u64).saturating_add(1);
-        stdout_pipe.by_ref().take(limit).read_to_end(&mut buffer)?;
-        let mut sink = std::io::sink();
-        let _ = std::io::copy(&mut stdout_pipe, &mut sink);
-        Ok::<Vec<u8>, std::io::Error>(buffer)
+        let result = stdout_pipe
+            .by_ref()
+            .take(limit)
+            .read_to_end(&mut buffer)
+            .map(|_| buffer);
+        let _ = stdout_tx.send(result);
     });
-    let stderr_handle = thread::spawn(move || {
+
+    let (stderr_tx, stderr_rx) = mpsc::channel();
+    thread::spawn(move || {
         let mut sink = std::io::sink();
         let _ = std::io::copy(&mut stderr_pipe, &mut sink);
+        let _ = stderr_tx.send(());
     });
 
     let deadline = Instant::now() + Duration::from_secs(timeout_secs);
@@ -1240,11 +1258,27 @@ fn run_bounded_command(
         }
     };
 
-    let stdout_bytes = stdout_handle
-        .join()
-        .map_err(|_| "stdout reader thread panicked".to_owned())?
-        .map_err(|error| format!("failed reading subprocess stdout: {error}"))?;
-    let _ = stderr_handle.join();
+    let exit_code = status
+        .code()
+        .ok_or_else(|| "subprocess terminated by signal".to_owned())?;
+
+    // Wait only briefly for reader threads so a descendant holding inherited
+    // pipes open cannot hang evaluation indefinitely; threads detach on timeout.
+    let drain_deadline = Instant::now() + PIPE_DRAIN_TIMEOUT;
+    let stdout_bytes = match stdout_rx.recv_timeout(PIPE_DRAIN_TIMEOUT) {
+        Ok(result) => {
+            result.map_err(|error| format!("failed reading subprocess stdout: {error}"))?
+        }
+        Err(mpsc::RecvTimeoutError::Timeout) => {
+            return Err("timed out draining subprocess stdout".to_owned());
+        }
+        Err(mpsc::RecvTimeoutError::Disconnected) => {
+            return Err("stdout reader thread exited unexpectedly".to_owned());
+        }
+    };
+    if let Some(remaining) = drain_deadline.checked_duration_since(Instant::now()) {
+        let _ = stderr_rx.recv_timeout(remaining);
+    }
 
     if stdout_bytes.len() > MAX_CLI_JSON_BYTES {
         return Err(format!(
@@ -1253,9 +1287,6 @@ fn run_bounded_command(
     }
     let stdout = String::from_utf8(stdout_bytes)
         .map_err(|_| "subprocess stdout was not valid UTF-8".to_owned())?;
-    let exit_code = status
-        .code()
-        .ok_or_else(|| "subprocess terminated by signal".to_owned())?;
     Ok(StreamOutput { exit_code, stdout })
 }
 
@@ -1446,27 +1477,29 @@ fn render_results_json(summary: &EvalSummary) -> Result<String, String> {
     let mut root = BTreeMap::new();
     root.insert(
         "skill_path".to_owned(),
-        JsonValue::String(summary.skill_path.display().to_string()),
+        JsonValue::String(escape_display_text(
+            &summary.skill_path.display().to_string(),
+        )),
     );
     root.insert(
         "skill_slug".to_owned(),
-        JsonValue::String(summary.skill_slug.clone()),
+        JsonValue::String(escape_display_text(&summary.skill_slug)),
     );
     root.insert(
         "skill_sha256_before".to_owned(),
-        JsonValue::String(summary.skill_sha256_before.clone()),
+        JsonValue::String(escape_display_text(&summary.skill_sha256_before)),
     );
     root.insert(
         "installed_skill_sha256".to_owned(),
-        JsonValue::String(summary.installed_skill_sha256.clone()),
+        JsonValue::String(escape_display_text(&summary.installed_skill_sha256)),
     );
     root.insert(
         "skill_sha256_after".to_owned(),
-        JsonValue::String(summary.skill_sha256_after.clone()),
+        JsonValue::String(escape_display_text(&summary.skill_sha256_after)),
     );
     root.insert(
         "cli_version".to_owned(),
-        JsonValue::String(summary.cli_version.clone()),
+        JsonValue::String(escape_display_text(&summary.cli_version)),
     );
     root.insert(
         "runs_per_case".to_owned(),
@@ -1536,14 +1569,20 @@ fn render_results_json(summary: &EvalSummary) -> Result<String, String> {
     );
     root.insert(
         "verdict".to_owned(),
-        JsonValue::String(summary.verdict.clone()),
+        JsonValue::String(escape_display_text(&summary.verdict)),
     );
 
     let mut case_values = Vec::with_capacity(summary.cases.len());
     for case in &summary.cases {
         let mut entry = BTreeMap::new();
-        entry.insert("id".to_owned(), JsonValue::String(case.id.clone()));
-        entry.insert("prompt".to_owned(), JsonValue::String(case.prompt.clone()));
+        entry.insert(
+            "id".to_owned(),
+            JsonValue::String(escape_display_text(&case.id)),
+        );
+        entry.insert(
+            "prompt".to_owned(),
+            JsonValue::String(escape_display_text(&case.prompt)),
+        );
         entry.insert("should_fire".to_owned(), JsonValue::Bool(case.should_fire));
         entry.insert(
             "fired".to_owned(),
@@ -1590,23 +1629,29 @@ fn render_report_markdown(summary: &EvalSummary) -> String {
 
     let mut report = String::new();
     report.push_str("# Trigger Evaluation Report\n\n");
-    report.push_str(&format!("- skill_slug: `{}`\n", summary.skill_slug));
     report.push_str(&format!(
-        "- skill_path: `{}`\n",
-        summary.skill_path.display()
-    ));
-    report.push_str(&format!("- cli_version: `{}`\n", summary.cli_version));
-    report.push_str(&format!(
-        "- skill_sha256_before: `{}`\n",
-        summary.skill_sha256_before
+        "- skill_slug: {}\n",
+        format_markdown_code_span(&summary.skill_slug)
     ));
     report.push_str(&format!(
-        "- installed_skill_sha256: `{}`\n",
-        summary.installed_skill_sha256
+        "- skill_path: {}\n",
+        format_markdown_code_span(&summary.skill_path.display().to_string())
     ));
     report.push_str(&format!(
-        "- skill_sha256_after: `{}`\n",
-        summary.skill_sha256_after
+        "- cli_version: {}\n",
+        format_markdown_code_span(&summary.cli_version)
+    ));
+    report.push_str(&format!(
+        "- skill_sha256_before: {}\n",
+        format_markdown_code_span(&summary.skill_sha256_before)
+    ));
+    report.push_str(&format!(
+        "- installed_skill_sha256: {}\n",
+        format_markdown_code_span(&summary.installed_skill_sha256)
+    ));
+    report.push_str(&format!(
+        "- skill_sha256_after: {}\n",
+        format_markdown_code_span(&summary.skill_sha256_after)
     ));
     report.push_str(&format!("- runs_per_case: `{}`\n", summary.runs_per_case));
     report.push_str(&format!("- timeout_secs: `{}`\n", summary.timeout_secs));
@@ -1615,9 +1660,18 @@ fn render_report_markdown(summary: &EvalSummary) -> String {
     report.push_str(&format!("- planned_runs: `{}`\n", summary.planned_runs));
     report.push_str(&format!("- completed_runs: `{}`\n", summary.completed_runs));
     report.push_str(&format!("- errored_runs: `{}`\n", summary.errored_runs));
-    report.push_str(&format!("- recall: `{recall_line}`\n"));
-    report.push_str(&format!("- false_fire_rate: `{false_fire_line}`\n"));
-    report.push_str(&format!("- verdict: `{}`\n\n", summary.verdict));
+    report.push_str(&format!(
+        "- recall: {}\n",
+        format_markdown_code_span(&recall_line)
+    ));
+    report.push_str(&format!(
+        "- false_fire_rate: {}\n",
+        format_markdown_code_span(&false_fire_line)
+    ));
+    report.push_str(&format!(
+        "- verdict: {}\n\n",
+        format_markdown_code_span(&summary.verdict)
+    ));
     report.push_str("## Per-Prompt Results\n\n");
     report.push_str("| id | expected | outcome | prompt |\n");
     report.push_str("| --- | --- | --- | --- |\n");
@@ -1637,8 +1691,68 @@ fn render_report_markdown(summary: &EvalSummary) -> String {
     report
 }
 
+fn is_unsafe_display_char(ch: char) -> bool {
+    let code = ch as u32;
+    matches!(
+        code,
+        0x0000..=0x001F
+            | 0x007F..=0x009F
+            | 0x00AD
+            | 0x061C
+            | 0x180E
+            | 0x200B..=0x200F
+            | 0x202A..=0x202E
+            | 0x2060..=0x2069
+            | 0x3164
+            | 0xFEFF
+            | 0xE0000..=0xE007F
+            | 0xE0100..=0xE01EF
+    )
+}
+
+fn escape_display_text(value: &str) -> String {
+    let mut escaped = String::with_capacity(value.len());
+    for ch in value.chars() {
+        if is_unsafe_display_char(ch) {
+            let code = ch as u32;
+            let _ = write!(escaped, "<U+{code:04X}>");
+        } else {
+            escaped.push(ch);
+        }
+    }
+    escaped
+}
+
 fn escape_markdown_cell(value: &str) -> String {
-    value.replace(['\r', '\n'], " ").replace('|', "\\|")
+    escape_display_text(value)
+        .replace('\\', "\\\\")
+        .replace('|', "\\|")
+        .replace('`', "\\`")
+}
+
+fn format_markdown_code_span(value: &str) -> String {
+    let escaped = escape_display_text(value);
+    let mut max_run = 0usize;
+    let mut current_run = 0usize;
+    for ch in escaped.chars() {
+        if ch == '`' {
+            current_run += 1;
+            if current_run > max_run {
+                max_run = current_run;
+            }
+        } else {
+            current_run = 0;
+        }
+    }
+    let fence = "`".repeat(max_run + 1);
+    let needs_padding = escaped.starts_with('`')
+        || escaped.ends_with('`')
+        || (escaped.starts_with(' ') && escaped.ends_with(' ') && !escaped.trim().is_empty());
+    if needs_padding {
+        format!("{fence} {escaped} {fence}")
+    } else {
+        format!("{fence}{escaped}{fence}")
+    }
 }
 
 fn format_summary_stdout(summary: &EvalSummary) -> String {
@@ -1659,18 +1773,20 @@ skill_sha256_after: {}\n\
 planned_runs: {}\n\
 completed_runs: {}\n\
 errored_runs: {}\n\
-recall: {recall_line}\n\
-false_fire_rate: {false_fire_line}\n\
+recall: {}\n\
+false_fire_rate: {}\n\
 verdict: {}",
-        summary.skill_slug,
-        summary.cli_version,
-        summary.skill_sha256_before,
-        summary.installed_skill_sha256,
-        summary.skill_sha256_after,
+        escape_display_text(&summary.skill_slug),
+        escape_display_text(&summary.cli_version),
+        escape_display_text(&summary.skill_sha256_before),
+        escape_display_text(&summary.installed_skill_sha256),
+        escape_display_text(&summary.skill_sha256_after),
         summary.planned_runs,
         summary.completed_runs,
         summary.errored_runs,
-        summary.verdict
+        escape_display_text(&recall_line),
+        escape_display_text(&false_fire_line),
+        escape_display_text(&summary.verdict),
     )
 }
 
@@ -1964,5 +2080,19 @@ mod tests {
         assert!(md.contains("negative \\| prompt"));
         assert!(!md.contains('%'));
         assert!(!md.to_ascii_lowercase().contains("all models"));
+    }
+
+    #[test]
+    fn escapes_display_text_and_markdown_code_spans_at_boundaries() {
+        let sample = "\u{0000}\u{001F} \u{007E}\u{007F}\u{009F}\u{00A0}\u{00AD}\u{061C}\u{180E}\u{200B}\u{200F}\u{202A}\u{202E}\u{2060}\u{2069}\u{3164}\u{FEFF}\u{E0000}\u{E007F}\u{E0080}\u{E0100}\u{E01EF}\u{E01F0}";
+        assert_eq!(
+            escape_display_text(sample),
+            "<U+0000><U+001F> ~<U+007F><U+009F>\u{00A0}<U+00AD><U+061C><U+180E><U+200B><U+200F><U+202A><U+202E><U+2060><U+2069><U+3164><U+FEFF><U+E0000><U+E007F>\u{E0080}<U+E0100><U+E01EF>\u{E01F0}"
+        );
+        assert_eq!(escape_markdown_cell("a\\|b`c"), "a\\\\\\|b\\`c");
+        assert_eq!(format_markdown_code_span("plain"), "`plain`");
+        assert_eq!(format_markdown_code_span("a`b"), "``a`b``");
+        assert_eq!(format_markdown_code_span("`edge`"), "`` `edge` ``");
+        assert_eq!(format_markdown_code_span(" spaced "), "`  spaced  `");
     }
 }

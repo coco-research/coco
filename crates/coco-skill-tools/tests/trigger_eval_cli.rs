@@ -1048,7 +1048,12 @@ exit 0\n",
         .args(["--runs", "1", "--yes", "--allow-live-provider"])
         .output()
         .expect("run fake claude escape");
-    assert_eq!(exit_code(&live_out), 0, "stderr: {}", stderr_text(&live_out));
+    assert_eq!(
+        exit_code(&live_out),
+        0,
+        "stderr: {}",
+        stderr_text(&live_out)
+    );
     let out_stdout = stdout_text(&live_out);
     assert_no_forbidden_display_chars(&out_stdout, "cli stdout", true);
     assert!(out_stdout.contains("<U+001B>"));
@@ -1102,7 +1107,14 @@ exit 0\n",
         .arg(&fake_bin)
         .arg("--out-dir")
         .arg(&out_dir)
-        .args(["--runs", "1", "--timeout-secs", "2", "--yes", "--allow-live-provider"])
+        .args([
+            "--runs",
+            "1",
+            "--timeout-secs",
+            "2",
+            "--yes",
+            "--allow-live-provider",
+        ])
         .output()
         .expect("run grandchild exit test");
     let elapsed = start.elapsed();
@@ -1158,7 +1170,14 @@ exec sleep 10\n",
         .arg(&fake_bin)
         .arg("--out-dir")
         .arg(&out_dir)
-        .args(["--runs", "1", "--timeout-secs", "1", "--yes", "--allow-live-provider"])
+        .args([
+            "--runs",
+            "1",
+            "--timeout-secs",
+            "1",
+            "--yes",
+            "--allow-live-provider",
+        ])
         .output()
         .expect("run grandchild timeout test");
     let elapsed = start.elapsed();
@@ -1208,7 +1227,14 @@ exit 0\n",
         .arg(&cases_path)
         .arg("--claude-bin")
         .arg(&fake_bin)
-        .args(["--runs", "1", "--timeout-secs", "2", "--yes", "--allow-live-provider"])
+        .args([
+            "--runs",
+            "1",
+            "--timeout-secs",
+            "2",
+            "--yes",
+            "--allow-live-provider",
+        ])
         .output()
         .expect("run grandchild version test");
     let elapsed = start.elapsed();
@@ -1332,7 +1358,10 @@ fn cli_handles_missing_folder_bad_bytes_huge_input_and_killed_program() {
             MAX_CLI_JSON_BYTES,
         )
         .expect("valid huge JSON");
-        assert_eq!(parsed.as_object().unwrap()["errored_runs"].as_u64(), Some(1));
+        assert_eq!(
+            parsed.as_object().unwrap()["errored_runs"].as_u64(),
+            Some(1)
+        );
         assert_eq!(
             parsed.as_object().unwrap()["verdict"].as_str(),
             Some("UNMEASURED / FAILED")

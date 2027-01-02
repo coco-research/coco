@@ -1,6 +1,7 @@
 """Tests for the skill improve runner: the pure core, the proposer, and one round."""
 
 import contextlib
+import copy
 import hashlib
 import io
 import json
@@ -1701,6 +1702,140 @@ class ImproveRoundTest(unittest.TestCase):
         self.assertEqual([(p["status"], p["reason"]) for p in rec["proposals"]],
                          [("failed", "exit 3"), ("failed", "exit 3")])
         self.assertEqual(last_json(stdout)["outcome"], "no change")
+
+    def _run_with_phase_spy(self, name, steps, k, extra=None):
+        root = self.tmp / name
+        make_tree(root)
+        out = self.tmp / (name + "-out")
+        log = self.tmp / (name + ".log")
+        events, atomic_writes = [], []
+
+        def wrap_plain(label, orig):
+            def _wrapped(*args, **kwargs):
+                events.append((label,))
+                return orig(*args, **kwargs)
+            return _wrapped
+
+        orig_claim = improve.claim_round
+
+        def _claim(*args, **kwargs):
+            rid, path = orig_claim(*args, **kwargs)
+            events.append(("claim_round", rid, pathlib.Path(path)))
+            return rid, path
+
+        orig_write = improve.write_json_atomic
+
+        def _write(path, obj):
+            after_propose = any(e[0] == "run_proposer" for e in events)
+            atomic_writes.append((pathlib.Path(path), copy.deepcopy(obj), after_propose))
+            events.append(("write_json_atomic", after_propose))
+            return orig_write(path, obj)
+
+        orig_propose = improve.run_proposer
+
+        def _propose(argv, prompt, ws, index, state):
+            events.append(("run_proposer", index))
+            return orig_propose(argv, prompt, ws, index, state)
+
+        orig_score = improve.score_split
+
+        def _score(cfg, split, skill_md_path):
+            events.append(("score_split", split))
+            return orig_score(cfg, split, skill_md_path)
+
+        with contextlib.ExitStack() as stack:
+            stack.enter_context(mock.patch.object(improve, "claim_round", wraps=_claim))
+            stack.enter_context(mock.patch.object(improve, "write_json_atomic", wraps=_write))
+            stack.enter_context(mock.patch.object(improve, "run_proposer", wraps=_propose))
+            stack.enter_context(mock.patch.object(improve, "score_split", wraps=_score))
+            for fn in ("compose", "begin_peek", "peek_stats", "write_branch", "apply_branch"):
+                orig = getattr(improve, fn)
+                stack.enter_context(mock.patch.object(improve, fn, wraps=wrap_plain(fn, orig)))
+            code, stdout, stderr = self.run_case(
+                steps, out, k=k, root=root, extra=extra, env={"STUB_LOG": str(log)})
+        return {"code": code, "stdout": stdout, "stderr": stderr, "root": root, "out": out,
+                "log": log, "events": events, "atomic_writes": atomic_writes}
+
+    def test_round_exit_4_p1_and_p2_exact_single_aborted_ledger_write_and_no_later_phases(self):
+        cases = [
+            ("spy-exit4-p1", [{"exit": 4, "stdout": fenced(RULE_A)}, reply(RULE_BC)], 2, 1,
+             "p1", [("p1", "failed", "exit 4")]),
+            ("spy-exit4-p2", [reply(RULE_BC), {"exit": 4}, reply(RULE_A)], 3, 2,
+             "p2", [("p1", "ok", None), ("p2", "failed", "exit 4")]),
+        ]
+        for name, steps, k, n_calls, stop_pid, want_proposals in cases:
+            with self.subTest(stop_pid=stop_pid):
+                r = self._run_with_phase_spy(name, steps, k=k, extra=["--apply"])
+                self.assertEqual(r["code"], 4, r["stderr"])
+                lpath = ledger_path(r["root"], "r001")
+                on_disk = json.loads(lpath.read_text())
+                names = [e[0] for e in r["events"]]
+                self.assertEqual(
+                    names,
+                    ["claim_round", "score_split", "write_json_atomic"]
+                    + ["run_proposer"] * n_calls
+                    + ["write_json_atomic"])
+                pre = [w for w in r["atomic_writes"] if not w[2]]
+                post = [w for w in r["atomic_writes"] if w[2]]
+                self.assertEqual(len(pre), 1)
+                self.assertEqual(pre[0][0], lpath)
+                self.assertEqual(pre[0][1]["outcome"], "started")
+                self.assertEqual(pre[0][1]["proposer"]["calls"], 0)
+                self.assertEqual(pre[0][1]["proposals"], [])
+                self.assertEqual(len(post), 1)
+                final_path, final_rec, _ = post[0]
+                want_reason = "proposer terminal stop (exit 4) at %s" % stop_pid
+                self.assertEqual(final_path, lpath)
+                self.assertEqual(final_rec["outcome"], "aborted")
+                self.assertEqual(final_rec["reason"], want_reason)
+                self.assertEqual(final_rec["proposer"]["calls"], n_calls)
+                self.assertEqual(final_rec["peek_count"], 0)
+                self.assertIsNone(final_rec["candidate"])
+                self.assertIsNone(final_rec["compose"])
+                self.assertEqual(
+                    [(p["id"], p["status"], p["reason"]) for p in final_rec["proposals"]],
+                    want_proposals)
+                for p in final_rec["proposals"]:
+                    self.assertNotIn("dev", p)
+                self.assertEqual(final_rec, on_disk)
+                self.assertEqual(
+                    [e for e in r["events"] if e[0] == "run_proposer"],
+                    [("run_proposer", i) for i in range(1, n_calls + 1)])
+                self.assertEqual(len(r["log"].read_text().splitlines()), n_calls)
+                self.assertEqual(
+                    [e for e in r["events"] if e[0] == "score_split"],
+                    [("score_split", "dev")])
+                for later in ("compose", "begin_peek", "peek_stats", "write_branch", "apply_branch"):
+                    self.assertNotIn(later, names)
+                self.assertEqual(last_json(r["stdout"])["outcome"], "aborted")
+                self.assertFalse((r["out"] / "candidate").exists())
+                self.assertFalse((r["out"] / "branch").exists())
+                self.assertEqual((r["root"] / "skills" / "toy" / "SKILL.md").read_text(), BASE)
+                if stop_pid == "p2":
+                    self.assertEqual((r["out"] / "proposals" / "p1" / "SKILL.md").read_text(), RULE_BC)
+
+        # Controls prove the spy sees both the extra post-propose save() and apply phases.
+        ctrl3 = self._run_with_phase_spy("spy-exit3-ctrl", [{"exit": 3}, {"exit": 3}], k=2, extra=["--apply"])
+        self.assertEqual(ctrl3["code"], 0, ctrl3["stderr"])
+        ctrl3_lpath = ledger_path(ctrl3["root"], "r001")
+        ctrl3_names = [e[0] for e in ctrl3["events"]]
+        self.assertEqual(
+            ctrl3_names,
+            ["claim_round", "score_split", "write_json_atomic",
+             "run_proposer", "run_proposer", "write_json_atomic", "write_json_atomic"])
+        ctrl3_post = [w for w in ctrl3["atomic_writes"] if w[2]]
+        self.assertEqual(len(ctrl3_post), 2)
+        self.assertEqual(ctrl3_post[0][1]["outcome"], "started")
+        self.assertEqual(ctrl3_post[0][1]["proposer"]["calls"], 2)
+        self.assertEqual(ctrl3_post[1][1]["outcome"], "no change")
+        self.assertEqual(ctrl3_post[1][1], json.loads(ctrl3_lpath.read_text()))
+
+        kept = self._run_with_phase_spy("spy-kept-ctrl", [reply(RULE_BC)], k=1, extra=["--apply"])
+        self.assertEqual(kept["code"], 0, kept["stderr"])
+        self.assertEqual(last_json(kept["stdout"])["outcome"], "kept")
+        kept_names = [e[0] for e in kept["events"]]
+        for phase in ("begin_peek", "peek_stats", "write_branch", "apply_branch"):
+            self.assertEqual(kept_names.count(phase), 1, phase)
 
 
 if __name__ == "__main__":

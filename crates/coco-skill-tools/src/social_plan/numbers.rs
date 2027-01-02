@@ -1,17 +1,18 @@
-//! Exact number extraction, English number-word folding, and signed values (P1, P2, P6).
+//! Exact number extraction, English number-word folding, signed values, and N1/N2 scans (P1, P2, P6).
 #![forbid(unsafe_code)]
 
 use std::collections::BTreeSet;
 
+use super::numbers_lex::{
+    mask_inline_citations, tokenize, Token, TokenKind, MAX_SCALED_INT_DIGITS,
+};
 pub use super::numeric_value::NumericValue;
 use super::numeric_value::{classify_word_number, WordNumber};
-use super::parse::is_fact_id;
 pub use super::unicode_norm::{
-    find_mixed_script_words, is_invisible, is_non_ascii_numeric, normalize_phrase_text,
-    strip_invisible_and_markdown, MixedScriptWord, Script,
+    find_lookalike_number_words, find_mixed_script_words, find_styled_letter_words, is_invisible,
+    is_non_ascii_numeric, is_styled_letter, normalize_phrase_text, strip_invisible_and_markdown,
+    LookalikeNumberWord, MixedScriptWord, Script,
 };
-
-const MAX_SCALED_INT_DIGITS: usize = 1_000;
 
 /// Single numeric claim extracted from ASCII digits or English number words.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -28,15 +29,17 @@ pub struct NonAsciiNumeric {
     pub code_point: u32,
 }
 
-/// Result of scanning text for P1 non-ASCII numerics, P2 word numbers, and P6 signed values.
+/// Result of scanning text for P1 non-ASCII numerics, P2 word numbers, P6 signed values, and N2 obfuscation.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct NumberScan {
     pub values: Vec<NumericClaim>,
     pub non_ascii_numerics: Vec<NonAsciiNumeric>,
     pub overflow_phrases: Vec<String>,
+    pub styled_words: Vec<String>,
+    pub lookalike_numbers: Vec<LookalikeNumberWord>,
 }
 
-/// Scan text for P1 non-ASCII numerics, P2 English number words, and P6 signed numbers.
+/// Scan text for P1 non-ASCII numerics, P2 English number words, P6 signed numbers, and N2 styled/lookalike forms.
 pub fn scan_numbers(text: &str) -> NumberScan {
     let mut scan = NumberScan::default();
     let mut seen_non_ascii = BTreeSet::new();
@@ -48,203 +51,14 @@ pub fn scan_numbers(text: &str) -> NumberScan {
             });
         }
     }
+    scan.styled_words = find_styled_letter_words(text);
+    scan.lookalike_numbers = find_lookalike_number_words(text);
 
     let masked = mask_inline_citations(text);
     let cleaned = strip_invisible_and_markdown(&masked);
     let tokens = tokenize(&cleaned);
     fold_tokens(&tokens, &mut scan);
     scan
-}
-
-fn mask_inline_citations(text: &str) -> String {
-    let mut out = String::with_capacity(text.len());
-    let mut rest = text;
-    while let Some((before, after_open)) = rest.split_once('[') {
-        out.push_str(before);
-        let Some(delim_pos) = after_open.find(['[', ']']) else {
-            out.push('[');
-            out.push_str(after_open);
-            return out;
-        };
-        if after_open.as_bytes()[delim_pos] == b'[' {
-            out.push('[');
-            out.push_str(&after_open[..delim_pos]);
-            rest = &after_open[delim_pos..];
-            continue;
-        }
-        let inner = &after_open[..delim_pos];
-        let mut tokens = inner
-            .split(|ch: char| matches!(ch, ',' | ';') || ch.is_ascii_whitespace())
-            .filter(|token| !token.is_empty());
-        if tokens.next().is_some_and(is_fact_id) && tokens.all(is_fact_id) {
-            out.push(' ');
-        } else {
-            out.push('[');
-            out.push_str(inner);
-            out.push(']');
-        }
-        rest = &after_open[delim_pos + 1..];
-    }
-    out.push_str(rest);
-    out
-}
-
-enum TokenKind {
-    Word { lower: String, negative: bool },
-    Number(NumericValue),
-    And,
-    Separator,
-}
-
-struct Token {
-    kind: TokenKind,
-    raw: String,
-}
-
-fn tokenize(cleaned: &str) -> Vec<Token> {
-    let chars: Vec<char> = cleaned.chars().collect();
-    let mut tokens = Vec::new();
-    let mut idx = 0usize;
-
-    while idx < chars.len() {
-        let ch = chars[idx];
-        let prev_is_alnum = idx > 0 && chars[idx - 1].is_alphanumeric();
-        let next = chars.get(idx + 1).copied();
-        let has_minus = matches!(ch, '\u{2212}' | '\u{FF0D}') || (ch == '-' && !prev_is_alnum);
-        let dot_digit = ch == '.' && next.is_some_and(|c| c.is_ascii_digit()) && !prev_is_alnum;
-
-        if has_minus {
-            let signed_num = next.is_some_and(|c| {
-                c.is_ascii_digit()
-                    || (c == '.' && chars.get(idx + 2).is_some_and(|d| d.is_ascii_digit()))
-            });
-            if signed_num {
-                let (value, raw, end) = read_ascii_number(&chars, idx + 1, true, ch);
-                tokens.push(Token {
-                    kind: TokenKind::Number(value),
-                    raw,
-                });
-                idx = end;
-                continue;
-            }
-            if next.is_some_and(char::is_alphabetic) {
-                push_separator(&mut tokens);
-                let (lower, raw, end) = read_word(&chars, idx + 1, Some(ch));
-                tokens.push(Token {
-                    kind: TokenKind::Word {
-                        lower,
-                        negative: true,
-                    },
-                    raw,
-                });
-                idx = end;
-                continue;
-            }
-        }
-
-        if ch.is_ascii_digit() || dot_digit {
-            let (value, raw, end) = read_ascii_number(&chars, idx, false, '\0');
-            tokens.push(Token {
-                kind: TokenKind::Number(value),
-                raw,
-            });
-            idx = end;
-            continue;
-        }
-
-        if ch.is_alphabetic() {
-            let (lower, raw, end) = read_word(&chars, idx, None);
-            let kind = if lower == "and" {
-                TokenKind::And
-            } else {
-                TokenKind::Word {
-                    lower,
-                    negative: false,
-                }
-            };
-            tokens.push(Token { kind, raw });
-            idx = end;
-            continue;
-        }
-
-        let is_word_hyphen = ch == '-' && prev_is_alnum && next.is_some_and(char::is_alphabetic);
-        if !ch.is_whitespace() && !is_word_hyphen {
-            push_separator(&mut tokens);
-        }
-        idx += 1;
-    }
-
-    tokens
-}
-
-fn push_separator(tokens: &mut Vec<Token>) {
-    if !matches!(
-        tokens.last().map(|tok| &tok.kind),
-        Some(TokenKind::Separator)
-    ) {
-        tokens.push(Token {
-            kind: TokenKind::Separator,
-            raw: String::new(),
-        });
-    }
-}
-
-fn read_word(chars: &[char], start: usize, sign: Option<char>) -> (String, String, usize) {
-    let mut raw = String::new();
-    let mut lower = String::new();
-    raw.extend(sign);
-    let mut idx = start;
-    while idx < chars.len() && chars[idx].is_alphabetic() {
-        raw.push(chars[idx]);
-        lower.extend(chars[idx].to_lowercase());
-        idx += 1;
-    }
-    (lower, raw, idx)
-}
-
-fn read_ascii_number(
-    chars: &[char],
-    start: usize,
-    negative: bool,
-    sign: char,
-) -> (NumericValue, String, usize) {
-    let mut raw = String::new();
-    let mut int_part = String::new();
-    let mut frac_part = String::new();
-    if negative {
-        raw.push(sign);
-    }
-
-    let mut idx = consume_digits(chars, start, &mut int_part, &mut raw);
-    if (1..=3).contains(&int_part.len()) && !int_part.starts_with('0') {
-        while idx + 3 < chars.len()
-            && chars[idx] == ','
-            && chars[idx + 1..=idx + 3].iter().all(char::is_ascii_digit)
-            && !chars.get(idx + 4).is_some_and(char::is_ascii_digit)
-        {
-            raw.push(',');
-            idx = consume_digits(chars, idx + 1, &mut int_part, &mut raw);
-        }
-    }
-
-    if chars.get(idx) == Some(&'.') && chars.get(idx + 1).is_some_and(char::is_ascii_digit) {
-        raw.push('.');
-        idx = consume_digits(chars, idx + 1, &mut frac_part, &mut raw);
-    }
-
-    let value = NumericValue::from_parts(negative, &int_part, &frac_part)
-        .expect("consume_digits collects ASCII digits only");
-    (value, raw, idx)
-}
-
-fn consume_digits(chars: &[char], start: usize, digits: &mut String, raw: &mut String) -> usize {
-    let mut idx = start;
-    while idx < chars.len() && chars[idx].is_ascii_digit() {
-        digits.push(chars[idx]);
-        raw.push(chars[idx]);
-        idx += 1;
-    }
-    idx
 }
 
 #[derive(Default)]
@@ -365,6 +179,10 @@ fn fold_tokens(tokens: &[Token], scan: &mut NumberScan) {
         let token = &tokens[idx];
         match &token.kind {
             TokenKind::Separator => acc.flush(scan),
+            TokenKind::Overflow => {
+                acc.flush(scan);
+                scan.overflow_phrases.push(token.raw.clone());
+            }
             TokenKind::And => {
                 if let Some(next_idx) = try_fold_mixed_half(&mut acc, tokens, idx, scan) {
                     idx = next_idx;
@@ -376,30 +194,68 @@ fn fold_tokens(tokens: &[Token], scan: &mut NumberScan) {
                     acc.flush(scan);
                 }
             }
-            TokenKind::Number(value) => {
+            TokenKind::Number { value, glued_scale } => {
                 acc.flush(scan);
-                if matches!(
-                    unsigned_word(tokens.get(idx + 1)).and_then(|(w, _)| classify_word_number(w)),
-                    Some(WordNumber::Hundred | WordNumber::Major(_))
-                ) {
-                    let rendered = value.to_string();
-                    if !rendered.contains('.') {
-                        let negative = rendered.starts_with('-');
-                        if let Ok(n) = rendered.trim_start_matches('-').parse::<u128>() {
-                            if (1..1_000).contains(&n) {
-                                acc.touch(negative, &token.raw);
-                                acc.current = n;
-                                acc.has_unit = true;
-                                idx += 1;
-                                continue;
-                            }
-                        }
-                    }
-                }
-                idx = fold_ascii_with_scales(value, &token.raw, tokens, idx, scan);
+                idx =
+                    fold_number_token(value, *glued_scale, &token.raw, tokens, idx, &mut acc, scan);
                 continue;
             }
             TokenKind::Word { lower, negative } => {
+                if !*negative && matches!(lower.as_str(), "minus" | "negative") {
+                    acc.flush(scan);
+                    match tokens.get(idx + 1) {
+                        Some(Token {
+                            kind: TokenKind::Number { value, glued_scale },
+                            raw: next_raw,
+                        }) if !value.is_negative() => {
+                            let neg = value.negated();
+                            let combined = format!("{} {next_raw}", token.raw);
+                            idx = fold_number_token(
+                                &neg,
+                                *glued_scale,
+                                &combined,
+                                tokens,
+                                idx + 1,
+                                &mut acc,
+                                scan,
+                            );
+                            continue;
+                        }
+                        Some(Token {
+                            kind: TokenKind::Overflow,
+                            raw: next_raw,
+                        }) => {
+                            scan.overflow_phrases
+                                .push(format!("{} {next_raw}", token.raw));
+                            idx += 2;
+                            continue;
+                        }
+                        Some(Token {
+                            kind:
+                                TokenKind::Word {
+                                    lower: next_lower,
+                                    negative: false,
+                                },
+                            raw: next_raw,
+                        }) if classify_word_number(next_lower).is_some() => {
+                            let combined = format!("{} {next_raw}", token.raw);
+                            idx = fold_word(
+                                tokens,
+                                idx + 1,
+                                next_lower,
+                                true,
+                                &combined,
+                                &mut acc,
+                                scan,
+                            );
+                            continue;
+                        }
+                        _ => {
+                            idx += 1;
+                            continue;
+                        }
+                    }
+                }
                 idx = fold_word(tokens, idx, lower, *negative, &token.raw, &mut acc, scan);
                 continue;
             }
@@ -408,6 +264,43 @@ fn fold_tokens(tokens: &[Token], scan: &mut NumberScan) {
     }
 
     acc.flush(scan);
+}
+
+fn fold_number_token(
+    value: &NumericValue,
+    glued_scale: Option<u128>,
+    raw: &str,
+    tokens: &[Token],
+    idx: usize,
+    acc: &mut PhraseAcc,
+    scan: &mut NumberScan,
+) -> usize {
+    if glued_scale.is_some() {
+        scan.values.push(NumericClaim {
+            value: value.clone(),
+            raw: raw.to_owned(),
+            from_word: false,
+        });
+        return idx + 1;
+    }
+    if matches!(
+        unsigned_word(tokens.get(idx + 1)).and_then(|(w, _)| classify_word_number(w)),
+        Some(WordNumber::Hundred | WordNumber::Major(_))
+    ) {
+        let rendered = value.to_string();
+        if !rendered.contains('.') {
+            let negative = value.is_negative();
+            if let Ok(n) = rendered.trim_start_matches('-').parse::<u128>() {
+                if (1..1_000).contains(&n) {
+                    acc.touch(negative, raw);
+                    acc.current = n;
+                    acc.has_unit = true;
+                    return idx + 1;
+                }
+            }
+        }
+    }
+    fold_ascii_with_scales(value, raw, tokens, idx, scan)
 }
 
 fn fold_ascii_with_scales(
@@ -467,8 +360,11 @@ fn fold_ascii_with_scales(
                     claim_raw.push(' ');
                     claim_raw.push_str(&tok.raw);
                 }
-                let negative =
-                    rendered.starts_with('-') || raw.starts_with(['-', '\u{2212}', '\u{FF0D}']);
+                let lower_raw = raw.to_ascii_lowercase();
+                let negative = value.is_negative()
+                    || raw.starts_with(['-', '\u{2212}', '\u{FF0D}'])
+                    || lower_raw.starts_with("minus ")
+                    || lower_raw.starts_with("negative ");
                 let digits = rendered.trim_start_matches('-');
                 let half_val = NumericValue::from_parts(negative, digits, "5")
                     .expect("integer digits and .5 are ASCII");
@@ -974,5 +870,63 @@ mod tests {
         let scan = scan_numbers(&format!("{}[F1] 14s", "[".repeat(50_000)));
         assert_eq!(scan.values.len(), 1);
         assert_eq!(scan.values[0].value.to_string(), "14");
+    }
+
+    #[test]
+    fn n1_and_n2_glued_scales_trillion_minus_negative_and_obfuscated_forms() {
+        let cases: &[(&str, &[&str])] = &[
+            ("10k users", &["10000"]),
+            ("$5m", &["5000000"]),
+            ("-$5m", &["-5000000"]),
+            (
+                "$5mn and 2.5bn and 3B and 4tn and 2T",
+                &[
+                    "5000000",
+                    "2500000000",
+                    "3000000000",
+                    "4000000000000",
+                    "2000000000000",
+                ],
+            ),
+            ("two trillion", &["2000000000000"]),
+            ("two trillion and five hundred billion", &["2500000000000"]),
+            ("half a trillion", &["500000000000"]),
+            ("minus five", &["-5"]),
+            ("negative five", &["-5"]),
+            ("minus 10k", &["-10000"]),
+            ("negative two trillion", &["-2000000000000"]),
+            ("minus one", &["-1"]),
+            ("minus 0 and a half", &["-0.5"]),
+            ("twenty minus five", &["20", "-5"]),
+            ("negative feedback", &[]),
+            ("10 m", &["10"]),
+            ("14s", &["14"]),
+            ("3x", &["3"]),
+            ("5G", &["5"]),
+            ("4K video", &["4000"]),
+            ("B2B", &["2"]),
+        ];
+        for (input, expected) in cases {
+            assert_eq!(values_as_strings(input), *expected, "input: {input}");
+        }
+
+        let bold_fifty = scan_numbers("\u{1D41F}\u{1D422}\u{1D41F}\u{1D42D}\u{1D432} percent");
+        assert_eq!(bold_fifty.styled_words.len(), 1);
+        let fullwidth_fifty = scan_numbers("\u{FF46}\u{FF49}\u{FF46}\u{FF54}\u{FF59} percent");
+        assert_eq!(fullwidth_fifty.styled_words.len(), 1);
+        let circled_fifty = scan_numbers("\u{24D5}\u{24D8}\u{24D5}\u{24E3}\u{24E8} percent");
+        assert_eq!(circled_fifty.styled_words.len(), 1);
+        let cyr_six = scan_numbers("\u{0455}\u{0456}\u{0445} teams");
+        assert_eq!(cyr_six.lookalike_numbers.len(), 1);
+        assert_eq!(cyr_six.lookalike_numbers[0].folded, "six");
+
+        for honest in [
+            "Мы запустили новую версию вчера к вечеру и собрали отзывы.",
+            "Κυκλοφορήσαμε τη νέα έκδοση χθες και συλλέξαμε σχόλια.",
+        ] {
+            let s = scan_numbers(honest);
+            assert!(s.styled_words.is_empty(), "styled: {honest}");
+            assert!(s.lookalike_numbers.is_empty(), "lookalike: {honest}");
+        }
     }
 }

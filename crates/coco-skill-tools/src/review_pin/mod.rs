@@ -140,10 +140,10 @@ pub fn sha256_hex(data: &[u8]) -> String {
     msg.resize((data.len() + 9).div_ceil(64) * 64 - 8, 0);
     msg.extend_from_slice(&((data.len() as u64).wrapping_mul(8)).to_be_bytes());
     let wa = u32::wrapping_add;
-    for blk in msg.chunks_exact(64) {
+    for blk in msg.as_chunks::<64>().0 {
         let mut w = [0u32; 64];
-        for (i, c) in blk.chunks_exact(4).enumerate() {
-            w[i] = u32::from_be_bytes([c[0], c[1], c[2], c[3]]);
+        for (i, c) in blk.as_chunks::<4>().0.iter().enumerate() {
+            w[i] = u32::from_be_bytes(*c);
         }
         for i in 16..64 {
             let (x, y) = (w[i - 15], w[i - 2]);

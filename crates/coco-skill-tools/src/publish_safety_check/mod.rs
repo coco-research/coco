@@ -105,13 +105,23 @@ pub fn load_blocklist(
     if !check_regular(path, "blocklist", !required)? {
         return Ok(Vec::new());
     }
+    let content = read_utf8_file(path, "blocklist")?;
+    let content = content.strip_prefix('\u{feff}').unwrap_or(&content);
     let mut entries = Vec::new();
-    for (idx, raw_line) in read_utf8_file(path, "blocklist")?.lines().enumerate() {
-        let line = raw_line.trim();
-        if line.is_empty() || line.starts_with('#') {
+    for (idx, raw_line) in content.lines().enumerate() {
+        let trimmed = raw_line.trim();
+        if trimmed.is_empty() {
             continue;
         }
         let ln = idx + 1;
+        let stripped = zw_view(trimmed).0;
+        let line = stripped.trim();
+        if line.is_empty() {
+            return Err(format!("empty or invisible literal in blocklist line {ln}"));
+        }
+        if line.starts_with('#') {
+            continue;
+        }
         if line.starts_with("regex:") {
             return Err(format!("unsupported regex entry in blocklist line {ln}"));
         }

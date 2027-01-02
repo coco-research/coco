@@ -45,6 +45,15 @@ const GROWTH_EXACT_TARGETS: &[&str] = &[
 
 const GROWTH_PREFIX_TARGETS: &[&str] = &["follower", "view", "impression", "click", "subscriber"];
 
+/// Soft claims and superlatives surfaced as human-review notes rather than hard violations (N8).
+const SOFT_REVIEW_PHRASES: &[&str] = &[
+    "quickest",
+    "nobody is faster",
+    "no other tool",
+    "everyone",
+    "never crashes",
+];
+
 /// Quantitative prefixes accepted before unhyphenated `fold` (`tenfold`, `hundredfold`, `10fold`).
 const FOLD_WORD_PREFIXES: &[&str] = &[
     "one",
@@ -293,6 +302,25 @@ pub fn find_growth_claims(text: &str) -> Vec<String> {
     hits
 }
 
+/// Return deduplicated soft claims/superlatives that need human review rather than refusal (N8).
+pub fn find_soft_review_phrases(text: &str) -> Vec<&'static str> {
+    let normalized = normalize_phrase_text(text);
+    let words: Vec<&str> = normalized
+        .split(|ch: char| !ch.is_alphanumeric())
+        .filter(|word| !word.is_empty())
+        .collect();
+    SOFT_REVIEW_PHRASES
+        .iter()
+        .copied()
+        .filter(|phrase| {
+            let needle: Vec<&str> = phrase.split(' ').collect();
+            words
+                .windows(needle.len())
+                .any(|window| window == needle.as_slice())
+        })
+        .collect()
+}
+
 fn push_unique(seen: &mut BTreeSet<String>, out: &mut Vec<String>, item: &str) {
     if !seen.contains(item) {
         let owned = item.to_owned();
@@ -507,5 +535,17 @@ mod tests {
             elapsed.as_secs() < 5,
             "expected < 5s on large inputs, took {elapsed:?}"
         );
+    }
+
+    #[test]
+    fn soft_review_phrases_match_normalized_word_boundaries() {
+        assert_eq!(
+            find_soft_review_phrases(
+                "The **qu\u{200B}ickest** tool. Nobody-is-faster! No other tool. Everyone loves it; never crashes."
+            ),
+            SOFT_REVIEW_PHRASES
+        );
+        assert!(find_soft_review_phrases("Cold builds take 14 seconds.").is_empty());
+        assert!(find_soft_review_phrases("Every team tested it.").is_empty());
     }
 }

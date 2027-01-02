@@ -21,6 +21,9 @@ const MAX_JSON_OUTPUT_BYTES: usize = MAX_CLI_JSON_BYTES - 1;
 
 const USAGE: &str = "usage: coco-skill-tools check-social-plan --facts <facts.md> --plan <plan.md> --limits <platform-limits.md> [--json] [--as-of YYYY-MM-DD]";
 
+const REVIEW_NOTE_CAVEAT: &str =
+    "The human-review word list will never be complete; a person must still read every post.";
+
 const HELP: &str = "\
 usage: coco-skill-tools check-social-plan --facts <facts.md> --plan <plan.md> --limits <platform-limits.md> [--json] [--as-of YYYY-MM-DD]
 
@@ -119,6 +122,7 @@ pub fn render_markdown(report: &ValidationReport, counts: ReportCounts) -> Strin
         ("Verified platforms", counts.verified_platforms_count),
         ("Posts checked", counts.posts_count),
         ("Violations", report.violations.len()),
+        ("Human review notes", report.review_notes.len()),
         ("Open gaps", report.open_gaps.len()),
         ("No-claim posts", report.no_claim_posts.len()),
         ("Stale limit warnings", report.stale_warnings.len()),
@@ -180,6 +184,20 @@ pub fn render_markdown(report: &ValidationReport, counts: ReportCounts) -> Strin
     );
     write_section(
         &mut out,
+        "Human Review Notes",
+        Some(REVIEW_NOTE_CAVEAT),
+        &report.review_notes,
+        |note| {
+            format!(
+                "{} (line {}): {}",
+                escape_display_text(&note.scope),
+                note.line,
+                escape_display_text(&note.message)
+            )
+        },
+    );
+    write_section(
+        &mut out,
         "Violations",
         None,
         &report.violations,
@@ -193,6 +211,10 @@ pub fn render_markdown(report: &ValidationReport, counts: ReportCounts) -> Strin
             )
         },
     );
+
+    if report.review_notes.is_empty() {
+        let _ = writeln!(out, "\nNote: {REVIEW_NOTE_CAVEAT}");
+    }
 
     out.trim_end().to_owned()
 }
@@ -250,6 +272,13 @@ pub fn render_json(report: &ValidationReport, counts: ReportCounts) -> Result<St
             ("detail", json_escaped(&gap.description)),
         ]))
     })?;
+    let review_notes = json_list(&report.review_notes, |note| {
+        Ok(json_object([
+            ("scope", json_escaped(&note.scope)),
+            ("line", json_usize(note.line)?),
+            ("message", json_escaped(&note.message)),
+        ]))
+    })?;
     let violations = json_list(&report.violations, |violation| {
         Ok(json_object([
             ("kind", JsonValue::String(violation.kind.to_string())),
@@ -272,6 +301,11 @@ pub fn render_json(report: &ValidationReport, counts: ReportCounts) -> Result<St
         ("stale_warnings".to_owned(), warnings),
         ("no_claim_posts".to_owned(), no_claims),
         ("needs_source_markers".to_owned(), gaps),
+        ("review_notes".to_owned(), review_notes),
+        (
+            "review_note_caveat".to_owned(),
+            JsonValue::String(REVIEW_NOTE_CAVEAT.to_owned()),
+        ),
         ("violations".to_owned(), violations),
     ]);
     for (key, value) in [
@@ -280,6 +314,7 @@ pub fn render_json(report: &ValidationReport, counts: ReportCounts) -> Result<St
         ("verified_platforms_count", counts.verified_platforms_count),
         ("posts_count", counts.posts_count),
         ("violations_count", report.violations.len()),
+        ("review_notes_count", report.review_notes.len()),
         ("needs_source_count", report.open_gaps.len()),
         ("no_claim_posts_count", report.no_claim_posts.len()),
         ("stale_warnings_count", report.stale_warnings.len()),

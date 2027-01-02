@@ -20,6 +20,7 @@ pub enum TokenKind {
     },
     Overflow,
     And,
+    Percent,
     Separator,
 }
 
@@ -106,10 +107,26 @@ pub fn tokenize(cleaned: &str) -> Vec<Token> {
             }
         }
 
+        if is_currency(ch) && starts_ascii_number(&chars, idx + 1) {
+            let (kind, raw, end) = read_ascii_number(&chars, idx + 1, None, Some(ch), false);
+            tokens.push(Token { kind, raw });
+            idx = end;
+            continue;
+        }
+
         if ch.is_ascii_digit() || dot_digit {
             let (kind, raw, end) = read_ascii_number(&chars, idx, None, None, before_is_alpha);
             tokens.push(Token { kind, raw });
             idx = end;
+            continue;
+        }
+
+        if ch == '%' {
+            tokens.push(Token {
+                kind: TokenKind::Percent,
+                raw: "%".to_owned(),
+            });
+            idx += 1;
             continue;
         }
 
@@ -200,8 +217,20 @@ fn read_ascii_number(
     }
 
     if chars.get(idx) == Some(&'.') && chars.get(idx + 1).is_some_and(char::is_ascii_digit) {
-        raw.push('.');
-        idx = consume_digits(chars, idx + 1, &mut frac_part, &mut raw);
+        let valid_dot_head = (1..=3).contains(&int_part.len()) && !int_part.starts_with('0');
+        let multi_dot_group = valid_dot_head
+            && is_dot_three_digits(chars, idx)
+            && is_dot_three_digits(chars, idx + 4);
+        let single_zero_group = valid_dot_head && is_dot_zero_group(chars, idx);
+        if multi_dot_group || single_zero_group {
+            while is_dot_three_digits(chars, idx) {
+                raw.push('.');
+                idx = consume_digits(chars, idx + 1, &mut frac_part, &mut raw);
+            }
+        } else {
+            raw.push('.');
+            idx = consume_digits(chars, idx + 1, &mut frac_part, &mut raw);
+        }
     }
 
     let mut value = NumericValue::from_parts(negative, &int_part, &frac_part)
@@ -228,6 +257,20 @@ fn read_ascii_number(
     }
 
     (TokenKind::Number { value, glued_scale }, raw, idx)
+}
+
+fn is_dot_three_digits(chars: &[char], dot_idx: usize) -> bool {
+    chars.get(dot_idx) == Some(&'.')
+        && chars
+            .get(dot_idx + 1..dot_idx + 4)
+            .is_some_and(|group| group.iter().all(char::is_ascii_digit))
+        && !chars.get(dot_idx + 4).is_some_and(char::is_ascii_digit)
+}
+
+fn is_dot_zero_group(chars: &[char], dot_idx: usize) -> bool {
+    chars.get(dot_idx) == Some(&'.')
+        && chars.get(dot_idx + 1..dot_idx + 4) == Some(&['0', '0', '0'])
+        && !chars.get(dot_idx + 4).is_some_and(char::is_ascii_digit)
 }
 
 fn consume_digits(chars: &[char], start: usize, digits: &mut String, raw: &mut String) -> usize {
@@ -276,8 +319,17 @@ mod tests {
     fn scales_allowed_glued_suffixes_and_handles_currency_minus_and_boundaries() {
         let single_cases: &[(&str, &str, &str, Option<u32>)] = &[
             ("10k users", "10k", "10000", Some(3)),
-            ("$5m", "5m", "5000000", Some(6)),
+            ("$5m", "$5m", "5000000", Some(6)),
             ("-$5m", "-$5m", "-5000000", Some(6)),
+            ("€2.5mn", "€2.5mn", "2500000", Some(6)),
+            ("€.5m", "€.5m", "500000", Some(6)),
+            ("£10k", "£10k", "10000", Some(3)),
+            ("10kk", "10kk", "10000000", Some(6)),
+            ("10.000", "10.000", "10", None),
+            ("1.000.000", "1.000.000", "1", None),
+            ("1.234.000", "1.234.000", "1.234", None),
+            ("1.234.567", "1.234.567", "1.234567", None),
+            ("1.234", "1.234", "1.234", None),
             ("x\u{2212}$5m", "\u{2212}$5m", "-5000000", Some(6)),
             ("-\u{20AC}2.5mn", "-\u{20AC}2.5mn", "-2500000", Some(6)),
             ("-\u{00A3}3bn", "-\u{00A3}3bn", "-3000000000", Some(9)),

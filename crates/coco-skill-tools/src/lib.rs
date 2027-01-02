@@ -1,6 +1,7 @@
-//! Native Rust helper subcommands for Coco skills (`wcag-contrast`, `run-budget`, etc.).
+//! Native Rust helper subcommands for Coco skills (`wcag-contrast`, `run-budget`, `guard-*`).
 #![forbid(unsafe_code)]
 
+pub mod guard_hooks;
 pub mod publish_safety_check;
 pub mod run_budget;
 pub mod wcag_contrast;
@@ -10,7 +11,9 @@ usage: coco-skill-tools <subcommand> [args...]
 
 subcommands:
   wcag-contrast <fg> <bg> [--json]
-  run-budget [--project-root <dir>]";
+  run-budget [--project-root <dir>]
+  guard-config [--project-root <dir>]
+  guard-destructive [--project-root <dir>]";
 
 /// Structured result produced by dispatching a CLI subcommand.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -70,6 +73,8 @@ pub fn dispatch(args: &[String], stdin: &[u8]) -> CliOutput {
             Err(stderr) => CliOutput::error(stderr),
         },
         "run-budget" => run_budget::run_cli(rest, stdin),
+        "guard-config" => guard_hooks::run_config_cli(rest, stdin),
+        "guard-destructive" => guard_hooks::run_destructive_cli(rest, stdin),
         other => CliOutput::error(format!("unknown subcommand: {other}\n{USAGE}")),
     }
 }
@@ -104,6 +109,8 @@ mod tests {
         let help = run_cli(&owned_args(&["--help"])).unwrap();
         assert!(help.contains("wcag-contrast"));
         assert!(help.contains("run-budget"));
+        assert!(help.contains("guard-config"));
+        assert!(help.contains("guard-destructive"));
         assert!(run_cli(&owned_args(&["--version"]))
             .unwrap()
             .contains("coco-core"));

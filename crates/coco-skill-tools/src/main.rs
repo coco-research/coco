@@ -16,7 +16,9 @@ fn read_bounded_stdin() -> io::Result<Vec<u8>> {
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let stdin_bytes = if coco_skill_tools::run_budget::should_read_stdin(&args) {
+    let stdin_bytes = if coco_skill_tools::run_budget::should_read_stdin(&args)
+        || coco_skill_tools::guard_hooks::should_read_stdin(&args)
+    {
         match read_bounded_stdin() {
             Ok(bytes) => bytes,
             Err(error) => {

@@ -902,6 +902,93 @@ mod tests {
     }
 
     #[test]
+    fn to_json_preserves_float_representation_on_round_trip() {
+        let cases = [
+            (1.0, "1.0"),
+            (0.0, "0.0"),
+            (-0.0, "-0.0"),
+            (-42.0, "-42.0"),
+            (1.5, "1.5"),
+            (1e20, "100000000000000000000.0"),
+        ];
+
+        for (number, expected_json) in cases {
+            let value = JsonValue::Number(JsonNumber::F64(number));
+            let serialized = value.to_json().expect("finite float should serialize");
+            assert_eq!(serialized, expected_json, "unexpected JSON for {number}");
+
+            let reparsed = parse_hook(&serialized).expect("serialized float should re-parse");
+            match reparsed {
+                JsonValue::Number(JsonNumber::F64(parsed)) => {
+                    assert_eq!(
+                        parsed.to_bits(),
+                        number.to_bits(),
+                        "expected exact f64 bit pattern for {expected_json}"
+                    );
+                }
+                other => {
+                    panic!("expected F64 after round-trip of {expected_json}, got {other:?}")
+                }
+            }
+        }
+    }
+
+    fn nested_array(depth: usize) -> JsonValue {
+        let mut current = JsonValue::Number(JsonNumber::U64(1));
+        for _ in 0..depth {
+            current = JsonValue::Array(vec![current]);
+        }
+        current
+    }
+
+    fn nested_object(depth: usize) -> JsonValue {
+        let mut current = JsonValue::Number(JsonNumber::U64(1));
+        for _ in 0..depth {
+            let mut entries = BTreeMap::new();
+            entries.insert("a".to_owned(), current);
+            current = JsonValue::Object(entries);
+        }
+        current
+    }
+
+    #[test]
+    fn to_json_enforces_nesting_depth_limit() {
+        let max_array = nested_array(MAX_JSON_DEPTH);
+        let max_array_json = max_array
+            .to_json()
+            .expect("array at MAX_JSON_DEPTH should serialize");
+        assert_eq!(
+            parse_hook(&max_array_json).expect("serialized max-depth array should re-parse"),
+            max_array
+        );
+
+        let too_deep_array = nested_array(MAX_JSON_DEPTH + 1);
+        assert_eq!(
+            too_deep_array.to_json(),
+            Err(JsonError::MaxDepthExceeded {
+                limit: MAX_JSON_DEPTH
+            })
+        );
+
+        let max_object = nested_object(MAX_JSON_DEPTH);
+        let max_object_json = max_object
+            .to_json()
+            .expect("object at MAX_JSON_DEPTH should serialize");
+        assert_eq!(
+            parse_hook(&max_object_json).expect("serialized max-depth object should re-parse"),
+            max_object
+        );
+
+        let too_deep_object = nested_object(MAX_JSON_DEPTH + 1);
+        assert_eq!(
+            too_deep_object.to_json(),
+            Err(JsonError::MaxDepthExceeded {
+                limit: MAX_JSON_DEPTH
+            })
+        );
+    }
+
+    #[test]
     fn error_display_messages_are_descriptive() {
         let cases = [
             (

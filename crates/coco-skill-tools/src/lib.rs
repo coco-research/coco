@@ -32,7 +32,7 @@ impl CliOutcome {
 pub fn run_cli_outcome(args: &[String]) -> CliOutcome {
     if let Some((_, rest)) = args
         .split_first()
-        .filter(|(f, _)| f == "publish-safety-check")
+        .filter(|(f, _)| f.as_str() == "publish-safety-check")
     {
         return publish_safety_check::cli::run_cli(rest);
     }

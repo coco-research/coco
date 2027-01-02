@@ -44,7 +44,7 @@ const MAX_SKILL_NAME_LEN: usize = 128;
 
 // Platform (O_NOFOLLOW, O_NONBLOCK) verified against macOS SDK and libc 0.2.192.
 #[cfg(unix)]
-fn unix_nofollow_nonblock() -> Result<(i32, i32), String> {
+pub(super) fn unix_nofollow_nonblock() -> Result<(i32, i32), String> {
     if cfg!(any(
         target_os = "macos",
         target_os = "ios",

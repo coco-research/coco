@@ -237,19 +237,25 @@ fn cleanup_created_dir(path: &Path) {
         Ok(meta) => meta,
         Err(err) if err.kind() == ErrorKind::NotFound => return,
         Err(err) => {
-            eprintln!("warning: cannot stat scratch dir {}: {err}", path.display());
+            let _ = writeln!(
+                std::io::stderr(),
+                "warning: cannot stat scratch dir {}: {err}",
+                path.display()
+            );
             return;
         }
     };
     if meta.file_type().is_symlink() || !meta.is_dir() {
-        eprintln!(
+        let _ = writeln!(
+            std::io::stderr(),
             "warning: refusing to remove non-directory or symlink scratch path {}",
             path.display()
         );
         return;
     }
     if let Err(err) = fs::remove_dir_all(path) {
-        eprintln!(
+        let _ = writeln!(
+            std::io::stderr(),
             "warning: failed to remove scratch dir {}: {err}",
             path.display()
         );
@@ -297,7 +303,8 @@ pub(super) fn create_private_temp_root(prefix: &str) -> Result<TempDirGuard, Str
 fn create_private_temp_root_in(temp_base: &Path, prefix: &str) -> Result<TempDirGuard, String> {
     #[cfg(unix)]
     let _ = unix_nofollow_nonblock()?;
-    let checked = check_original_path_components(temp_base, "temp dir", 0)?;
+    let mut symlink_budget = 40usize;
+    let checked = check_original_path_components(temp_base, "temp dir", &mut symlink_budget)?;
     let base = canon(&checked)?;
 
     for _ in 0..TEMP_DIR_ATTEMPTS {
@@ -404,11 +411,8 @@ fn verify_non_replaceable_dir_meta(
 fn check_original_path_components(
     path: &Path,
     label: &str,
-    depth: usize,
+    remaining: &mut usize,
 ) -> Result<PathBuf, String> {
-    if depth > 40 {
-        return Err(format!("too many symlinks resolving {label}"));
-    }
     let euid = effective_uid()?;
     let abs = if path.is_absolute() {
         path.to_path_buf()
@@ -429,6 +433,10 @@ fn check_original_path_components(
         }
         let meta = stat_nofollow(&cur, label)?;
         if meta.file_type().is_symlink() {
+            if *remaining == 0 {
+                return Err(format!("too many symlinks resolving {label}"));
+            }
+            *remaining -= 1;
             #[cfg(unix)]
             {
                 use std::os::unix::fs::MetadataExt;
@@ -441,7 +449,7 @@ fn check_original_path_components(
             } else {
                 cur.parent().unwrap_or(Path::new("/")).join(target)
             };
-            cur = check_original_path_components(&next, label, depth + 1)?;
+            cur = check_original_path_components(&next, label, remaining)?;
         } else {
             verify_non_replaceable_dir_meta(&meta, &cur, euid, label, true)?;
         }
@@ -527,7 +535,8 @@ fn walk_skill_tree(source_dir: &Path, dest_dir: Option<&Path>) -> Result<String,
     if meta.file_type().is_symlink() || !meta.is_dir() {
         return Err(format!("skill path is not a dir: {}", normalized.display()));
     }
-    let checked = check_original_path_components(&normalized, "skill dir", 0)?;
+    let mut symlink_budget = 40usize;
+    let checked = check_original_path_components(&normalized, "skill dir", &mut symlink_budget)?;
     let canonical_root = canon(&checked)?;
     let euid = effective_uid()?;
     verify_dir_not_shared_writable(&canonical_root, euid)?;
@@ -939,7 +948,27 @@ mod tests {
 
         let parent_link = fixture.0.join("parent-link");
         std::os::unix::fs::symlink(&fixture.0, &parent_link).unwrap();
-        assert!(check_original_path_components(&parent_link.join("valid"), "skill dir", 0).is_ok());
+        let mut budget = 40usize;
+        assert!(check_original_path_components(
+            &parent_link.join("valid"),
+            "skill dir",
+            &mut budget
+        )
+        .is_ok());
+
+        let bomb = fixture.0.join("bomb");
+        create_private_dir(&bomb).unwrap();
+        std::os::unix::fs::symlink(".", bomb.join("s0")).unwrap();
+        for level in 1..=7 {
+            let prev = format!("s{}", level - 1);
+            std::os::unix::fs::symlink(format!("{prev}/{prev}"), bomb.join(format!("s{level}")))
+                .unwrap();
+        }
+        let mut bomb_budget = 40usize;
+        err_has(
+            check_original_path_components(&bomb.join("s7"), "temp dir", &mut bomb_budget),
+            "too many symlinks",
+        );
         let ws_via_parent = ScratchWorkspace::create(&parent_link.join("valid"), "demo").unwrap();
         assert_eq!(ws_via_parent.integrity(), ws.integrity());
 

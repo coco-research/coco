@@ -72,16 +72,50 @@ for dir in "$ROOT"/adapters/*/; do
   done
   agents_md=$((agents_md + 1))
 done
+# True if an adapter install.sh invokes codex/install.sh rather than mentioning it.
+adapter_calls_codex() {
+  awk -v sq="'" '
+    function is_cmd(w, n,  i, c) {
+      for (i = 1; i <= n && w[i] ~ /^((if|elif|then|else|do|!|\{)$|[A-Za-z_][A-Za-z0-9_]*=)/; i++) ;
+      while (i <= n && w[i] ~ /^(exec|command|builtin|env)$/)
+        if (w[i++] == "env") while (i <= n && w[i] ~ /^(-|[A-Za-z_][A-Za-z0-9_]*=)/) i += (w[i] ~ /^-[uCS]$/) ? 2 : 1
+      c = (i <= n ? w[i] : ""); if (c ~ /(^|\/)codex\/install\.sh$/) return 1
+      if (c !~ /(^|\/)(bash|sh)$|^(source|\.)$/) return 0
+      for (i++; i <= n && w[i] ~ /^-/; i++) { if (w[i] == "--") { i++; break }; if (w[i] ~ /^-[A-Za-z]*c/) return 0; if (w[i] == "-o") i++ }
+      return (i <= n && w[i] ~ /(^|\/)codex\/install\.sh$/) }
+    function flush(d,  k, t, m) { m = nw[d]; nw[d] = 0; for (k = 1; k <= m; k++) t[k] = wd[d "," k]; return m > 0 && is_cmd(t, m) }
+    function scan(s,  i, ch, nx, q, esc, cur, d, r) {
+      q = ""; esc = 0; cur = ""; d = 0; nw[0] = 0
+      for (i = 1; i <= length(s); i++) {
+        ch = substr(s, i, 1); nx = substr(s, i + 1, 1)
+        if (esc) { cur = cur ch; esc = 0; continue }; if (ch == "\\" && q != sq) { esc = 1; continue }
+        if (q == sq) { if (ch == sq) q = ""; else cur = cur ch; continue }
+        if (q == "\"" && ch != "\"" && !(ch == "$" && nx == "(")) { cur = cur ch; continue }
+        if (ch == sq || ch == "\"") { q = (q == "" ? ch : ""); continue }; if (ch == "#" && cur == "") break
+        if (ch == "<" && nx == "<" && substr(s, i + 2, 1) != "<" && hd == "") {
+          r = substr(s, i + 2); ht = (substr(r, 1, 1) == "-"); if (ht) r = substr(r, 2); sub(/^[ \t]+/, "", r)
+          if (match(r, "^(\"[^\"]+\"|" sq "[^" sq "]+" sq "|[^ \t;&|<>()]+)")) { hd = substr(r, 1, RLENGTH); gsub("[\"" sq "]", "", hd) }
+          if (cur != "") wd[d "," ++nw[d]] = cur; return flush(d) }
+        if (ch == " " || ch == "\t") { if (cur != "") { wd[d "," ++nw[d]] = cur; cur = "" }; continue }
+        if (ch == "$" && nx == "(") { if (cur != "") { wd[d "," ++nw[d]] = cur; cur = "" }; qs[++d] = q; q = ""; nw[d] = 0; i++; continue }
+        if (index(";&|()`", ch)) { if (cur != "") { wd[d "," ++nw[d]] = cur; cur = "" }; if (flush(d)) return 1; if (ch == ")" && d > 0) q = qs[d--]; continue }
+        cur = cur ch }
+      if (cur != "") wd[d "," ++nw[d]] = cur; return flush(d) }
+    { sub(/\r$/, ""); if (hd != "") { t = $0; if (ht) sub(/^\t+/, "", t); if (t == hd) { hd = ""; ht = 0 }; next }
+      if (match($0, /\\+$/) && RLENGTH % 2 && (buf != "" || $0 !~ /^[[:space:]]*#/)) { buf = buf substr($0, 1, length($0) - 1); next }
+      line = buf $0; buf = ""; if (scan(line)) { found = 1; exit } } END { exit !found }
+  ' "$1"
+}
 expected_agents_md=0
 for dir in "$ROOT"/adapters/*/; do
-  adapter="$(basename "$dir")"
-  if [ "$adapter" = "codex" ] || awk '!/^[[:space:]]*(#|echo[[:space:]]|printf[[:space:]])/ && /codex\/install\.sh/ { found=1; exit } END { exit !found }' "$dir/install.sh"; then
-    expected_agents_md=$((expected_agents_md + 1))
-  fi
+  adapter="$(basename "$dir")"; installer="${dir}install.sh"
+  if [ ! -f "$installer" ] || [ ! -r "$installer" ]; then echo "  FAIL: adapter $adapter is missing readable install.sh at $installer"; fail=1; continue; fi
+  if [ "$adapter" = "codex" ] || adapter_calls_codex "$installer"; then expected_agents_md=$((expected_agents_md + 1)); fi
 done
-if [ "$expected_agents_md" -eq 0 ] || [ "$agents_md" -ne "$expected_agents_md" ]; then
-  echo "  FAIL: expected $expected_agents_md AGENTS.md files from adapters calling codex/install.sh, got $agents_md"
-  fail=1
+if [ "$expected_agents_md" -eq 0 ]; then
+  echo "  FAIL: zero adapters call codex/install.sh (got $agents_md AGENTS.md files)"; fail=1
+elif [ "$agents_md" -ne "$expected_agents_md" ]; then
+  echo "  FAIL: expected $expected_agents_md AGENTS.md files from adapters calling codex/install.sh, got $agents_md"; fail=1
 fi
 
 [ "$fail" -eq 0 ] || exit 1

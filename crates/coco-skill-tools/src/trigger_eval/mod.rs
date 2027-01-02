@@ -1,7 +1,8 @@
-//! Trigger evaluation helpers for Coco skills.
+//! Trigger evaluation helpers and CLI subcommand for Coco skills.
 #![forbid(unsafe_code)]
 
 pub mod artifacts;
+pub mod cli;
 pub mod env;
 pub mod exec;
 pub mod inputs;

@@ -11,7 +11,8 @@ usage: coco-skill-tools <subcommand> [args...]
 
 subcommands:
   wcag-contrast <fg> <bg> [--json]
-  run-budget [--project-root <dir>]";
+  run-budget [--project-root <dir>]
+  trigger-eval --skill <path> --cases <cases.json> --max-budget-usd <amount> [options]";
 
 /// Structured result produced by dispatching a CLI subcommand.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -71,6 +72,7 @@ pub fn dispatch(args: &[String], stdin: &[u8]) -> CliOutput {
             Err(stderr) => CliOutput::error(stderr),
         },
         "run-budget" => run_budget::run_cli(rest, stdin),
+        "trigger-eval" => trigger_eval::cli::run_cli(rest),
         other => CliOutput::error(format!("unknown subcommand: {other}\n{USAGE}")),
     }
 }
@@ -105,6 +107,7 @@ mod tests {
         let help = run_cli(&owned_args(&["--help"])).unwrap();
         assert!(help.contains("wcag-contrast"));
         assert!(help.contains("run-budget"));
+        assert!(help.contains("trigger-eval"));
         assert!(run_cli(&owned_args(&["--version"]))
             .unwrap()
             .contains("coco-core"));

@@ -406,4 +406,13 @@ mod tests {
                 .all(|x| run_cli(&a(x)).is_err())
         );
     }
+
+    #[test]
+    fn case_21_json_escapes_control_chars() {
+        let a = |xs: &[&str]| xs.iter().map(|s| (*s).to_owned()).collect::<Vec<_>>();
+        let j = run_cli(&a(&["\t#000\r\n", "\x0c#fff", "--json"])).unwrap();
+        assert!(j.contains("\"foreground\":\"\\t#000\\r\\n\""), "{j}");
+        assert!(j.contains("\"background\":\"\\f#fff\""), "{j}");
+        assert!(coco_core::json::parse_json_str(&j, coco_core::json::MAX_CLI_JSON_BYTES).is_ok());
+    }
 }

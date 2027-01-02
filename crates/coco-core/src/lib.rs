@@ -1,5 +1,7 @@
-//! Shared core primitives for Coco Rust tools (Wave R0a workspace stub).
+//! Shared core primitives for Coco Rust tools.
 #![forbid(unsafe_code)]
+
+pub mod json;
 
 /// Crate version exposed to sibling Coco workspace binaries.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

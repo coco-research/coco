@@ -13,6 +13,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       release_created: ${{ steps.release.outputs.release_created }}
+      tag_name: ${{ steps.release.outputs.tag_name }}
     steps:
       - uses: googleapis/release-please-action@551209b7dd10cb61b2fbcdce28aa097d1e689759 # v5.0.3
         id: release
@@ -29,3 +30,13 @@ jobs:
       contents: read
       id-token: write
     secrets: inherit
+
+  release-skill-tools:
+    needs: release-please
+    if: needs.release-please.outputs.release_created == 'true'
+    uses: ./.github/workflows/release-skill-tools.yml
+    with:
+      tag_name: ${{ needs.release-please.outputs.tag_name }}
+    # Called workflows cannot exceed the caller's permissions.
+    permissions:
+      contents: write

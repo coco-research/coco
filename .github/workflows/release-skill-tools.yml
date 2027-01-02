@@ -1,0 +1,143 @@
+name: Release coco-skill-tools
+
+# Builds and attaches prebuilt coco-skill-tools binaries for macOS and Linux to a
+# tagged GitHub Release. Called by release-please.yml because GITHUB_TOKEN-created
+# releases do not trigger separate `on: release: [published]` workflows.
+#
+# Trust-boundary note: coco-skill-tools-SHA256SUMS hosted on the same GitHub Release
+# verifies transport and truncation integrity only, not compromise of the release host
+# itself. Stronger provenance requires pairing with an in-repo checksum or GitHub
+# build provenance attestation in a follow-up change.
+
+on:
+  workflow_call:
+    inputs:
+      tag_name:
+        description: Release tag created by release-please (for example v1.2.3)
+        required: true
+        type: string
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag to attach binaries to (for example v1.2.3)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-skill-tools-${{ inputs.tag_name || inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: aarch64-apple-darwin
+            os: macos-latest
+            cross: false
+          - target: x86_64-apple-darwin
+            os: macos-latest
+            cross: true
+          - target: x86_64-unknown-linux-gnu
+            os: ubuntu-latest
+            cross: false
+          - target: aarch64-unknown-linux-gnu
+            os: ubuntu-24.04-arm
+            cross: false
+    steps:
+      - name: Validate release tag
+        shell: bash
+        env:
+          TAG: ${{ inputs.tag_name || inputs.tag }}
+        run: |
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]]; then
+            echo "Invalid release tag: $TAG" >&2
+            exit 1
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.tag_name || inputs.tag }}
+
+      - name: Build coco-skill-tools
+        shell: bash
+        env:
+          TARGET: ${{ matrix.target }}
+          CROSS: ${{ matrix.cross }}
+          CARGO_BUILD_JOBS: "2"
+          CARGO_TERM_COLOR: never
+        run: |
+          rustc --version
+          cargo --version
+          if [[ "$CROSS" == "true" ]]; then
+            rustup target add "$TARGET"
+          fi
+          cargo build --release --locked --offline --target "$TARGET" -p coco-skill-tools
+          mkdir -p dist
+          cp "target/${TARGET}/release/coco-skill-tools" "dist/coco-skill-tools-${TARGET}"
+          chmod 0755 "dist/coco-skill-tools-${TARGET}"
+          test -s "dist/coco-skill-tools-${TARGET}"
+          if [[ "$CROSS" != "true" ]]; then
+            "dist/coco-skill-tools-${TARGET}" --version
+          fi
+
+      - name: Upload target artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coco-skill-tools-${{ matrix.target }}
+          path: dist/coco-skill-tools-${{ matrix.target }}
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Download target artifacts
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: coco-skill-tools-*
+          merge-multiple: true
+          path: dist
+
+      - name: Generate SHA256SUMS and upload release assets
+        shell: bash
+        env:
+          TAG: ${{ inputs.tag_name || inputs.tag }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]]; then
+            echo "Invalid release tag: $TAG" >&2
+            exit 1
+          fi
+          TARGETS=(
+            aarch64-apple-darwin
+            aarch64-unknown-linux-gnu
+            x86_64-apple-darwin
+            x86_64-unknown-linux-gnu
+          )
+          cd dist
+          FILES=()
+          for t in "${TARGETS[@]}"; do
+            f="coco-skill-tools-${t}"
+            test -s "$f"
+            chmod 0755 "$f"
+            FILES+=("$f")
+          done
+          LC_ALL=C sha256sum "${FILES[@]}" > coco-skill-tools-SHA256SUMS
+          cat coco-skill-tools-SHA256SUMS
+          FILES+=(coco-skill-tools-SHA256SUMS)
+          gh release upload "$TAG" --repo "$GH_REPO" --clobber -- "${FILES[@]}"

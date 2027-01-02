@@ -15,7 +15,22 @@ pub const EMPTY_DIFF_SHA256: &str =
 /// Environment variable names forwarded into sanitized git subprocesses.
 pub const SAFE_ENV_KEYS: [&str; 5] = ["PATH", "HOME", "TMPDIR", "LANG", "LC_ALL"];
 
-const DIFF_BASE: [&str; 4] = ["diff", "--no-ext-diff", "--no-textconv", "--no-color"];
+const DIFF_COMMON: [&str; 6] = [
+    "diff",
+    "--no-ext-diff",
+    "--no-textconv",
+    "--no-color",
+    "--diff-algorithm=myers",
+    "--find-renames=50%",
+];
+const DIFF_PATCH_FLAGS: [&str; 6] = [
+    "--full-index",
+    "--src-prefix=a/",
+    "--dst-prefix=b/",
+    "-U3",
+    "--inter-hunk-context=0",
+    "--submodule=short",
+];
 const K: [u32; 64] = [
     0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
     0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
@@ -156,6 +171,7 @@ pub fn git_env() -> Vec<(&'static str, OsString)> {
         ("GIT_TERMINAL_PROMPT", OsString::from("0")),
         ("GIT_NO_LAZY_FETCH", OsString::from("1")),
         ("GIT_CONFIG_NOSYSTEM", OsString::from("1")),
+        ("GIT_CONFIG_GLOBAL", OsString::from("/dev/null")),
     ];
     let kept = SAFE_ENV_KEYS
         .into_iter()
@@ -168,13 +184,13 @@ pub fn git_command(repo: &Path, args: &[&str]) -> Command {
     let mut cmd = Command::new("git");
     cmd.args(["--no-optional-locks", "--literal-pathspecs", "-C"])
         .arg(repo)
-        .args(["-c", "core.quotepath=false", "-c", "diff.external="])
-        .args([
-            "-c",
-            "diff.textconv=",
-            "-c",
-            "fetch.negotiationAlgorithm=noop",
-        ])
+        .args(["-c", "core.quotepath=false"])
+        .args(["-c", "diff.external="])
+        .args(["-c", "diff.textconv="])
+        .args(["-c", "diff.noprefix=false"])
+        .args(["-c", "diff.mnemonicPrefix=false"])
+        .args(["-c", "diff.renames=true"])
+        .args(["-c", "fetch.negotiationAlgorithm=noop"])
         .args(["-c", "extensions.partialClone="])
         .args(args)
         .env_clear()
@@ -250,15 +266,22 @@ pub fn merge_base(repo: &Path, base_sha: &str, head_sha: &str) -> Result<String,
     git_sha(repo, &["merge-base", base_sha, head_sha], "merge-base")
 }
 
-fn git_diff(repo: &Path, extra: &[&str]) -> Result<Vec<u8>, String> {
-    let mut args = DIFF_BASE.to_vec();
+fn git_diff_patch(repo: &Path, extra: &[&str]) -> Result<Vec<u8>, String> {
+    let mut args = DIFF_COMMON.to_vec();
+    args.extend_from_slice(&DIFF_PATCH_FLAGS);
     args.extend_from_slice(extra);
+    run_git(repo, &args, None)
+}
+
+fn git_diff_numstat(repo: &Path, range: &str) -> Result<Vec<u8>, String> {
+    let mut args = DIFF_COMMON.to_vec();
+    args.extend_from_slice(&["--numstat", "-z", range]);
     run_git(repo, &args, None)
 }
 
 /// Return raw `git diff --full-index` bytes for `base_sha...head_sha`.
 pub fn diff_full_index(repo: &Path, base_sha: &str, head_sha: &str) -> Result<Vec<u8>, String> {
-    git_diff(repo, &["--full-index", &format!("{base_sha}...{head_sha}")])
+    git_diff_patch(repo, &[&format!("{base_sha}...{head_sha}")])
 }
 
 /// Compute lowercase `git patch-id --stable` for `diff_bytes`, or empty if empty.
@@ -292,7 +315,7 @@ type DiffStats = (Vec<String>, u64, u64, BTreeMap<String, String>);
 
 fn collect_stats_and_hashes(repo: &Path, base: &str, head: &str) -> Result<DiffStats, String> {
     let range = format!("{base}...{head}");
-    let out = String::from_utf8(git_diff(repo, &["--numstat", "-z", &range])?)
+    let out = String::from_utf8(git_diff_numstat(repo, &range)?)
         .map_err(|_| "unsupported non-UTF-8 path in git diff --numstat -z")?;
     let (mut files, mut seen, mut recs) = (Vec::new(), BTreeSet::new(), Vec::new());
     let (mut adds, mut dels, mut i) = (0u64, 0u64, 0usize);
@@ -327,9 +350,9 @@ fn collect_stats_and_hashes(repo: &Path, base: &str, head: &str) -> Result<DiffS
     }
     let mut grouped: BTreeMap<String, Vec<String>> = BTreeMap::new();
     for paths in recs {
-        let mut extra = vec!["--full-index", range.as_str(), "--"];
+        let mut extra = vec![range.as_str(), "--"];
         extra.extend(paths.iter().map(String::as_str));
-        let digest = sha256_hex(&git_diff(repo, &extra)?);
+        let digest = sha256_hex(&git_diff_patch(repo, &extra)?);
         for p in paths {
             grouped.entry(p).or_default().push(digest.clone());
         }
@@ -392,7 +415,9 @@ mod tests {
     }
 
     fn g(repo: &Path, args: &[&str], input: Option<&[u8]>) -> String {
-        let out = run_git(repo, args, input).unwrap();
+        let mut isolated_args = vec!["-c", "core.hooksPath=/dev/null"];
+        isolated_args.extend_from_slice(args);
+        let out = run_git(repo, &isolated_args, input).unwrap();
         String::from_utf8(out).unwrap().trim().to_owned()
     }
     fn gc(repo: &Path, extra: &[&str]) -> String {
@@ -427,11 +452,12 @@ mod tests {
             "GIT_TERMINAL_PROMPT",
             "GIT_NO_LAZY_FETCH",
             "GIT_CONFIG_NOSYSTEM",
+            "GIT_CONFIG_GLOBAL",
         ];
         assert!(env
             .iter()
             .all(|(k, _)| SAFE_ENV_KEYS.contains(k) || ex.contains(k)));
-        for (k, v) in ex.into_iter().zip(["0", "1", "1"]) {
+        for (k, v) in ex.into_iter().zip(["0", "1", "1", "/dev/null"]) {
             assert!(env.iter().any(|(ek, ev)| *ek == k && ev == v));
         }
         let cmd = git_command(Path::new("/tmp/r"), &["diff"]);
@@ -445,6 +471,9 @@ mod tests {
             "core.quotepath=false",
             "diff.external=",
             "diff.textconv=",
+            "diff.noprefix=false",
+            "diff.mnemonicPrefix=false",
+            "diff.renames=true",
             "fetch.negotiationAlgorithm=noop",
             "extensions.partialClone=",
         ];

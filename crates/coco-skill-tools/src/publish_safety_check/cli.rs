@@ -44,7 +44,9 @@ fn run_cli_inner(
             i += 1;
             bl_arg = Some(args.get(i).ok_or("invalid command-line arguments")?.clone());
         } else if a == "--rules" || a.starts_with("--rules=") {
-            return Err("custom --rules files are not supported in zero-dependency mode".to_owned());
+            return Err(
+                "custom --rules files are not supported in zero-dependency mode".to_owned(),
+            );
         } else if (a.starts_with('-') && a != "-") || target.is_some() {
             return Err("invalid command-line arguments".to_owned());
         } else {
@@ -180,7 +182,13 @@ mod tests {
             args(&["--blocklist", cmt_bl.to_str().unwrap(), "--text", "ok"]),
             args(&["--blocklist", bin_f.to_str().unwrap(), "--text", "ok"]),
             args(&["--blocklist", "bad\0path", "--text", "ok"]),
-            args(&["--rules", "r.json", "--no-default-blocklist", "--text", "ok"]),
+            args(&[
+                "--rules",
+                "r.json",
+                "--no-default-blocklist",
+                "--text",
+                "ok",
+            ]),
             args(&["--rules=", "--no-default-blocklist", "--text", "ok"]),
             args(&["--no-default-blocklist", bin_f.to_str().unwrap()]),
             args(&["--no-default-blocklist", tmp.0.to_str().unwrap()]),
@@ -195,18 +203,37 @@ mod tests {
             symlink(tmp.0.join("missing-target"), &broken).unwrap();
             let self_loop = tmp.0.join("loop.bl");
             symlink(&self_loop, &self_loop).unwrap();
-            cases.push(args(&["--blocklist", broken.to_str().unwrap(), "--text", "ok"]));
-            cases.push(args(&["--blocklist", self_loop.to_str().unwrap(), "--text", "ok"]));
+            cases.push(args(&[
+                "--blocklist",
+                broken.to_str().unwrap(),
+                "--text",
+                "ok",
+            ]));
+            cases.push(args(&[
+                "--blocklist",
+                self_loop.to_str().unwrap(),
+                "--text",
+                "ok",
+            ]));
             let locked = tmp.0.join("locked.bl");
             fs::write(&locked, "STANDIN-LOCKED\n").unwrap();
             fs::set_permissions(&locked, fs::Permissions::from_mode(0o000)).unwrap();
             if fs::read(&locked).is_err() {
-                cases.push(args(&["--blocklist", locked.to_str().unwrap(), "--text", "ok"]));
+                cases.push(args(&[
+                    "--blocklist",
+                    locked.to_str().unwrap(),
+                    "--text",
+                    "ok",
+                ]));
             }
         }
         for argv in cases {
             let out = run_cli_with_io(&argv, &tmp.0, None);
-            assert_eq!((out.code, out.stdout.as_str()), (2, ""), "{argv:?}: {out:?}");
+            assert_eq!(
+                (out.code, out.stdout.as_str()),
+                (2, ""),
+                "{argv:?}: {out:?}"
+            );
             assert!(!out.stderr.trim().is_empty());
             assert!(!out.stderr.contains("CANARY_") && !out.stderr.contains("canary_missing"));
         }
@@ -224,5 +251,92 @@ mod tests {
         assert!(!hit_cwd.stdout.contains("STANDIN-CWD-TERM"));
         let skip = args(&["--no-default-blocklist", "--text", "STANDIN-CWD-TERM"]);
         assert_eq!(run_cli_with_io(&skip, &cwd.0, None).code, 0);
+    }
+
+    #[test]
+    fn blocklist_strips_bom_and_invisible_prefixes_before_parsing() {
+        let tmp = TmpDir::new("bom");
+        let fail_cases = [
+            ("bom-rx.bl", "\u{feff}regex:CANARY_BOM_RX\n", "unsupported"),
+            ("zw-rx.bl", "\u{200b}regex:CANARY_ZW_RX\n", "unsupported"),
+            (
+                "bom-sp-rx.bl",
+                "\u{feff}  regex:CANARY_BOM_SP_RX\n",
+                "unsupported",
+            ),
+            ("bom-only.bl", "\u{feff}", "no active entries"),
+            ("zw-only.bl", "\u{200b}\n", "empty or invisible literal"),
+        ];
+        for (name, body, needle) in fail_cases {
+            let p = tmp.0.join(name);
+            fs::write(&p, body).unwrap();
+            let argv = args(&["--blocklist", p.to_str().unwrap(), "--text", "clean"]);
+            let out = run_cli_with_io(&argv, &tmp.0, None);
+            assert_eq!((out.code, out.stdout.as_str()), (2, ""), "{name}: {out:?}");
+            assert!(
+                !out.stderr.trim().is_empty() && out.stderr.contains(needle),
+                "{name}: {out:?}"
+            );
+            assert!(!out.stderr.contains("CANARY_"), "{name}: {out:?}");
+        }
+
+        let bom_cmt = tmp.0.join("bom-cmt.bl");
+        fs::write(&bom_cmt, "\u{feff}# bom comment\nSTANDIN-BOM-TERM\n").unwrap();
+        let cmt_skip = run_cli_with_io(
+            &args(&[
+                "--blocklist",
+                bom_cmt.to_str().unwrap(),
+                "--text",
+                "# bom comment",
+            ]),
+            &tmp.0,
+            None,
+        );
+        assert_eq!(
+            (cmt_skip.code, cmt_skip.stderr.as_str()),
+            (0, ""),
+            "{cmt_skip:?}"
+        );
+        let cmt_hit = run_cli_with_io(
+            &args(&[
+                "--blocklist",
+                bom_cmt.to_str().unwrap(),
+                "--text",
+                "STANDIN-BOM-TERM",
+            ]),
+            &tmp.0,
+            None,
+        );
+        assert_eq!(
+            (cmt_hit.code, cmt_hit.stderr.as_str()),
+            (1, ""),
+            "{cmt_hit:?}"
+        );
+        assert!(cmt_hit
+            .stdout
+            .contains("| 1 | STAN**** | project blocklist |"));
+        assert!(!cmt_hit.stdout.contains("STANDIN-BOM-TERM"));
+
+        let bom_lit = tmp.0.join("bom-lit.bl");
+        fs::write(&bom_lit, "\u{feff}STANDIN-BOM-LIT\n").unwrap();
+        let lit_hit = run_cli_with_io(
+            &args(&[
+                "--blocklist",
+                bom_lit.to_str().unwrap(),
+                "--text",
+                "STANDIN-BOM-LIT",
+            ]),
+            &tmp.0,
+            None,
+        );
+        assert_eq!(
+            (lit_hit.code, lit_hit.stderr.as_str()),
+            (1, ""),
+            "{lit_hit:?}"
+        );
+        assert!(lit_hit
+            .stdout
+            .contains("| 1 | STAN**** | project blocklist |"));
+        assert!(!lit_hit.stdout.contains("STANDIN-BOM-LIT"));
     }
 }

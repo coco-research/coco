@@ -1,4 +1,5 @@
-//! Fail-closed guard hook primitives (stdlib only).
+//! Guard hook helpers for Coco skills.
 #![forbid(unsafe_code)]
 
+pub mod lex_cmd;
 pub mod lex_core;

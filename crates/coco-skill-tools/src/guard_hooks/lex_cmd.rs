@@ -110,7 +110,7 @@ impl CmdTracker {
             return Ok(true);
         }
         if self.follow == Follow::LoopDo {
-            let is_do = plain && self.word == "do";
+            let is_do = plain && matches!(self.word.as_str(), "do" | "{");
             self.reset_follow();
             self.word.clear();
             return Ok(is_do);
@@ -225,6 +225,8 @@ mod tests {
             &["time", "-p", "coproc", "job", "{", "case"][..],
             &["coproc", "\"", "{", "case"][..],
             &["for", "i", "do", "case"][..],
+            &["for", "((;;))", "{", "case"][..],
+            &["for", "((;;))", "do", "case"][..],
             &["select", "i", "do", "case"][..],
             &["coproc", "for", "i", "do", "case"][..],
         ] {

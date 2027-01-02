@@ -538,4 +538,223 @@ mod tests {
                 .contains("non-UTF-8"));
         }
     }
+
+    fn json_field(json: &str, key: &str) -> String {
+        let prefix = format!("  \"{key}\": \"");
+        json.lines()
+            .find_map(|line| {
+                line.strip_prefix(&prefix)
+                    .and_then(|rest| rest.strip_suffix("\","))
+            })
+            .unwrap_or("")
+            .to_owned()
+    }
+
+    fn json_file_sha256_block(json: &str) -> String {
+        json.split("  \"file_sha256\": ")
+            .nth(1)
+            .unwrap_or("")
+            .to_owned()
+    }
+
+    fn run_pin_in_child_env(
+        repo: &Path,
+        out_file: &Path,
+        home: &Path,
+        global_config: &Path,
+        hostile_hooks: Option<&Path>,
+    ) {
+        let exe = std::env::current_exe().unwrap();
+        let mut cmd = Command::new(exe);
+        cmd.args([
+            "--exact",
+            "review_pin::tests::compute_pin_ignores_repo_and_global_diff_config_and_hooks",
+            "--nocapture",
+        ])
+        .env("COCO_RP_CHILD_REPO", repo)
+        .env("COCO_RP_CHILD_OUT", out_file)
+        .env("HOME", home)
+        .env("GIT_CONFIG_GLOBAL", global_config)
+        .env_remove("XDG_CONFIG_HOME");
+        if let Some(hooks_dir) = hostile_hooks {
+            cmd.env("COCO_RP_CHILD_CHECK_COMMIT", "1");
+            cmd.env("COCO_RP_CHILD_HOOKS", hooks_dir);
+        }
+        let status = cmd.status().unwrap();
+        assert!(
+            status.success(),
+            "child pin check failed with status {status}"
+        );
+    }
+
+    fn write_hostile_global_config(root: &Path) -> (PathBuf, PathBuf, PathBuf) {
+        let hostile_home = root.join("hostile-home");
+        let hostile_hooks = root.join("hostile-hooks");
+        fs::create_dir_all(&hostile_home).unwrap();
+        fs::create_dir_all(&hostile_hooks).unwrap();
+        let pre_commit = hostile_hooks.join("pre-commit");
+        fs::write(&pre_commit, "#!/bin/sh\necho hostile-hook >&2\nexit 99\n").unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mut perms = fs::metadata(&pre_commit).unwrap().permissions();
+            perms.set_mode(0o755);
+            fs::set_permissions(&pre_commit, perms).unwrap();
+        }
+        let config_body = format!(
+            "[diff]\n\tnoprefix = true\n\tcontext = 9\n\talgorithm = patience\n\trenames = false\n\tmnemonicPrefix = true\n[core]\n\thooksPath = {}\n",
+            hostile_hooks.display()
+        );
+        let home_gitconfig = hostile_home.join(".gitconfig");
+        let global_gitconfig = root.join("hostile.gitconfig");
+        fs::write(&home_gitconfig, &config_body).unwrap();
+        fs::write(&global_gitconfig, &config_body).unwrap();
+        (hostile_home, global_gitconfig, hostile_hooks)
+    }
+
+    #[test]
+    fn compute_pin_ignores_repo_and_global_diff_config_and_hooks() {
+        if let Some(repo_arg) = std::env::var_os("COCO_RP_CHILD_REPO") {
+            let repo = PathBuf::from(repo_arg);
+            let out_path = PathBuf::from(std::env::var_os("COCO_RP_CHILD_OUT").unwrap());
+            let pin = compute_pin(&repo, "main", "HEAD").unwrap();
+            fs::write(&out_path, pin.to_json()).unwrap();
+            if std::env::var_os("COCO_RP_CHILD_CHECK_COMMIT").is_some() {
+                let commit_td = TempDir::new("hostile-commit");
+                let hostile_hooks =
+                    PathBuf::from(std::env::var_os("COCO_RP_CHILD_HOOKS").unwrap_or_default());
+                init_repo(&commit_td.0);
+                if !hostile_hooks.as_os_str().is_empty() {
+                    g(
+                        &commit_td.0,
+                        &["config", "core.hooksPath", hostile_hooks.to_str().unwrap()],
+                        None,
+                    );
+                }
+                fs::write(commit_td.0.join("app.py"), "line1\nchanged\nline3\n").unwrap();
+                g(&commit_td.0, &["add", "app.py"], None);
+                gc(
+                    &commit_td.0,
+                    &["commit", "-m", "commit under hostile hooks"],
+                );
+            }
+            return;
+        }
+
+        let td = TempDir::new("hostile-cfg");
+        let repo = td.0.join("repo");
+        fs::create_dir_all(&repo).unwrap();
+        init_repo(&repo);
+        let original = (1..=16)
+            .map(|n| format!("line-{n:02}\n"))
+            .collect::<String>();
+        fs::write(repo.join("sample.txt"), &original).unwrap();
+        fs::write(
+            repo.join("renamed_old.txt"),
+            "alpha\nbeta\ngamma\ndelta\nepsilon\nzeta\n",
+        )
+        .unwrap();
+        g(&repo, &["add", "sample.txt", "renamed_old.txt"], None);
+        gc(&repo, &["commit", "-m", "seed baseline files"]);
+
+        g(&repo, &["switch", "-c", "feature"], None);
+        let updated = (1..=16)
+            .map(|n| {
+                if n == 8 {
+                    "line-08-modified\n".to_owned()
+                } else {
+                    format!("line-{n:02}\n")
+                }
+            })
+            .collect::<String>();
+        fs::write(repo.join("sample.txt"), updated).unwrap();
+        g(&repo, &["mv", "renamed_old.txt", "renamed_new.txt"], None);
+        fs::write(
+            repo.join("renamed_new.txt"),
+            "alpha\nbeta\ngamma\ndelta\nepsilon\nzeta-edited\n",
+        )
+        .unwrap();
+        g(&repo, &["add", "-A"], None);
+        gc(&repo, &["commit", "-m", "edit and rename"]);
+
+        let clean_home = td.0.join("clean-home");
+        fs::create_dir_all(&clean_home).unwrap();
+        let default_out = td.0.join("default.json");
+        run_pin_in_child_env(
+            &repo,
+            &default_out,
+            &clean_home,
+            Path::new("/dev/null"),
+            None,
+        );
+        let default_json = fs::read_to_string(&default_out).unwrap();
+
+        let (hostile_home, hostile_global_cfg, hostile_hooks) = write_hostile_global_config(&td.0);
+
+        let global_out = td.0.join("hostile-global.json");
+        run_pin_in_child_env(&repo, &global_out, &hostile_home, &hostile_global_cfg, None);
+        let global_json = fs::read_to_string(&global_out).unwrap();
+        assert_eq!(
+            json_field(&global_json, "diff_sha256"),
+            json_field(&default_json, "diff_sha256"),
+            "pin_hostile_global.diff_sha256 must match pin_default.diff_sha256"
+        );
+        assert_eq!(
+            json_field(&global_json, "patch_id"),
+            json_field(&default_json, "patch_id"),
+            "pin_hostile_global.patch_id must match pin_default.patch_id"
+        );
+        assert_eq!(
+            json_file_sha256_block(&global_json),
+            json_file_sha256_block(&default_json),
+            "pin_hostile_global.file_sha256 must match pin_default.file_sha256"
+        );
+        assert_eq!(global_json, default_json);
+
+        for (key, value) in [
+            ("diff.noprefix", "true"),
+            ("diff.context", "5"),
+            ("diff.interHunkContext", "4"),
+            ("diff.algorithm", "patience"),
+            ("diff.renames", "false"),
+            ("diff.mnemonicPrefix", "true"),
+            ("diff.submodule", "diff"),
+        ] {
+            g(&repo, &["config", key, value], None);
+        }
+        let repo_and_global_out = td.0.join("hostile-both.json");
+        run_pin_in_child_env(
+            &repo,
+            &repo_and_global_out,
+            &hostile_home,
+            &hostile_global_cfg,
+            None,
+        );
+        let both_json = fs::read_to_string(&repo_and_global_out).unwrap();
+        assert_eq!(
+            json_field(&both_json, "diff_sha256"),
+            json_field(&default_json, "diff_sha256"),
+            "pin_hostile.diff_sha256 must match pin_default.diff_sha256"
+        );
+        assert_eq!(
+            json_field(&both_json, "patch_id"),
+            json_field(&default_json, "patch_id"),
+            "pin_hostile.patch_id must match pin_default.patch_id"
+        );
+        assert_eq!(
+            json_file_sha256_block(&both_json),
+            json_file_sha256_block(&default_json),
+            "pin_hostile.file_sha256 must match pin_default.file_sha256"
+        );
+        assert_eq!(both_json, default_json);
+
+        let commit_check_out = td.0.join("commit-check.json");
+        run_pin_in_child_env(
+            &repo,
+            &commit_check_out,
+            &hostile_home,
+            &hostile_global_cfg,
+            Some(&hostile_hooks),
+        );
+    }
 }

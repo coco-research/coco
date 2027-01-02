@@ -6,6 +6,7 @@ frontmatter. Titles + summon prompts are derived from the roster cell descriptio
 (no curated per-cell prose, no fabrication). Cross-listed personas render as references.
 
     python3 superintelligence/<team>/scripts/build_cells.py
+    python3 superintelligence/scripts/build_cells_generic.py <team>
 """
 from __future__ import annotations
 import json, sys
@@ -15,7 +16,10 @@ try:
 except ImportError:
     sys.exit("pip install --break-system-packages pyyaml")
 
-TEAM_DIR = Path(__file__).resolve().parents[1]
+# Team dir: argv[1] (a team name under superintelligence/) when run from superintelligence/scripts/,
+# else the parent of the scripts/ dir this copy sits in (the original drop-in use).
+_SI = Path(__file__).resolve().parents[1]
+TEAM_DIR = _SI / sys.argv[1] if len(sys.argv) > 1 else _SI
 TEAM = TEAM_DIR.name
 PERS = TEAM_DIR / "personas"; CELLS = TEAM_DIR / "cells"
 REG = json.loads((TEAM_DIR / "registry.json").read_text())
@@ -25,7 +29,7 @@ TEAM_ID = REG["team_id"]
 SHORT = ROSTER.get("command_short", "".join(w[:1] for w in TEAM.split("-")).upper())
 
 _ABBR = {"fpa": "FP&A", "ma": "M&A", "ai": "AI", "grc": "GRC", "erm": "ERM",
-         "aml": "AML", "ux": "UX", "sre": "SRE", "hft": "HFT"}
+         "aml": "AML", "ip": "IP", "ux": "UX", "sre": "SRE", "hft": "HFT"}
 
 
 def titleize(cid: str) -> str:

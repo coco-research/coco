@@ -84,7 +84,7 @@ fn run_cli_inner(
     let mut stdout = format!("{}\n", format_report(&hits));
     if redacted {
         stdout.push_str("\n--- Redacted Copy ---\n");
-        stdout.push_str(&build_redacted_copy(&content, &hits));
+        stdout.push_str(&build_redacted_copy(&content, &hits, &bl));
     }
     Ok(CliOutcome::new(u8::from(!hits.is_empty()), stdout, ""))
 }
@@ -247,7 +247,7 @@ mod tests {
         fs::write(cwd.0.join(".publish-blocklist"), "STANDIN-CWD-TERM\n").unwrap();
         let hit_cwd = run_cli_with_io(&a_cwd, &cwd.0, None);
         assert_eq!(hit_cwd.code, 1);
-        assert!(hit_cwd.stdout.contains("STAN****"));
+        assert!(hit_cwd.stdout.contains("**** (#1)"));
         assert!(!hit_cwd.stdout.contains("STANDIN-CWD-TERM"));
         let skip = args(&["--no-default-blocklist", "--text", "STANDIN-CWD-TERM"]);
         assert_eq!(run_cli_with_io(&skip, &cwd.0, None).code, 0);
@@ -314,7 +314,7 @@ mod tests {
         );
         assert!(cmt_hit
             .stdout
-            .contains("| 1 | STAN**** | project blocklist |"));
+            .contains("| 1 | **** (#1) | project blocklist |"));
         assert!(!cmt_hit.stdout.contains("STANDIN-BOM-TERM"));
 
         let bom_lit = tmp.0.join("bom-lit.bl");
@@ -336,7 +336,7 @@ mod tests {
         );
         assert!(lit_hit
             .stdout
-            .contains("| 1 | STAN**** | project blocklist |"));
+            .contains("| 1 | **** (#1) | project blocklist |"));
         assert!(!lit_hit.stdout.contains("STANDIN-BOM-LIT"));
     }
 }
